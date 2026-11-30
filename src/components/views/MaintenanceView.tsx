@@ -22,7 +22,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { MaintenanceSchedule, MaintenanceStatus, MaintenanceFrequency, UserProfile, Asset } from '../../types';
-import { exportMaintenanceToCsv } from '../../services/gabahService';
+import { GabahService, exportMaintenanceToCsv } from '../../services/gabahService';
 
 interface MaintenanceViewProps {
   schedules: MaintenanceSchedule[];
