@@ -137,8 +137,8 @@ export const SYSTEM_ROLES: { value: UserRole; label: string; desc: string }[] = 
   { value: 'Karyawan', label: 'Karyawan / Pegawai', desc: 'Profil dasar seluruh pegawai; fungsi kerja diberikan melalui Dynamic RBAC.' },
 ];
 
-// Profil utama hanya menyatakan identitas akun. IT, GA, Auditor, Humas,
-// Sekretariat Direksi, dan fungsi lain adalah role/capability tambahan dinamis.
+// Profil utama hanya menyatakan identitas akun. Seluruh role operasional
+// dibuat dan dikelola dinamis melalui Dynamic RBAC.
 // RPC dan PIBC dikelola sebagai unit/lokasi, bukan role aplikasi.
 export const PRIMARY_PROFILE_ROLES = SYSTEM_ROLES;
 
@@ -1579,8 +1579,8 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
 
   // ============ IMPORT MASSAL PEGAWAI (CSV/Excel) ============
   // Keep client-side CSV validation aligned with the server bulk-import
-  // allowlist. Functional capabilities (IT/GA/Auditor/Humas/Sekdir) are
-  // assigned separately through Dynamic RBAC, never imported as primary roles.
+  // allowlist. Role operasional dibuat dan ditetapkan terpisah melalui
+  // Dynamic RBAC, tidak diimpor sebagai profil primer.
   const validImportRoles = [...PRIMARY_PROFILE_ROLES.map(r => r.value as string), 'Superadmin', 'Supply Chain', 'SC', 'PIBC'];
   // Legacy SC/PIBC values are allowed through the preview only so existing
   // employee records can be preserved. The server accepts them only when the
@@ -2474,7 +2474,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                               <option key={r.value} value={r.value}>{r.label}</option>
                             ))}
                           </select>
-                          <p className="mt-1 text-[10px] text-slate-500">Humas/Sekretariat ditetapkan sebagai role fungsi. RPC/SC dan PIBC dicatat melalui lokasi kantor; unit organisasi tetap atribut terpisah.</p>
+                          <p className="mt-1 text-[10px] text-slate-500">Profil akun tidak menentukan hak akses operasional. Role, permission, dan scope ditetapkan melalui Dynamic RBAC. RPC/SC dan PIBC dicatat sebagai lokasi kantor.</p>
                         </div>
 
                         <div className="space-y-1.5">
@@ -3312,7 +3312,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                         ))}
                       </div>
                       <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800 leading-relaxed">
-                        <strong>Catatan tata kelola:</strong> matriks ini adalah referensi hak akses pada panel administrasi. Penegakan akses aktual mengikuti Dynamic RBAC di server; profil utama hanya Admin GABAH/Karyawan, sedangkan role fungsi dan scope dikelola terpisah.
+                        <strong>Catatan tata kelola:</strong> matriks ini adalah referensi hak akses pada panel administrasi. Penegakan akses aktual mengikuti Dynamic RBAC di server; profil utama hanya Admin GABAH/Karyawan, sedangkan seluruh role, permission, dan scope operasional dikelola secara dinamis.
                       </div>
 
                       <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
