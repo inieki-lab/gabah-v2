@@ -637,12 +637,12 @@ function collectLegacyEmployeeCapabilityAssignments(): Array<{ userId: string; r
     IT: 'it',
     GA: 'ga',
     Auditor: 'auditor',
-    Humas: 'humas',
-    'Sekretaris Direksi': 'sekretaris_direksi',
   };
   return (db.users as any[]).flatMap(user => {
     const legacyRoleKey = legacyFunctionRoles[String(user.role || '').trim()];
-    const roleKeys = Array.isArray(user.role_keys) ? user.role_keys.map((key: unknown) => String(key).trim()) : [];
+    const roleKeys = Array.isArray(user.role_keys)
+      ? user.role_keys.map((key: unknown) => String(key).trim()).filter((key: string) => !['humas', 'sekretaris_direksi'].includes(key))
+      : [];
     return [...new Set([...roleKeys, legacyRoleKey].filter((key): key is string => Boolean(key)))]
       .map(roleKey => ({ userId: String(user.id), roleKey }));
   });
@@ -653,13 +653,16 @@ function normalizeLegacyEmployeeProfileRoles(): void {
     IT: 'IT Technical Support',
     GA: 'General Affairs',
     Auditor: 'Auditor Internal',
-    Humas: 'Humas & Protokoler',
-    'Sekretaris Direksi': 'Sekretariat Direksi',
   };
   for (const user of db.users as any[]) {
     const legacyRole = String(user.role || '').trim();
     if (legacyRole === 'Admin GABAH' || legacyRole === 'Karyawan') continue;
     if (!['Superadmin', 'IT', 'GA', 'Auditor', 'Humas', 'Sekretaris Direksi', 'Supply Chain', 'SC', 'PIBC'].includes(legacyRole)) continue;
+    // Legacy Humas/Sekretariat labels are normalized as ordinary employees;
+    // their former role assignments are never recreated or inferred.
+    if (Array.isArray(user.role_keys)) {
+      user.role_keys = user.role_keys.filter((key: unknown) => !['humas', 'sekretaris_direksi'].includes(String(key).trim()));
+    }
 
     if (legacyRole === 'Superadmin') {
       user.role = 'Admin GABAH';
