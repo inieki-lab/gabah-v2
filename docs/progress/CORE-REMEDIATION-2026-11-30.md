@@ -41,3 +41,27 @@ Updated on this branch:
 ## Handoff
 
 Continue implementation from this branch's product-scope correction. Prioritize a safe, testable removal of ticketing and consolidation around the active root runtime. Do not claim core completion until the verification gates above have evidence.
+
+
+## Progress update — 30 November 2026 (continued)
+
+### Ticketing removal implemented in the active V2 product path
+
+- Removed ticket page/modal components and ticket actions from the App shell, navigation, dashboard, asset register, employee asset view, asset detail, contract view, global search, reports, header notifications and Administration Control Panel.
+- Removed the client ticket API methods and ticket-specific CSV/report helpers; removed the ticket domain type from the active frontend model.
+- Removed ticket creation and ticket SLA attention generation from the active server domain service; removed ticket number generation and ticket dashboard metrics.
+- Disabled historical ticket notifications from the V2 notification feed.
+- Added forward migration `106_disable_legacy_ticketing_module.sql` to deactivate the `tickets` module, `tickets.*` permissions, ticket-only ME role templates and the legacy SLA notification rule.
+- Removed ticket-specific test scripts and CI steps. Added `scripts/no-ticketing-scope-verify.mjs` as a regression gate.
+- Kept legacy ticket rows and schema for retention only. PostgreSQL persistence still loads historical rows into compatibility snapshots but no longer inserts/updates them. User/owner deletion safeguards retain reference checks to avoid breaking legacy foreign keys.
+- Removed hardcoded sample-persona login aliases; authentication now resolves only exact email or exact email local-part.
+- Replaced several hardcoded legacy role-name employee baseline checks with the canonical employee profile check.
+- Added missing API client methods required by the current app for asset numbering, contract reminders, meeting rooms, maintenance, vendors, knowledge articles and audit logs.
+
+### Verification status update
+
+- GitHub CI has repeatedly progressed through the early dependency, Docker Compose, PostgreSQL, typecheck and build checks on intermediate commits, but earlier runs failed on assertions that still expected the old ticket SLA rule. Those assertions are being corrected to match the approved no-ticket V2 scope.
+- The exact latest branch head still requires a completed green CI run, including PostgreSQL integration, Docker runtime smoke and the new no-ticketing regression gate.
+- No local runtime, browser UAT, production database or backup/restore rehearsal was executed from this session.
+- The modular backend scaffold remains inactive and is not a replacement for the root `server.ts` runtime.
+- Core completion is **NOT CLAIMED**. Remaining work includes exact-head CI, authentication/session verification, Dynamic RBAC/API matrix tests, user/role administration UAT, asset/loan workflow UAT, migration rehearsal, backup/restore and owner acceptance.
