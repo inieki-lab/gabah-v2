@@ -34,7 +34,7 @@ export function isNonLoanableInfrastructureAsset(asset: Partial<ServerAsset> & R
 
 interface AssetScopeSpec { type: string; value: string | null }
 
-function hasRoomPermission(actor: ServerUser, permissionKey: string): boolean {
+function hasRoomPermission(actor: ServerUser, permissionKey: string, _legacyRole?: string | string[]): boolean {
   if (isReadOnlyActor(actor)) return false;
   if (isSuperadminActor(actor)) return true;
   if (isPostgresPersistenceActive()) return hasRbacPermission(String(actor.id), permissionKey);
