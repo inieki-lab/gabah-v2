@@ -641,7 +641,7 @@ function collectLegacyEmployeeCapabilityAssignments(): Array<{ userId: string; r
   return (db.users as any[]).flatMap(user => {
     const legacyRoleKey = legacyFunctionRoles[String(user.role || '').trim()];
     const roleKeys = Array.isArray(user.role_keys)
-      ? user.role_keys.map((key: unknown) => String(key).trim()).filter((key: string) => !['humas', 'sekretaris_direksi'].includes(key))
+      ? user.role_keys.map((key: unknown) => String(key).trim()).filter((key: string) => !['humas', 'sekretaris_direksi'].includes(key.toLowerCase()))
       : [];
     return [...new Set([...roleKeys, legacyRoleKey].filter((key): key is string => Boolean(key)))]
       .map(roleKey => ({ userId: String(user.id), roleKey }));
@@ -661,13 +661,14 @@ function normalizeLegacyEmployeeProfileRoles(): void {
     // Legacy Humas/Sekretariat labels are normalized as ordinary employees;
     // their former role assignments are never recreated or inferred.
     if (Array.isArray(user.role_keys)) {
-      user.role_keys = user.role_keys.filter((key: unknown) => !['humas', 'sekretaris_direksi'].includes(String(key).trim()));
+      user.role_keys = user.role_keys.filter((key: unknown) => !['humas', 'sekretaris_direksi'].includes(String(key).trim().toLowerCase()));
     }
 
     if (legacyRole === 'Superadmin') {
       user.role = 'Admin GABAH';
       continue;
     }
+    if (/humas|sekretariat/i.test(String(user.role_label || ''))) user.role_label = 'Pegawai';
     if (functionLabels[legacyRole] && !user.role_label) user.role_label = functionLabels[legacyRole];
     if (['Supply Chain', 'SC'].includes(legacyRole)) {
       if (!user.role_label) user.role_label = 'Karyawan — Lokasi RPC';
