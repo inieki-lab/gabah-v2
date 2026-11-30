@@ -4130,7 +4130,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     // A user may hold additional RBAC roles beyond the primary profile role.
     if (notification.recipient_role) {
       const recipientRoleKey = notificationRoleKey(notification.recipient_role);
-      if (recipientRoleKey === 'humas' || recipientRoleKey === 'sekretaris_direksi') return false;
+      if (['humas', 'sekretaris_direksi', 'sekretariat_direksi'].includes(recipientRoleKey)) return false;
       return hasApplicationRole(actor, recipientRoleKey);
     }
     if (notification.recipient_division) return notification.recipient_division === actor.division;
