@@ -133,7 +133,7 @@ export interface NotificationRule {
 }
 
 export const SYSTEM_ROLES: { value: UserRole; label: string; desc: string }[] = [
-  { value: 'Admin GABAH', label: 'Admin GABAH (Superadmin)', desc: 'Administrator sistem dengan akses global melalui Dynamic RBAC.' },
+  { value: 'Admin GABAH', label: 'Admin GABAH', desc: 'Profil administrator aplikasi; kewenangan Superadmin diberikan melalui Dynamic RBAC.' },
   { value: 'Karyawan', label: 'Karyawan / Pegawai', desc: 'Profil dasar seluruh pegawai; fungsi kerja diberikan melalui Dynamic RBAC.' },
 ];
 
