@@ -65,6 +65,7 @@ const customReadOnlyRole = {
   id: 'USR-CUSTOM-READONLY',
   role: 'Karyawan',
   role_keys: ['custom_facilities_operator'],
+  permission_keys: ['security.read_only', 'assets.update', 'loans.approve'],
 } as UserProfile;
 assert.equal(GabahService.isAuditor(customReadOnlyRole), false,
   'custom read-only roles must not be misidentified as the Auditor function');
