@@ -26,10 +26,13 @@ if (deleteStart < 0 || deleteEnd < 0) throw new Error('User DELETE route not fou
 const deleteRoute = source.slice(deleteStart, deleteEnd);
 checks.push(
   ['DELETE protects active loan and assigned-asset custody', /activeBorrowerLoans\.length > 0 \|\| assignedAssets\.length > 0/.test(deleteRoute)],
-  ['DELETE blocks accounts referenced by non-closed tickets as reporter or assignee', /const activeTickets = \(db\.tickets \|\| \[\]\)\.filter\(ticket =>[\s\S]*ticket\.reporter_id === targetId \|\| ticket\.assigned_agent_id === targetId[\s\S]*String\(ticket\.status\)\.toLowerCase\(\) !== 'closed'/.test(deleteRoute)],
-  ['DELETE returns conflict before removing a user with active ticket ownership', /activeBorrowerLoans\.length > 0 \|\| assignedAssets\.length > 0 \|\| activeTickets\.length > 0[\s\S]*res\.status\(409\)/.test(deleteRoute)],
+  ['DELETE retains legacy service-record ownership references', /const activeLegacyServiceRecords = \(db\.tickets \|\| \[\]\)\.filter\(record =>[\s\S]*record\.reporter_id === targetId \|\| record\.assigned_agent_id === targetId[\s\S]*String\(record\.status\)\.toLowerCase\(\) !== 'closed'/.test(deleteRoute)],
+  ['DELETE blocks removal while active loans, assigned assets, or legacy service references remain', /activeBorrowerLoans\.length > 0 \|\| assignedAssets\.length > 0 \|\| activeLegacyServiceRecords\.length > 0[\s\S]*res\.status\(409\)/.test(deleteRoute)],
 );
 
+checks.push(
+  ['PATCH and DELETE preserve the last active Superadmin using RBAC authority in PostgreSQL and file-store fallback', /: targetUser\.is_active && isSuperadminActor\(targetUser\);[\s\S]*: db\.users\.filter\(u => u\.is_active && isSuperadminActor\(u\)\)\.length;/.test(source)],
+);
 checks.push(
   ['sanitizeUser excludes server-only authVersion from API responses', /const \{[^}]*authVersion[^}]*\.\.\.safe \} = user/.test(authSource)],
 );
