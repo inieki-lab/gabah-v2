@@ -11,7 +11,8 @@ const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
 assert.match(server, /const isNotificationRecipient = \(actor: ServerUser, notification: any\): boolean =>/);
 assert.match(server, /if \(notification\.recipient_user_id\) return notification\.recipient_user_id === actor\.id;/);
 assert.match(server, /const notificationRoleKey = \(label: string\): string =>/);
-assert.match(server, /hasApplicationRole\(actor, notificationRoleKey\(notification\.recipient_role\)\)/);
+assert.match(server, /hasApplicationRole\(actor, recipientRoleKey\)/);
+assert.match(server, /recipientRoleKey === 'humas' \|\| recipientRoleKey === 'sekretaris_direksi'/);
 assert.doesNotMatch(server, /hasApplicationRole\(actor, primaryRoleKey\(notification\.recipient_role\)\)/);
 assert.match(server, /if \(notification\.recipient_division\) return notification\.recipient_division === actor\.division;/);
 assert.match(server, /const isRecipient = notif \? isNotificationRecipient\(actor, notif\) : false;/);
@@ -126,18 +127,21 @@ async function liveRecipientChecks() {
     const gaRoleSeedOwn = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-002');
     const itRoleSeedOther = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-002');
 
-    const humasRoleNotifications = await request(base, 'GET', '/api/notifications', { cookie: sessions.humas });
-    const humasRoleSeed = (humasRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
-    const itHumasRoleSeed = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
-    const gaHumasRoleSeed = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
-    record('Humas receives role-only Humas notification', 'NOTIF-HUMAS-001 visible to Humas',
-      `HTTP ${humasRoleNotifications.status}, visible=${Boolean(humasRoleSeed)}`, humasRoleNotifications.status === 200 && Boolean(humasRoleSeed));
-    record('IT and GA cannot see role-only Humas notification', 'hidden from IT and GA',
-      `IT=${Boolean(itHumasRoleSeed)}, GA=${Boolean(gaHumasRoleSeed)}`, !itHumasRoleSeed && !gaHumasRoleSeed);
-    const wrongHumasRead = await request(base, 'PATCH', '/api/notifications/NOTIF-HUMAS-001/read', { cookie: sessions.it });
-    const correctHumasRead = await request(base, 'PATCH', '/api/notifications/NOTIF-HUMAS-001/read', { cookie: sessions.humas });
-    record('IT cannot mark Humas role-only notification as read', '404', `HTTP ${wrongHumasRead.status}`, wrongHumasRead.status === 404);
-    record('Humas can mark its own role-only notification as read', '200', `HTTP ${correctHumasRead.status}`, correctHumasRead.status === 200);
+    const documentationUserMe = await request(base, 'GET', '/api/auth/me', { cookie: sessions.humas });
+    const documentationUserRoles = documentationUserMe.json?.data?.role_keys || [];
+    record('Documentation staff fixture has no Humas/Sekdir role assignment', 'no retired function role keys', JSON.stringify(documentationUserRoles), !documentationUserRoles.includes('humas') && !documentationUserRoles.includes('sekretaris_direksi'));
+    const documentationUserNotifications = await request(base, 'GET', '/api/notifications', { cookie: sessions.humas });
+    const addressedNotification = (documentationUserNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
+    const itAddressedNotification = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
+    const gaAddressedNotification = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
+    record('Explicitly addressed documentation user receives notification', 'NOTIF-HUMAS-001 visible to recipient user',
+      `HTTP ${documentationUserNotifications.status}, visible=${Boolean(addressedNotification)}`, documentationUserNotifications.status === 200 && Boolean(addressedNotification));
+    record('IT and GA cannot see another user notification', 'hidden from IT and GA',
+      `IT=${Boolean(itAddressedNotification)}, GA=${Boolean(gaAddressedNotification)}`, !itAddressedNotification && !gaAddressedNotification);
+    const wrongRecipientRead = await request(base, 'PATCH', '/api/notifications/NOTIF-HUMAS-001/read', { cookie: sessions.it });
+    const correctRecipientRead = await request(base, 'PATCH', '/api/notifications/NOTIF-HUMAS-001/read', { cookie: sessions.humas });
+    record('IT cannot mark another user notification as read', '404', `HTTP ${wrongRecipientRead.status}`, wrongRecipientRead.status === 404);
+    record('Explicit recipient can mark own notification as read', '200', `HTTP ${correctRecipientRead.status}`, correctRecipientRead.status === 200);
 
 
     record('IT role receives role-targeted IT notification', 'NOTIF-003 visible to IT',
