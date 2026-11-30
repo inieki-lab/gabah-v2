@@ -182,7 +182,8 @@ async function startServer() {
   // behind a successful response or an unhandled post-response rejection.
   const persistBeforeSuccess = async (req: express.Request, res: express.Response): Promise<boolean> => {
     try {
-      if (!(await persistBeforeSuccess(req, res))) return;
+      await persistDataStore();
+      (req as any).__gabahPersisted = true;
       return true;
     } catch (error: any) {
       console.error('[persistence] API mutation was not committed:', error?.message || error);
