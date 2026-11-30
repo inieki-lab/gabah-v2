@@ -57,7 +57,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   const isIT = hasEffectivePermission('room_reservations.it_facilities.read');
   const isGA = hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject');
 
-  // 1. Photo & documentation request notifications - strictly for Humas capability (and Superadmin)
+  // 1. Documentation request notifications require an explicit permission grant.
   const docReservations = (canReadDocumentationQueue || isSuperadmin)
     ? (roomReservations || []).filter(
         r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)
