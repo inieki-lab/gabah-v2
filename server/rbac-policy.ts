@@ -117,12 +117,12 @@ export function startRbacPolicyRefresh(intervalMs = 5000): void {
 const READ_ONLY_POLICY_PERMISSION = 'security.read_only';
 
 function isAuditorUserId(userId: string): boolean {
-  return (policiesByUser.get(String(userId)) || []).some(policy => policy.roleKey === 'auditor');
+  return (policiesByUser.get(String(userId)) || []).some(policy => policy.permissions.has('audit.read'));
 }
 
 function isReadOnlyUserId(userId: string): boolean {
   return (policiesByUser.get(String(userId)) || []).some(policy =>
-    policy.roleKey === 'auditor' || policy.permissions.has(READ_ONLY_POLICY_PERMISSION)
+    policy.permissions.has(READ_ONLY_POLICY_PERMISSION)
   );
 }
 
@@ -156,18 +156,16 @@ export function isSuperadminActor(actor: { id: string; role?: string; role_keys?
     && (actor.role === 'Admin GABAH' || actor.role_keys?.includes('superadmin') === true);
 }
 
-/** Generic read-only policy; the legacy Auditor role remains a compatible source of this policy. */
+/** Generic read-only policy is granted only by the explicit security.read_only permission. */
 export function isReadOnlyActor(actor: { id: string; role?: string; role_keys?: string[]; permission_keys?: string[] }): boolean {
   if (isPostgresPersistenceActive()) return isReadOnlyUserId(actor.id);
-  return actor.role === 'Auditor'
-    || actor.role_keys?.includes('auditor') === true
-    || actor.permission_keys?.includes(READ_ONLY_POLICY_PERMISSION) === true;
+  return actor.permission_keys?.includes(READ_ONLY_POLICY_PERMISSION) === true;
 }
 
-/** Auditor identity remains distinct because its read visibility is broader than a generic scoped read-only role. */
+/** Global audit visibility is a permission, not a fixed Auditor role identity. */
 export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[] }): boolean {
   if (isPostgresPersistenceActive()) return isAuditorUserId(actor.id);
-  return actor.role === 'Auditor' || actor.role_keys?.includes('auditor') === true;
+  return actor.permission_keys?.includes('audit.read') === true;
 }
 
 export function countRbacSuperadmins(activeUserIds?: string[]): number {
