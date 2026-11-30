@@ -5,10 +5,11 @@ import path from 'node:path';
 const root = process.cwd();
 const migration = fs.readFileSync(path.join(root, 'server/migrations/042_module_lifecycle_registry.sql'), 'utf8');
 const navigation = fs.readFileSync(path.join(root, 'src/navigation/roleNavigation.ts'), 'utf8');
+const decommission = fs.readFileSync(path.join(root, 'server/migrations/106_disable_legacy_ticketing_module.sql'), 'utf8');
 
 const expectedTabs = [
   'dashboard', 'my_assets', 'meeting_rooms', 'assets', 'maintenance', 'loans',
-  'tickets', 'licenses', 'contracts', 'vendors', 'knowledge', 'reports',
+  'licenses', 'contracts', 'vendors', 'knowledge', 'reports',
 ];
 
 const seedBlock = migration.split('INSERT INTO gabah_modules')[1] || '';
@@ -34,5 +35,9 @@ assert.match(migration, /is_active BOOLEAN NOT NULL DEFAULT TRUE/i);
 assert.doesNotMatch(migration, /INSERT INTO gabah_user_roles/i);
 assert.doesNotMatch(migration, /UPDATE gabah_roles/i);
 assert.doesNotMatch(migration, /DELETE FROM/i);
+assert.match(decommission, /UPDATE gabah_modules[\\s\\S]*WHERE module_key = 'tickets'[\\s\\S]*is_active = FALSE/i);
+assert.match(decommission, /UPDATE gabah_permissions[\\s\\S]*permission_key LIKE 'tickets\\.%'[\\s\\S]*is_active = FALSE/i);
+assert.match(decommission, /gabah_module_status_audit/);
+assert.doesNotMatch(decommission, /DELETE FROM (tickets|gabah_permissions|gabah_modules)/i);
 
-console.log(`Module lifecycle registry verification passed (${expectedTabs.length} navigation modules seeded Active; no role assignment or data deletion).`);
+console.log(`Module lifecycle registry verification passed (${expectedTabs.length} active V2 modules; legacy ticketing disabled without deleting data).`);
