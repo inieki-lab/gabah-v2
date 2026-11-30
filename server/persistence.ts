@@ -655,12 +655,13 @@ function collectLegacyEmployeeCapabilityAssignments(): Array<{ userId: string; r
     IT: 'it',
     GA: 'ga',
     Auditor: 'auditor',
-    Humas: 'humas',
-    'Sekretaris Direksi': 'sekretaris_direksi',
   };
+  const retiredFunctionRoleKeys = new Set(['humas', 'sekretaris_direksi']);
   return (db.users as any[]).flatMap(user => {
     const legacyRoleKey = legacyFunctionRoles[String(user.role || '').trim()];
-    const roleKeys = Array.isArray(user.role_keys) ? user.role_keys.map((key: unknown) => String(key).trim()) : [];
+    const roleKeys = Array.isArray(user.role_keys)
+      ? user.role_keys.map((key: unknown) => String(key).trim()).filter((key: string) => !retiredFunctionRoleKeys.has(key.toLowerCase()))
+      : [];
     return [...new Set([...roleKeys, legacyRoleKey].filter((key): key is string => Boolean(key)))]
       .map(roleKey => ({ userId: String(user.id), roleKey }));
   });
@@ -671,10 +672,15 @@ function normalizeLegacyEmployeeProfileRoles(): void {
     IT: 'IT Technical Support',
     GA: 'General Affairs',
     Auditor: 'Auditor Internal',
-    Humas: 'Humas & Protokoler',
-    'Sekretaris Direksi': 'Sekretariat Direksi',
   };
+  const retiredFunctionRoleKeys = new Set(['humas', 'sekretaris_direksi']);
   for (const user of db.users as any[]) {
+    // Drop retired Humas/Sekretariat Direksi authorization keys from old
+    // snapshots before the role mirror is rebuilt. Their departments remain
+    // ordinary employee metadata; no role assignment is recreated.
+    if (Array.isArray(user.role_keys)) {
+      user.role_keys = user.role_keys.filter((key: unknown) => !retiredFunctionRoleKeys.has(String(key).trim().toLowerCase()));
+    }
     const legacyRole = String(user.role || '').trim();
     if (legacyRole === 'Admin GABAH' || legacyRole === 'Karyawan') continue;
     if (!['Superadmin', 'IT', 'GA', 'Auditor', 'Humas', 'Sekretaris Direksi', 'Supply Chain', 'SC', 'PIBC'].includes(legacyRole)) continue;
