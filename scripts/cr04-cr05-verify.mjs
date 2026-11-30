@@ -702,10 +702,11 @@ async function main() {
     // ---------- Module lifecycle registry + immutable audit history ----------
     try {
       const moduleLedger = await mig.query(
-        "SELECT version FROM schema_migrations WHERE version = '042'",
+        "SELECT version FROM schema_migrations WHERE name = '042_module_lifecycle_registry' OR version IN ('042_module_lifecycle_registry', '042')",
       );
       record('Module lifecycle migration 042 applied on fresh PostgreSQL database',
-        'version 042 in schema_migrations', `rows=${moduleLedger.rowCount}`, moduleLedger.rowCount === 1);
+        'full filename identity (or legacy numeric ledger) in schema_migrations',
+        `rows=${moduleLedger.rowCount}`, moduleLedger.rowCount === 1);
 
       const moduleRows = await mig.query(
         'SELECT module_key, is_active FROM gabah_modules ORDER BY module_key',
