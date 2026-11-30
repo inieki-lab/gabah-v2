@@ -343,9 +343,9 @@ async function main() {
       const guardCoverage = serverSource.split('await withLastSuperadminGuard(async () => {').length - 1;
       record(
         'Every account mutation path uses the shared last-Superadmin guard',
-        'RBAC role assignment + PATCH user + DELETE user (3 guarded routes)',
+        'RBAC role assignment + bulk import + PATCH user + DELETE user (4 guarded routes)',
         `guarded routes=${guardCoverage}`,
-        guardCoverage === 3,
+        guardCoverage === 4,
       );
       record(
         'Last-Superadmin guard uses a shared PostgreSQL session advisory lock',
@@ -355,9 +355,9 @@ async function main() {
       );
       record(
         'Last-Superadmin invariant reads authoritative PostgreSQL state',
-        'PATCH and DELETE use database-backed active Superadmin count',
+        'Bulk import, PATCH and DELETE use database-backed active Superadmin count',
         `db count helper calls=${serverSource.split('await countActiveSuperadminsInDatabase()').length - 1}`,
-        serverSource.split('await countActiveSuperadminsInDatabase()').length - 1 === 2,
+        serverSource.split('await countActiveSuperadminsInDatabase()').length - 1 === 3,
       );
       record(
         'Last-Superadmin guard fails closed after persistence failure and discards a failed lock connection',
@@ -1200,9 +1200,9 @@ async function main() {
     // ---------- PostgreSQL-backed notification rule administration ----------
     const notificationSettings = await req(base, 'GET', '/api/admin/notification-rules', { token: adminToken });
     const notificationRows = notificationSettings.json?.data || [];
-    record('Admin reads all four persisted notification rules', '200 + four settings',
+    record('Admin reads all three V2 persisted notification rules', '200 + three V2 settings',
       `HTTP ${notificationSettings.status} rows=${notificationRows.length}`,
-      notificationSettings.status === 200 && notificationRows.length === 4
+      notificationSettings.status === 200 && notificationRows.length === 3
         && notificationRows.every(row => typeof row.is_active === 'boolean'));
 
     const employeeNotificationRead = await req(base, 'GET', '/api/admin/notification-rules', { token: karyawanToken });
@@ -1213,13 +1213,13 @@ async function main() {
     record('Anonymous notification rule read is denied', '401',
       `HTTP ${anonymousNotificationRead.status}`, anonymousNotificationRead.status === 401);
 
-    const employeeNotificationWrite = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const employeeNotificationWrite = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: karyawanToken, body: { is_active: false },
     });
     record('Karyawan cannot change notification rules', '403',
       `HTTP ${employeeNotificationWrite.status}`, employeeNotificationWrite.status === 403);
 
-    const invalidNotificationBoolean = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const invalidNotificationBoolean = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: 'false' },
     });
     record('Notification rule rejects string boolean', '400',
@@ -1234,25 +1234,25 @@ async function main() {
     const notificationAuditClient = new pg.Client({ connectionString: TEST_DB_URL });
     await notificationAuditClient.connect();
     const notificationAuditBefore = await notificationAuditClient.query(
-      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-sla'",
+      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-warranty'",
     );
-    const notificationDisable = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const notificationDisable = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: false },
     });
-    const notificationNoop = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const notificationNoop = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: false },
     });
-    const notificationRestore = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const notificationRestore = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: true },
     });
     const notificationAuditAfter = await notificationAuditClient.query(
-      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-sla'",
+      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-warranty'",
     );
 
     await notificationAuditClient.query('BEGIN');
     await notificationAuditClient.query(
       'INSERT INTO gabah_notification_rule_audit (rule_id, previous_is_active, new_is_active, changed_by_user_id) VALUES ($1, TRUE, FALSE, $2)',
-      ['rule-sla', 'CI_NOTIFICATION_AUDIT'],
+      ['rule-warranty', 'CI_NOTIFICATION_AUDIT'],
     );
     const assertNotificationAuditMutationBlocked = async (label, sql) => {
       await notificationAuditClient.query('SAVEPOINT notification_audit_mutation');
@@ -1410,9 +1410,9 @@ async function main() {
     // ---------- Module lifecycle API + live enforcement ----------
     const modulesRead = await req(base, 'GET', '/api/modules', { token: karyawanToken });
     const moduleRows = modulesRead.json?.data || [];
-    record('authenticated staff can read module availability', '200 + 12 seeded active modules',
+    record('authenticated staff can read module availability', '200 + 11 active V2 modules; legacy tickets hidden',
       `HTTP ${modulesRead.status} rows=${moduleRows.length}`,
-      modulesRead.status === 200 && moduleRows.length >= 12 && moduleRows.every(m => m.is_active === true));
+      modulesRead.status === 200 && moduleRows.length === 11 && moduleRows.every(m => m.is_active === true && m.module_key !== 'tickets'));
 
     const roomReservationsBefore = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
     const roomCountBefore = (roomReservationsBefore.json?.data || []).length;
