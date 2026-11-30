@@ -7,6 +7,8 @@ const master = fs.readFileSync('src/components/modals/MeetingMasterSettingsModal
 const services = fs.readFileSync('server/services.ts', 'utf8');
 const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
+const server = fs.readFileSync('server.ts', 'utf8');
+const checkinMigration = fs.readFileSync('server/migrations/109_room_reservation_checkin_checkout_permissions.sql', 'utf8');
 
 assert.match(rooms, /const hasPermission = \(permission: string\) =>/);
 assert.match(rooms, /const canReadDocumentationQueue = hasPermission\('room_reservations\.documentation\.read'\)/);
@@ -62,3 +64,10 @@ assert.ok(reservationService.includes("rawFacilities.some(item => typeof item !=
 assert.ok(reservationService.includes("value.includes('\\u0000') || Array.from(value).length > maxLength"));
 
 console.log('Room and meeting UI permission-only Dynamic RBAC contract: passed');
+
+
+const checkinRoute = server.slice(server.indexOf("app.post('/api/room-reservations/:id/checkin'"), server.indexOf("app.post('/api/room-reservations/:id/cancel'"));
+assert.doesNotMatch(checkinRoute, /requireRbacPermission/,
+  'organizer ownership must reach the domain service before delegated permission checks');
+assert.match(checkinMigration, /room_reservations\.checkin/);
+assert.match(checkinMigration, /room_reservations\.checkout/);
