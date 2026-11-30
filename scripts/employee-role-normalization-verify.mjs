@@ -14,7 +14,9 @@ assert.ok(persistence.includes('an explicit empty array remains an intentional r
 assert.ok(persistence.includes('function normalizeLegacyEmployeeProfileRoles'));
 assert.match(persistence, /await backfillNormalizedTables\(\);\s*const legacyCapabilities = collectLegacyEmployeeCapabilityAssignments\(\);\s*await ensureEmployeeCapabilityAssignments\(legacyCapabilities\);\s*normalizeLegacyEmployeeProfileRoles\(\);/);
 assert.ok(persistence.includes('INSERT INTO gabah_user_roles (user_id, role_id, is_primary, assigned_by_user_id) VALUES ($1, $2, FALSE, NULL)'));
-assert.ok(['IT: \'it\'', 'GA: \'ga\'', 'Auditor: \'auditor\'', 'Humas: \'humas\'', '\'Sekretaris Direksi\': \'sekretaris_direksi\''].every(value => persistence.includes(value)));
+assert.ok(['IT: \'it\'', 'GA: \'ga\'', 'Auditor: \'auditor\''].every(value => persistence.includes(value)));
+assert.ok(persistence.includes("new Set(['humas', 'sekretaris_direksi'])"));
+assert.doesNotMatch(persistence, /Humas:\s*'humas'|'Sekretaris Direksi':\s*'sekretaris_direksi'/);
 assert.ok(persistence.includes("WHEN 'Admin GABAH' THEN 'superadmin' ELSE 'karyawan' END"));
 assert.ok(persistence.includes("user.role = 'Karyawan'"));
 assert.ok(persistence.includes("user.office_location_id = 'OFF-RPC'"));
@@ -23,9 +25,11 @@ assert.match(persistence, /INSERT INTO users \([\s\S]*job_level_code,unit_id,off
 assert.match(persistence, /office_location_id=CASE WHEN \$16::boolean THEN EXCLUDED\.office_location_id ELSE users\.office_location_id END/);
 assert.match(persistence, /unit_id=CASE WHEN \$15::boolean THEN EXCLUDED\.unit_id ELSE users\.unit_id END/);
 assert.ok(migration.includes("SET role = 'Karyawan'"));
-assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.documentation.read', ['Humas'])"));
-assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.override_priority', ['Sekretaris Direksi'])"));
-assert.ok(header.includes("currentUser.role_keys?.includes('humas')"));
+assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.documentation.read')"));
+assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.override_priority')"));
+assert.ok(header.includes("hasEffectivePermission('room_reservations.documentation.read')"));
+assert.doesNotMatch(header, /role_keys\?\.includes\(['"]humas['"]\)|hasLegacyRole/);
+assert.doesNotMatch(dashboard, /role_keys\?\.includes\(['"](?:humas|sekretaris_direksi)['"]\)|\['Humas'\]|\['Sekretaris Direksi'\]/);
 assert.ok(dashboard.includes('const isEmployee = !isAuditor && !hasOperationalManagementAccess'));
 assert.ok(dashboard.includes('const employeeDescription ='));
 assert.ok(dashboard.includes('const roleDescription = isAuditor'));
