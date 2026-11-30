@@ -24,6 +24,9 @@ const navigation = read('src/navigation/roleNavigation.ts');
 assert.doesNotMatch(navigation, /\| 'tickets'|tickets:\s*\['tickets\.read'\]/, 'Ticket page and permission must not exist in V2 navigation types');
 assert.doesNotMatch(navigation, /'tickets',\s*'knowledge'/, 'Ticket page must not be part of core navigation');
 
+const server = read('server.ts');
+assert.doesNotMatch(server, /\/api\/tickets|tickets\\.(read|create|update|assign)/i, 'Active backend runtime must not expose ticket routes or permissions');
+
 const app = read('src/App.tsx');
 assert.doesNotMatch(app, /getTickets|createTicket|TicketsView|CreateTicketModal|onSelectTicket/i, 'App shell must not load or expose ticket APIs/components');
 
