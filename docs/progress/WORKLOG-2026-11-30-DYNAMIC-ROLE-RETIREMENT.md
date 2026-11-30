@@ -43,7 +43,7 @@ Implementation committed to the dedicated branch. Exact-head CI and PostgreSQL m
 - Static regression checks were updated for retirement semantics.
 - GitHub Actions runs during intermediate commits exposed a TypeScript compatibility error from a helper signature change and a stale regression assertion. Both were corrected.
 - Exact-head CI for the final branch HEAD is pending.
-- PostgreSQL fresh-install and upgrade-path execution of migration 108 is pending.
+- PostgreSQL 17 fresh-database/persistence integration passed 190/190 checks on run #46437776394, including an execution of migration 108 against temporary legacy role assignments. The latest exact-head CI run #46438898599 is still in progress after the final RBAC test-contract updates.
 - Corrected the product boundary: meeting-room reservation/documentation and vehicle borrowing remain optional lifecycle-controlled modules; issue #6, which incorrectly proposed decommissioning meeting rooms, was closed as not planned.
 
 ## Safety
