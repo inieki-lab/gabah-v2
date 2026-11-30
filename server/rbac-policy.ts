@@ -117,12 +117,12 @@ export function startRbacPolicyRefresh(intervalMs = 5000): void {
 const READ_ONLY_POLICY_PERMISSION = 'security.read_only';
 
 function isAuditorUserId(userId: string): boolean {
-  return (policiesByUser.get(String(userId)) || []).some(policy => policy.roleKey === 'auditor');
+  return (policiesByUser.get(String(userId)) || []).some(policy => policy.permissions.has('audit.read'));
 }
 
 function isReadOnlyUserId(userId: string): boolean {
   return (policiesByUser.get(String(userId)) || []).some(policy =>
-    policy.roleKey === 'auditor' || policy.permissions.has(READ_ONLY_POLICY_PERMISSION)
+    policy.permissions.has(READ_ONLY_POLICY_PERMISSION)
   );
 }
 
@@ -165,7 +165,7 @@ export function isReadOnlyActor(actor: { id: string; role?: string; role_keys?: 
 }
 
 /** Auditor identity remains distinct because its read visibility is broader than a generic scoped read-only role. */
-export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[] }): boolean {
+export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[]; permission_keys?: string[] }): boolean {
   if (isPostgresPersistenceActive()) return isAuditorUserId(actor.id);
   return actor.role === 'Auditor' || actor.role_keys?.includes('auditor') === true;
 }
