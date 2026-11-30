@@ -13,6 +13,7 @@ const expectedTabs = [
 ];
 
 const seedBlock = migration.split('INSERT INTO gabah_modules')[1] || '';
+assert.doesNotMatch(navigation, /tickets/i, 'V2 navigation must not expose a ticket tab');
 for (const tab of expectedTabs) {
   assert.ok(navigation.includes(`'${tab}'`), `Navigation tab missing: ${tab}`);
   const seedLine = seedBlock.split('\n').find(line => line.includes(`('${tab}',`));
@@ -35,8 +36,8 @@ assert.match(migration, /is_active BOOLEAN NOT NULL DEFAULT TRUE/i);
 assert.doesNotMatch(migration, /INSERT INTO gabah_user_roles/i);
 assert.doesNotMatch(migration, /UPDATE gabah_roles/i);
 assert.doesNotMatch(migration, /DELETE FROM/i);
-assert.match(decommission, /UPDATE gabah_modules[\\s\\S]*WHERE module_key = 'tickets'[\\s\\S]*is_active = FALSE/i);
-assert.match(decommission, /UPDATE gabah_permissions[\\s\\S]*permission_key LIKE 'tickets\\.%'[\\s\\S]*is_active = FALSE/i);
+assert.match(decommission, /UPDATE gabah_modules[\s\S]*SET is_active = FALSE[\s\S]*WHERE module_key = 'tickets'/i);
+assert.match(decommission, /UPDATE gabah_permissions[\s\S]*SET is_active = FALSE[\s\S]*WHERE permission_key LIKE 'tickets\.%'/i);
 assert.match(decommission, /gabah_module_status_audit/);
 assert.doesNotMatch(decommission, /DELETE FROM (tickets|gabah_permissions|gabah_modules)/i);
 
