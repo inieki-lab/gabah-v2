@@ -2675,7 +2675,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                         <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2">
                           <div className="font-extrabold flex items-center gap-1.5 text-amber-800">
                             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>Pelepasan Aset Otomatis Diaktifkan</span>
+                            <span>Relasi Operasional Menghalangi Penghapusan</span>
                           </div>
                           <p className="text-[11px] leading-relaxed text-amber-800">
                             Pengguna ini masih memiliki relasi operasional. Penghapusan ditolak sampai seluruh relasi berikut diselesaikan:
