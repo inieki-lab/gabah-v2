@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
 const db = fs.readFileSync('server/db.ts', 'utf8');
 const integration = fs.readFileSync('scripts/cr04-cr05-verify.mjs', 'utf8');
+const smoke = fs.readFileSync('scripts/docker-runtime-smoke.sh', 'utf8');
 
 assert.match(persistence, /function isDemoSeedMode\(\): boolean[\s\S]*return \['development', 'test', 'uat'\]\.includes\(appMode\)/);
 assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*if \(isDemoSeedMode\(\)\) return CANONICAL_USERS;[\s\S]*filter\(user => user\.role === 'Admin GABAH'\)/);
@@ -19,6 +20,8 @@ assert.ok(integration.includes('GABAH_APP_MODE: appMode'), 'Integration server r
 assert.ok(integration.includes("appMode: 'production'"), 'Production fail-fast test explicitly remains in production mode');
 assert.ok(db.includes("email: 'admin@foodstation.co.id'"), 'Admin GABAH bootstrap identity remains defined');
 assert.ok(db.includes('export function seedInitialData()'), 'UAT fixture seeding remains available');
+assert.ok(smoke.includes('-e GABAH_APP_MODE=production'), 'Production image smoke test explicitly selects production seed mode');
+for (const table of ['users', 'assets', 'loans', 'contracts', 'notifications', 'tickets']) assert.ok(smoke.includes(`FROM ${table}`), `Production smoke must verify ${table} is not demo-seeded`);
 
 console.log('PASS | Synthetic user and operational fixture seeding is restricted to development/test/UAT');
 console.log('PASS | Production hydration and password provisioning retain only the Admin GABAH bootstrap profile');
