@@ -5,7 +5,7 @@ import { parseTrustedProxyConfig } from './server/trustedProxy';
 import multer from 'multer';
 import fs from 'node:fs/promises';
 import path from 'path';
-import { db, seedInitialData, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
+import { db, seedInitialData, ServerUser, ServerAsset, ServerSession } from './server/db';
 import { CANONICAL_TAXONOMY, FIXED_ASSET_MAIN_TYPES, isFixedAssetMainType, isGabahCategoryType, isOwnerDivision, normalizeCategoryMaster, resolveTaxonomyByHumanName } from './server/taxonomy';
 import { AssetNumberingEngine } from './server/numbering';
 import { GabahDomainService, assetVisibleUnderDynamicScopes, canMutateAssetOwner, filterMaintenanceSchedulesByDynamicScopes, isNonLoanableInfrastructureAsset } from './server/services';
@@ -13,7 +13,7 @@ import { validateAssetLocation, resolveAssetLocationIdByText, assertValidLocatio
 import { ContractDomainService, canSeeContract, canEditContract } from './server/contracts';
 import { isEmailConfigured } from './server/notifications/emailProvider';
 import { isTelegramConfigured } from './server/notifications/telegramProvider';
-import { initializePersistence, persistDataStore, isPostgresPersistenceActive, isPostgresFailureLatched, queryRbac, withRbacTransaction, withLastSuperadminGuard } from './server/persistence';
+import { initializePersistence, persistDataStore, isPostgresPersistenceActive, isPostgresFailureLatched, queryRbac, withRbacTransaction, withLastSuperadminGuard, isDemoSeedMode } from './server/persistence';
 import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey } from './server/rbac-policy';
 import { startReminderScheduler, runManualOnce as runReminderManualOnce, getSchedulerStatus } from './server/notifications/reminderScheduler';
 import { gabahSecurityMiddleware, actorFor } from './server/runtime-hardening';
@@ -35,8 +35,9 @@ import {
   validateRateLimitSecretConfiguration,
 } from './server/auth';
 
-// Initialize seed data
-seedInitialData();
+// Synthetic personas and demo records are never hydrated in production.
+// Development, test and UAT retain deterministic fixtures for repeatable tests.
+if (isDemoSeedMode()) seedInitialData();
 
 async function startServer() {
   // Fail before opening listeners or initializing production services if the
