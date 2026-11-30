@@ -99,7 +99,8 @@
     "test:auth-rate-limit-memory": "node --import tsx scripts/auth-rate-limit-memory-verify.mjs",
     "test:production-secret-policy": "node --import tsx scripts/production-secret-policy-verify.mjs",
     "test:vendor-knowledge-rbac-fail-closed": "node scripts/vendor-knowledge-rbac-fail-closed-verify.mjs",
-    "test:migration-version-identity": "node scripts/migration-version-identity-verify.mjs"
+    "test:migration-version-identity": "node scripts/migration-version-identity-verify.mjs",
+    "test:production-seed-boundary": "node scripts/production-seed-boundary-verify.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
