@@ -600,13 +600,12 @@ export class GabahService {
 
   // RBAC Permission helpers
   static isAuditor(user?: UserProfile): boolean {
-    return user?.permission_keys?.includes('security.read_only') === true;
+    return user?.permission_keys?.includes('audit.read') === true;
   }
 
-  /** Read-only is a policy that may be assigned to any Dynamic RBAC role. */
+  /** Read-only is an explicit policy permission, independent of role names. */
   static isReadOnly(user?: UserProfile): boolean {
-    return this.isAuditor(user)
-      || user?.permission_keys?.includes('security.read_only') === true;
+    return user?.permission_keys?.includes('security.read_only') === true;
   }
 
   static isSuperAdmin(user?: UserProfile): boolean {
