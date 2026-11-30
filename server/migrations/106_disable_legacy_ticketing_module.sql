@@ -27,4 +27,11 @@ SET is_active = FALSE
 WHERE permission_key LIKE 'tickets.%'
   AND is_active = TRUE;
 
+-- Retire only ticket-specific templates. The PIBC ME unit remains available
+-- for separately configured maintenance responsibilities.
+UPDATE gabah_roles
+SET is_active = FALSE
+WHERE role_key IN ('admin_tiket_me', 'pemohon_tiket_me')
+  AND is_active = TRUE;
+
 COMMIT;
