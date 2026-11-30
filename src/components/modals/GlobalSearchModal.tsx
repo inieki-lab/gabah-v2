@@ -146,7 +146,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             <div className="py-12 text-center text-slate-400 space-y-1">
               <p className="text-sm font-bold text-slate-700">Tidak ada hasil ditemukan</p>
               <p className="text-xs text-slate-400">
-                Tidak ada data aset, tiket, atau peminjaman yang cocok dengan &quot;{query}&quot;
+                Tidak ada data aset atau peminjaman yang cocok dengan &quot;{query}&quot;
               </p>
             </div>
           ) : (
