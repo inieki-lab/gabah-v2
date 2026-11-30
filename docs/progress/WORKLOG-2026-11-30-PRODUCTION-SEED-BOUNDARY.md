@@ -1,0 +1,43 @@
+# Production Seed Boundary — 30 November 2026
+
+## Branch and scope
+
+- Branch: `fix/production-demo-seed-boundary`
+- Base branch: `fix/core-foundation-no-ticketing`
+- Base HEAD inspected: `33189314b9a961e55cb30e108253727b13ce9323`
+- Purpose: stop production initialization from creating and password-provisioning synthetic employee personas and demo operational records.
+
+## Source findings
+
+- `server/db.ts` defines synthetic canonical employee personas and a large demo dataset (assets, loans, notifications, audit entries, vendors, knowledge articles, meeting rooms/reservations and contracts).
+- `server/persistence.ts` previously merged every canonical persona into hydrated state, provisioned passwords for every canonical persona, and called `seedInitialData()` whenever the PostgreSQL asset list was empty, without checking production mode.
+- This made demo/test personas part of the production bootstrap path, even though the product model has only two primary profiles: Admin GABAH and Karyawan. Function access remains Dynamic RBAC.
+
+## Changes
+
+1. Added `isDemoSeedMode()`, honoring explicit `GABAH_APP_MODE` and defaulting safely from `NODE_ENV`.
+2. Development, test and UAT retain the synthetic persona fixture list for repeatable workflow/persona verification.
+3. Production hydration and password provisioning use only the Admin GABAH bootstrap identity; synthetic employee personas are not re-added or newly password-provisioned.
+4. Production PostgreSQL initialization skips `seedInitialData()` when the asset catalogue is empty, instead of creating demo assets and operational records.
+5. `ensureCanonicalAdministrator()` now creates the single Admin GABAH bootstrap record if it is absent, then normalizes its primary profile.
+6. Added `test:production-seed-boundary` and a CI step; clarified the README UAT boundary.
+
+## Data safety
+
+- No existing user, asset, loan, contract, notification, or audit record is deleted or bulk-modified by this change.
+- Existing persisted synthetic rows are deliberately retained pending an inventory and owner-approved cleanup plan. This PR prevents new production bootstrap injection; it does not claim to clean already-persisted demo data.
+- No SQL migration or schema change.
+
+## Verification
+
+- Static verifier added: `scripts/production-seed-boundary-verify.mjs` (4 assertions).
+- Local execution: **NOT RUN** in this environment.
+- Exact-head CI: **PENDING**.
+- Fresh production PostgreSQL boot and upgrade test: **NOT RUN**.
+- UAT persona workflow tests remain available in explicit development/test/UAT modes.
+
+## Next actions
+
+1. Verify exact-head CI, especially the production seed boundary, authentication bootstrap, PostgreSQL integration, and existing role/persona suites.
+2. Test a clean production-mode database: exactly one bootstrap Admin GABAH account, no synthetic employee personas or demo operational records.
+3. Separately inventory existing persisted demo records before any deactivation/deletion; preserve records with asset custody, audit, loan, or contract references.
