@@ -19,7 +19,7 @@ assert.ok(persistence.includes('INSERT INTO gabah_user_roles (user_id, role_id, 
 assert.ok(['IT: \'it\'', 'GA: \'ga\'', 'Auditor: \'auditor\''].every(value => persistence.includes(value)));
 assert.ok(!persistence.includes("Humas: 'humas'"));
 assert.ok(!persistence.includes("'Sekretaris Direksi': 'sekretaris_direksi'"));
-assert.ok(persistence.includes("!['humas', 'sekretaris_direksi'].includes(key)"));
+assert.ok(persistence.includes("!['humas', 'sekretaris_direksi'].includes(key.toLowerCase())"));
 assert.ok(persistence.includes("WHEN 'Admin GABAH' THEN 'superadmin' ELSE 'karyawan' END"));
 assert.ok(persistence.includes("user.role = 'Karyawan'"));
 assert.ok(persistence.includes("user.office_location_id = 'OFF-RPC'"));
