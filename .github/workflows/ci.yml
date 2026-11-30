@@ -95,6 +95,9 @@ jobs:
       - name: Branch migration non-destructive safety check
         run: npm run test:branch-migration-safety
 
+      - name: Migration filename identity and collision regression
+        run: npm run test:migration-version-identity
+
       - name: Asset scope policy regression checks
         run: npm run test:asset-scope-policy
 
