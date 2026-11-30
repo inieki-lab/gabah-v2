@@ -1,0 +1,323 @@
+@import "tailwindcss";
+
+/*
+ * GABAH Green Enterprise theme
+ * Visual direction adapted from the free MIT Shadcn Dashboard (React + Vite)
+ * while retaining GABAH's existing React/Tailwind components and behavior.
+ */
+:root {
+  color-scheme: light;
+  --gabah-green-950: #123b2b;
+  --gabah-green-900: #174d36;
+  --gabah-green-800: #176b45;
+  --gabah-green-700: #218653;
+  --gabah-green-600: #2d9b63;
+  --gabah-green-100: #e5f4eb;
+  --gabah-green-50: #f1f8f3;
+  --gabah-canvas: #f4f8f5;
+  --gabah-surface: #ffffff;
+  --gabah-border: #e1ebe4;
+  --gabah-text: #172b20;
+  --gabah-muted: #687b70;
+
+  /* Existing Food Station colors retained for semantic compatibility. */
+  --fresh: #4ABDAC;
+  --vermillion: #FC4A1A;
+  --sunshine: #F7B733;
+  --clean: #DFDCE3;
+}
+
+@layer base {
+  html {
+    background: var(--gabah-canvas);
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: var(--gabah-canvas);
+    color: var(--gabah-text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gabah-green-600);
+    outline-offset: 2px;
+  }
+}
+
+::selection {
+  background: var(--gabah-green-800);
+  color: #fff;
+}
+
+/* Quiet, low-contrast scrollbars for a dense enterprise workspace. */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #eef4ef;
+}
+::-webkit-scrollbar-thumb {
+  background: #c8d8cd;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8eae99;
+}
+
+/*
+ * Theme enforcement layer.
+ * Tailwind utility colors were previously hard-coded across legacy screens,
+ * leaving many cards/forms in the old neutral palette. These semantic utility
+ * selectors apply the same green enterprise tokens consistently without
+ * changing component behavior or status colors (amber/red/blue).
+ */
+:root {
+  --gabah-control-bg: #fbfdfb;
+  --gabah-control-border: #cbded0;
+  --gabah-control-focus: #2d9b63;
+}
+
+body,
+#root {
+  background: var(--gabah-canvas);
+  color: var(--gabah-text);
+}
+
+#root [class~="bg-slate-50"],
+#root [class~="bg-gray-50"] {
+  background-color: var(--gabah-green-50);
+}
+
+#root [class~="border-slate-100"],
+#root [class~="border-slate-200"],
+#root [class~="border-gray-100"],
+#root [class~="border-gray-200"] {
+  border-color: var(--gabah-border);
+}
+
+#root [class~="text-slate-900"],
+#root [class~="text-gray-900"] {
+  color: var(--gabah-text);
+}
+
+#root [class~="text-slate-800"],
+#root [class~="text-slate-700"],
+#root [class~="text-gray-800"],
+#root [class~="text-gray-700"] {
+  color: #254a35;
+}
+
+#root [class~="text-slate-500"],
+#root [class~="text-slate-400"],
+#root [class~="text-gray-500"],
+#root [class~="text-gray-400"] {
+  color: var(--gabah-muted);
+}
+
+#root [class~="bg-emerald-600"],
+#root [class~="bg-emerald-700"] {
+  background-color: var(--gabah-green-800);
+}
+
+#root [class~="hover:bg-emerald-700"]:hover,
+#root [class~="hover:bg-emerald-800"]:hover {
+  background-color: var(--gabah-green-950);
+}
+
+#root input:not([type="checkbox"]):not([type="radio"]),
+#root select,
+#root textarea {
+  border-color: var(--gabah-control-border);
+  background-color: #fff;
+}
+
+#root input:focus,
+#root select:focus,
+#root textarea:focus {
+  border-color: var(--gabah-control-focus);
+  outline-color: var(--gabah-control-focus);
+}
+
+#root button:focus-visible,
+#root a:focus-visible {
+  outline-color: var(--gabah-control-focus);
+}
+
+
+/* GABAH workspace layout: fluid desktop canvas, contained data grids, usable laptop/mobile views. */
+#root {
+  min-height: 100vh;
+  min-width: 0;
+  width: 100%;
+}
+#root .gabah-app-shell {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  align-items: stretch;
+}
+#root .gabah-sidebar {
+  flex: 0 0 16.5rem;
+  width: 16.5rem;
+  max-width: 16.5rem;
+  position: sticky;
+  top: 4rem;
+  height: calc(100vh - 4rem);
+  min-height: 0;
+  align-self: flex-start;
+}
+#root .gabah-main-content {
+  min-width: 0;
+  width: 1px;
+  max-width: none;
+  flex: 1 1 0%;
+  overflow-x: hidden;
+  overscroll-behavior-x: contain;
+}
+#root .gabah-main-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+/* Tables remain inside their content pane. Wide tables scroll within the pane instead of clipping the page. */
+#root .gabah-main-content table {
+  max-width: 100%;
+}
+#root .gabah-main-content [class*="overflow-x-auto"],
+#root .gabah-main-content [class*="overflow-auto"] {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+}
+#root .gabah-main-content input,
+#root .gabah-main-content select,
+#root .gabah-main-content textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+#root .gabah-main-content img,
+#root .gabah-main-content svg {
+  max-width: 100%;
+}
+@media (max-width: 900px) {
+  #root .gabah-app-shell {
+    flex-direction: column;
+  }
+  #root .gabah-sidebar {
+    position: relative;
+    top: auto;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    flex: 0 0 auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--gabah-border);
+  }
+  #root .gabah-sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: .75rem;
+    max-height: 13rem;
+    overflow-y: auto;
+  }
+  #root .gabah-sidebar nav > div {
+    min-width: min(100%, 14rem);
+    flex: 1 1 14rem;
+  }
+  #root .gabah-main-content {
+    width: 100%;
+    padding: 1rem;
+  }
+}
+@media (max-width: 560px) {
+  #root .gabah-main-content {
+    padding: .75rem;
+  }
+  #root .gabah-main-content table {
+    font-size: .8125rem;
+  }
+}
+
+
+/* Header: fluid width with graceful wrapping on compact laptop and tablet viewports. */
+#root .gabah-header-inner {
+  min-width: 0;
+}
+#root .gabah-header-inner > * {
+  min-width: 0;
+}
+#root .gabah-header-actions {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  #root .gabah-header-inner {
+    min-height: 4rem;
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: .5rem;
+    padding-bottom: .5rem;
+    row-gap: .5rem;
+  }
+  #root .gabah-header-inner > div:first-child {
+    flex: 1 1 auto;
+  }
+  #root .gabah-header-actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 420px) {
+  #root .gabah-header-inner {
+    padding-left: .75rem;
+    padding-right: .75rem;
+  }
+  #root .gabah-header-inner > div:first-child > div:last-child p {
+    display: none;
+  }
+}
+
+/* Sidebar navigation polish: clear hierarchy, consistent hit targets and active state. */
+#root .gabah-sidebar {
+  background: #fff;
+  border-color: var(--gabah-border);
+}
+#root .gabah-sidebar nav {
+  scrollbar-width: thin;
+  scrollbar-color: #c8d8cd transparent;
+}
+#root .gabah-sidebar nav > div > div:first-child span {
+  letter-spacing: .11em;
+}
+#root .gabah-sidebar .gabah-nav-item {
+  min-height: 2.75rem;
+  border: 1px solid transparent;
+}
+#root .gabah-sidebar .gabah-nav-item[aria-current="page"] {
+  background: var(--gabah-green-50);
+  border-color: #cfe7d8;
+  box-shadow: inset 3px 0 0 var(--gabah-green-700);
+}
+#root .gabah-sidebar .gabah-nav-item:not([aria-current="page"]):hover {
+  background: #f6faf7;
+  border-color: #e7f0e9;
+}
+#root .gabah-sidebar .gabah-nav-item:focus-visible {
+  outline: 2px solid var(--gabah-green-600);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .gabah-sidebar .gabah-nav-item {
+    transition: none;
+  }
+}
