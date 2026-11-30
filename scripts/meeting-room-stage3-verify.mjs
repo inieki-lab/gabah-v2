@@ -31,12 +31,13 @@ async function main(){
  const port=await getAvailablePort(),b=`http://127.0.0.1:${port}`,ap=crypto.randomBytes(12).toString('base64url'),up=crypto.randomBytes(12).toString('base64url');
  const c=spawn(process.execPath,[sp],{env:{...process.env,PORT:String(port),NODE_ENV:'development',GABAH_INITIAL_ADMIN_PASSWORD:ap,GABAH_INITIAL_USER_PASSWORD:up,GABAH_TEST_PASSWORD:''},stdio:['ignore','pipe','pipe']});let log='';c.stdout.on('data',x=>log+=x);c.stderr.on('data',x=>log+=x);
  const clean=()=>{try{c.kill('SIGKILL')}catch{}if(old!==null)fs.writeFileSync(sf,old)};process.on('exit',clean);
+ let cleanupRbacFixture=async()=>{};
  try{
   let ok=false;for(let i=0;i<60;i++){try{if((await fetch(b+'/api/health')).ok){ok=true;break}}catch{}await new Promise(r=>setTimeout(r,300))}
   rec('boot','200',ok?'200':'down',ok);if(!ok)throw Error(log.slice(-1500));
   const login=async(e)=>{const r=await req(b,'POST','/api/auth/login',{body:{email:e,password:e.startsWith('admin@')?ap:up}});return r.setCookie.split(';',1)[0]||''};
   let adminToken='',testUserId='',testRoleId=null;
-  const cleanupRbacFixture=async()=>{
+  cleanupRbacFixture=async()=>{
     if (!adminToken || !testUserId || !testRoleId) return;
     await req(b,'PUT',`/api/admin/rbac/users/${testUserId}/roles`,{token:adminToken,body:{role_ids:[]}});
     await req(b,'DELETE',`/api/admin/rbac/roles/${testRoleId}`,{token:adminToken});
@@ -57,6 +58,7 @@ async function main(){
     ? await req(b,'PUT',`/api/admin/rbac/users/${testUserId}/roles`,{token:admin,body:{role_ids:[testRoleId]}})
     : {status:0};
   const karyawan=await login('hendra.w@foodstation.co.id');
+  console.log(`[RBAC FIXTURE] admin=${Boolean(admin)} ga=${Boolean(ga)} it=${Boolean(it)} directory=${userDirectory.length} userId=${testUserId||'missing'} roleStatus=${role.status} roleMessage=${role.json?.message||''} roleId=${testRoleId||'missing'} assignmentStatus=${assigned.status} assignmentMessage=${assigned.json?.message||''} karyawan=${Boolean(karyawan)}`);
   rec('dynamic role fixture','role created + assigned',`role ${role.status}, assignment ${assigned.status}`,Boolean(admin&&ga&&it&&testUserId&&testRoleId&&role.status===201&&assigned.status===200&&karyawan));
   if (!admin||!ga||!it||!karyawan||!testRoleId||assigned.status!==200) throw Error('Unable to provision the temporary Dynamic RBAC test persona.');
   const me=await req(b,'GET','/api/auth/me',{token:karyawan});
