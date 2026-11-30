@@ -36,8 +36,8 @@ assert.match(rooms, /'room_reservations\.cancel'/);
 assert.match(rooms, /'room_reservations\.create'/);
 assert.match(rooms, /const isReadOnly = GabahService\.isReadOnly\(currentUser\)/);
 assert.match(rooms, /const hasPermission = \(permission: string, legacyFallback = false\) =>\s*!isReadOnly &&/);
-assert.match(rooms, /\{isHumas && \(/);
-assert.match(rooms, /\{isSekdir && \(/);
+assert.match(rooms, /\{canViewDocumentationQueue && \(/);
+assert.match(rooms, /\{canRequestPriorityOverride && \(/);
 assert.match(rooms, /\{canManageMeetingFacilities &&/);
 assert.match(rooms, /\{canCreateReservations &&/);
 assert.match(rooms, /canApproveReservations &&/);
@@ -48,7 +48,7 @@ assert.match(rooms, /currentUser\.role_label \|\| currentUser\.role/);
 assert.doesNotMatch(rooms, /isGAOrAdmin/);
 assert.doesNotMatch(rooms, /&& !isReadOnly &&/);
 
-assert.match(form, /const isSekdir = currentUser\.role === 'Sekretaris Direksi'[\s\S]*role_keys\?\.includes\('sekretaris_direksi'\)/);
+assert.match(form, /currentUser\.permission_keys\.includes\('room_reservations\.override_priority'\)/);
 assert.match(form, /const isReadOnly = GabahService\.isReadOnly\(currentUser\)/);
 assert.match(form, /const canCreateReservation = !isReadOnly && \(isSuperAdmin \|\| \(hasPermissionMetadata/);
 assert.match(form, /if \(isReadOnly\) return false;/);
@@ -57,9 +57,9 @@ assert.match(form, /if \(!canCreateReservation\) \{/);
 assert.match(form, /disabled=\{!canCreateReservation \|\| isSubmitting/);
 assert.match(form, /currentUser\.permission_keys\.includes\('room_reservations\.override_priority'\)/);
 assert.match(form, /File-store compatibility only; PostgreSQL uses explicit capability grants/);
-assert.match(form, /if \(isSekdir \|\| meetingType === 'direksi'\)/);
-assert.match(form, /!isSekdir/);
-assert.match(form, /\[meetingType, meetingTypes, currentUser\.role, isSekdir\]/);
+assert.match(form, /if \(canOverride \|\| meetingType === 'direksi'\)/);
+assert.match(form, /!canOverride/);
+assert.match(form, /\[meetingType, meetingTypes, canOverride\]/);
 assert.doesNotMatch(form, /currentUser\.role === 'Sekretaris Direksi' \|\| meetingType/);
 
 assert.match(header, /room_reservations\.it_facilities\.read/);
@@ -76,11 +76,11 @@ console.log('Room and meeting additional-role UI contract: passed');
 // Sidebar queue badges and contextual labels must use effective capability grants.
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
 assert.match(sidebar, /const hasPermissionMetadata = Array\.isArray\(currentUserPermissions\)/);
-assert.match(sidebar, /hasPermission\('room_reservations\.documentation\.read', \['Humas'\]\)/);
-assert.match(sidebar, /hasPermission\('room_reservations\.override_priority', \['Sekretaris Direksi'\]\)/);
-assert.match(sidebar, /hasPermission\('room_reservations\.it_facilities\.read', \['IT', 'Admin GABAH'\]\)/);
-assert.match(sidebar, /hasPermission\('room_reservations\.approve'/);
-assert.match(sidebar, /hasPermission\('room_reservations\.reject'/);
+assert.match(sidebar, /hasPermission\('room_reservations\.documentation\.read'\)/);
+assert.match(sidebar, /hasPermission\('room_reservations\.override_priority'\)/);
+assert.match(sidebar, /hasPermission\('room_reservations\.it_facilities\.read'\)/);
+assert.match(sidebar, /hasPermission\('room_reservations\.approve'\)/);
+assert.match(sidebar, /hasPermission\('room_reservations\.reject'\)/);
 assert.match(sidebar, /isIT && itFacilitiesCount > 0/);
 assert.match(sidebar, /isGA && \(gaRequestsCount > 0 \|\| pendingReservationsCount > 0\)/);
 assert.doesNotMatch(sidebar, /activeRole === 'IT' && itFacilitiesCount/);
@@ -99,3 +99,15 @@ assert.ok(reservationService.includes("value.includes('\\u0000') || Array.from(v
 
 const meetingRoomsUi = fs.readFileSync('src/components/views/MeetingRoomsView.tsx', 'utf8');
 assert.ok(meetingRoomsUi.includes("GabahService.hasLegacyCapability(currentUser, 'ga')"), 'GA room queue/actions must honor secondary GA capability in file-store mode');
+
+
+for (const [label, source] of [['MeetingRoomsView', rooms], ['CreateRoomReservationModal', form], ['Sidebar', sidebar]]) {
+  assert.doesNotMatch(source, /currentUser\.role\s*===\s*['"](?:Humas|Sekretaris Direksi)['"]/,
+    `${label} must not authorize by Humas/Sekretariat Direksi profile labels`);
+  assert.doesNotMatch(source, /role_keys\?\.includes\(['"](?:humas|sekretaris_direksi)['"]\)/,
+    `${label} must not authorize by retired Humas/Sekretariat Direksi role keys`);
+}
+assert.match(rooms, /const canViewDocumentationQueue = hasPermission\('room_reservations\.documentation\.read'\)/);
+assert.match(rooms, /const canRequestPriorityOverride = hasPermission\('room_reservations\.override_priority'\)/);
+assert.match(sidebar, /const canViewDocumentationQueue = !isSuperAdmin && hasPermission\('room_reservations\.documentation\.read'\)/);
+assert.match(sidebar, /const canOverrideReservationPriority = !isSuperAdmin && hasPermission\('room_reservations\.override_priority'\)/);
