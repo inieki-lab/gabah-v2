@@ -678,6 +678,116 @@ class GabahApiClient {
   }
 
   // Meeting Types CRUD API
+  // Maintenance, vendors, knowledge base and audit
+  async getMaintenances(): Promise<MaintenanceSchedule[]> {
+    return this.request<MaintenanceSchedule[]>('/api/maintenances');
+  }
+
+  async createMaintenance(payload: Partial<MaintenanceSchedule>): Promise<MaintenanceSchedule> {
+    return this.request<MaintenanceSchedule>('/api/maintenances', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateMaintenance(id: string, updates: Partial<MaintenanceSchedule>): Promise<MaintenanceSchedule> {
+    return this.request<MaintenanceSchedule>(`/api/maintenances/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async getVendors(): Promise<Vendor[]> {
+    return this.request<Vendor[]>('/api/vendors');
+  }
+
+  async createVendor(payload: Partial<Vendor> & { name: string }): Promise<Vendor> {
+    return this.request<Vendor>('/api/vendors', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateVendor(id: string, updates: Partial<Vendor>): Promise<Vendor> {
+    return this.request<Vendor>(`/api/vendors/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async getKnowledgeArticles(): Promise<KnowledgeArticle[]> {
+    return this.request<KnowledgeArticle[]>('/api/knowledge');
+  }
+
+  async createKnowledgeArticle(payload: {
+    title: string;
+    category: KnowledgeArticle['category'];
+    content: string;
+    tags: string[];
+  }): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>('/api/knowledge', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateKnowledgeArticle(id: string, updates: Partial<KnowledgeArticle>): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>(`/api/knowledge/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async getAuditLogs(): Promise<AuditLog[]> {
+    return this.request<AuditLog[]>('/api/audit-logs');
+  }
+
+  // Meeting-room and reservation operations (separate coexistence workflow)
+  async getMeetingRooms(): Promise<MeetingRoom[]> {
+    return this.request<MeetingRoom[]>('/api/meeting-rooms');
+  }
+
+  async updateMeetingRoom(id: string, updates: Partial<MeetingRoom>): Promise<MeetingRoom> {
+    return this.request<MeetingRoom>(`/api/meeting-rooms/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async getRoomReservations(): Promise<RoomReservation[]> {
+    return this.request<RoomReservation[]>('/api/room-reservations');
+  }
+
+  async createRoomReservation(payload: Partial<RoomReservation>): Promise<RoomReservation> {
+    return this.request<RoomReservation>('/api/room-reservations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async approveRoomReservation(id: string): Promise<RoomReservation> {
+    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/approve`, { method: 'POST' });
+  }
+
+  async rejectRoomReservation(id: string, reason: string): Promise<RoomReservation> {
+    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  }
+
+  async checkinRoomReservation(id: string): Promise<RoomReservation> {
+    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/checkin`, { method: 'POST' });
+  }
+
+  async checkoutRoomReservation(id: string): Promise<RoomReservation> {
+    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/checkout`, { method: 'POST' });
+  }
+
+  async cancelRoomReservation(id: string): Promise<RoomReservation> {
+    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
   async getMeetingTypes(): Promise<MeetingTypeItem[]> {
     return this.request<MeetingTypeItem[]>('/api/meeting-types');
   }
