@@ -35,9 +35,9 @@ export const CreateContractModal: React.FC<CreateContractModalProps> = ({ isOpen
   const isAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const isReadOnly = GabahService.isReadOnly(currentUser);
-  const canCreateContract = !isReadOnly && (isAdmin || (hasPermissionMetadata
-    ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes('contracts.create')
-    : GabahService.hasLegacyCapability(currentUser, 'it') || GabahService.hasLegacyCapability(currentUser, 'ga')));
+  const canCreateContract = !isReadOnly && (isAdmin
+    || currentUser.permission_keys?.includes('*') === true
+    || currentUser.permission_keys?.includes('contracts.create') === true);
   const ownDivision = (currentUser.division || 'GA').toUpperCase();
 
   const [contractType, setContractType] = useState('Umum');
