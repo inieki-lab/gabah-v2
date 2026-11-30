@@ -720,6 +720,15 @@ async function main() {
         `total=${moduleRows.rowCount} activeExpected=${requiredModules.filter(key => activeKeys.has(key)).length}/11`,
         requiredModules.every(key => activeKeys.has(key)));
 
+      const legacyTicketPermissions = await mig.query(
+        "SELECT COUNT(*)::int AS count FROM gabah_permissions WHERE permission_key LIKE 'tickets.%' AND is_active = TRUE",
+      );
+      const ticketTable = await mig.query("SELECT to_regclass('public.tickets') AS table_name");
+      record('V2 disables the legacy ticket module and permissions without deleting legacy records',
+        'module inactive + zero active ticket permissions + legacy table preserved',
+        `moduleActive=${activeKeys.has('tickets')}; activePermissions=${legacyTicketPermissions.rows[0].count}; legacyTable=${ticketTable.rows[0].table_name}`,
+        !activeKeys.has('tickets') && legacyTicketPermissions.rows[0].count === 0 && Boolean(ticketTable.rows[0].table_name));
+
       const auditInsert = await mig.query(
         `INSERT INTO gabah_module_status_audit
           (module_key, previous_is_active, new_is_active, reason, changed_by_user_id)
