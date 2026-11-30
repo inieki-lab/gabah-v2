@@ -52,6 +52,11 @@ export function provisionCanonicalUserPasswords(): void {
       || (cu.role === 'Admin GABAH' ? db.users.find(u => u.role === 'Admin GABAH') : undefined);
     if (!user) continue;
 
+    if (!isDemoSeedMode() && cu.role === 'Admin GABAH'
+      && !user.password_hash && !user.password_salt && !adminPass) {
+      throw new Error('GABAH_INITIAL_ADMIN_PASSWORD is required to provision the production bootstrap administrator.');
+    }
+
     let plain: string;
     if (testPassword) {
       plain = testPassword;
@@ -59,7 +64,7 @@ export function provisionCanonicalUserPasswords(): void {
       // Never clobber an existing credential (e.g. an operator already changed it)
       if (user.password_hash && user.password_salt) continue;
       if (cu.role === 'Admin GABAH') {
-        plain = adminPass || userPass || crypto.randomBytes(18).toString('base64url');
+        plain = adminPass || (isDemoSeedMode() ? userPass : undefined) || crypto.randomBytes(18).toString('base64url');
       } else {
         plain = userPass || crypto.randomBytes(18).toString('base64url');
       }
