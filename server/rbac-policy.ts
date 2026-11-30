@@ -163,7 +163,7 @@ export function isReadOnlyActor(actor: { id: string; role?: string; role_keys?: 
 }
 
 /** Global audit visibility is a permission, not a fixed Auditor role identity. */
-export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[] }): boolean {
+export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[]; permission_keys?: string[] }): boolean {
   if (isPostgresPersistenceActive()) return isAuditorUserId(actor.id);
   return actor.permission_keys?.includes('audit.read') === true;
 }
