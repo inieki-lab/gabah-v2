@@ -157,12 +157,16 @@ cp .env.example .env
 # - GABAH_INITIAL_ADMIN_PASSWORD: admin bootstrap password (unique, strong)
 # - GABAH_INITIAL_USER_PASSWORD: initial user bootstrap password
 # - GABAH_RATE_LIMIT_SECRET: independent 32+ byte secret shared by replicas
+# - For isolated UAT only: GABAH_APP_MODE=uat and GABAH_TEST_PASSWORD=<temporary-shared-test-password>
+# - Never enable shared test credentials in production.
 ```
 
 ### Running
 
 ```bash
 docker compose config          # validate config
+# Optional isolated UAT only (never use in production):
+# GABAH_APP_MODE=uat GABAH_TEST_PASSWORD='temporary-test-only' docker compose up -d --build
 docker compose up -d --build   # start
 docker compose ps              # status
 docker compose logs -f --tail=200 app   # app logs
