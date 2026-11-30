@@ -34,6 +34,7 @@ const migration = read('server/migrations/106_disable_legacy_ticketing_module.sq
 assert.match(migration, /UPDATE gabah_modules[\s\S]*module_key = 'tickets'[\s\S]*is_active = FALSE/i);
 assert.match(migration, /UPDATE gabah_permissions[\s\S]*permission_key LIKE 'tickets\.%'[\s\S]*is_active = FALSE/i);
 assert.match(migration, /UPDATE gabah_roles[\s\S]*admin_tiket_me[\s\S]*pemohon_tiket_me[\s\S]*is_active = FALSE/i, 'Ticket-only role templates must be retired');
+assert.match(migration, /UPDATE gabah_notification_rule_settings[\s\S]*rule_id = 'rule-sla'[\s\S]*is_active = FALSE/i, 'Legacy SLA notifications must be disabled');
 assert.doesNotMatch(migration, /DELETE FROM\s+(tickets|gabah_permissions|gabah_modules)/i, 'Decommissioning must preserve legacy records and catalog history');
 
 const persistence = read('server/persistence.ts');
