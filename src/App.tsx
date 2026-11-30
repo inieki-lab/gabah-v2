@@ -361,7 +361,7 @@ export default function App() {
           due_date: data.due_date,
           borrower_phone: data.borrower_phone,
         });
-        showToast(`${res.count || data.asset_ids.length} Permohonan pinjaman berhasil diajukan! Tiket diteruskan independen ke divisi terkait (IT/GA).`);
+        showToast(`${res.count || data.asset_ids.length} permohonan pinjaman berhasil diajukan melalui alur persetujuan aset.`);
       } else {
         const targetAssetId = data.asset_ids?.[0] || data.asset_id || '';
         const newLoan = await gabahApi.requestLoan({
