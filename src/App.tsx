@@ -777,7 +777,6 @@ export default function App() {
           currentTab={activeTab || 'dashboard'}
           onTabChange={navigateToTab}
           pendingLoansCount={pendingLoans.length}
-          openTicketsCount={openTickets.length}
           pendingReservationsCount={pendingReservations.length}
           documentationRequestsCount={roomReservations.filter(r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)).length}
           itFacilitiesCount={roomReservations.filter(r => !['cancelled', 'rejected'].includes(r.status) && GabahService.getITFacilities(r).length > 0).length}
