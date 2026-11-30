@@ -32,7 +32,8 @@
 
 - Static verifier added: `scripts/production-seed-boundary-verify.mjs` (4 assertions).
 - Local execution: **NOT RUN** in this environment.
-- Exact-head CI: **PENDING**.
+- CI #176 on the first branch head failed at the same brittle source-comment assertion (111/112 checks passed). The assertion now tolerates the comment continuation; latest fix commit: `7351fff36ad65fd6d500aa55f92b5d8155884919`.
+- Exact-head CI after that correction: **PENDING**.
 - Fresh production PostgreSQL boot and upgrade test: **NOT RUN**.
 - UAT persona workflow tests remain available in explicit development/test/UAT modes.
 
