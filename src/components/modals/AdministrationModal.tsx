@@ -1504,7 +1504,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
     { id: 'settings' as AdminSection, label: 'Pengaturan Sistem', description: 'Identitas perusahaan, parameter PSAK, dan retensi data.', dataSource: 'Konfigurasi masih lokal', icon: Settings2, badge: 'Perlu sentralisasi' },
     { id: 'data_admin' as AdminSection, label: 'Ekspor & Rekonsiliasi', description: 'Fungsi ekspor dan pemeriksaan konsistensi data; bukan pengganti backup terjadwal.', dataSource: 'Operasi administratif', icon: FileSpreadsheet, badge: 'Alat data' },
     { id: 'health' as AdminSection, label: 'Kesehatan Sistem', description: 'Pemeriksaan langsung API dan informasi runtime yang benar-benar tersedia.', dataSource: 'Live check', icon: HeartPulse, badge: healthStatus.status },
-    { id: 'modules' as AdminSection, label: 'Siklus Hidup Modul', description: 'Aktif/nonaktif modul, enforcement API, dan histori perubahan.', dataSource: 'Database lifecycle registry', icon: Power, badge: '12 modul' },
+    { id: 'modules' as AdminSection, label: 'Siklus Hidup Modul', description: 'Aktif/nonaktif modul, enforcement API, dan histori perubahan.', dataSource: 'Database lifecycle registry', icon: Power, badge: 'Modul dinamis' },
   ];
 
   // Handle User Add
