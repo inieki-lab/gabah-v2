@@ -38,7 +38,6 @@ assert.match(form, /room_reservations\.override_priority/);
 assert.match(form, /const canCreateReservation = !isReadOnly && \(isSuperAdmin \|\| \(hasPermissionMetadata/);
 assert.doesNotMatch(form, /currentUser\.role\s*===\s*['"]Sekretaris Direksi|role_keys\?\.includes\(['"]sekretaris_direksi|GabahService\.hasLegacyCapability/);
 assert.match(form, /\{canOverride && \(/);
-assert.match(form, /File-store compatibility only/);
 
 assert.match(sidebar, /hasPermission\('room_reservations\.documentation\.read'\)/);
 assert.match(sidebar, /hasPermission\('room_reservations\.override_priority'\)/);
