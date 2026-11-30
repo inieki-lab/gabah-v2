@@ -43,6 +43,7 @@ Implementation committed to the dedicated branch. Exact-head CI and PostgreSQL m
 - GitHub Actions runs during intermediate commits exposed a TypeScript compatibility error from a helper signature change and a stale regression assertion. Both were corrected.
 - Exact-head CI for the final branch HEAD is pending.
 - PostgreSQL fresh-install and upgrade-path execution of migration 108 is pending.
+- Corrected the product boundary: meeting-room reservation/documentation and vehicle borrowing remain optional lifecycle-controlled modules; issue #6, which incorrectly proposed decommissioning meeting rooms, was closed as not planned.
 
 ## Safety
 - No merge to `main`.
