@@ -20,7 +20,7 @@
 - CI #170, exact base HEAD: **FAIL** at asset-scope policy script; **111/112 assertions passed** in that script. Earlier steps in the job passed, including dependency gates, typecheck, RBAC foundation, and module scope checks. Remaining steps were skipped after failure.
 - Root cause: brittle test string matching across a source comment line break; not an application runtime failure.
 - Local execution of the modified test: **NOT RUN** in this environment.
-- CI for this task branch/head: **PENDING**.
+- CI #172 on the first task-branch head failed at the same assertion because the source comment includes `//` continuation markers between lines. The verifier was tightened to allow the comment continuation; latest branch head is `0ee7f8ef2230dd7eb834a4f74dc3f33578693a67`. A new exact-head CI run has not yet been observed.
 - Browser/persona UAT, fresh PostgreSQL migration run, and full production-readiness gates: **NOT VERIFIED**.
 
 ## Data and migration impact
