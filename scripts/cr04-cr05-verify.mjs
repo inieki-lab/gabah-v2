@@ -1414,6 +1414,15 @@ async function main() {
       `HTTP ${modulesRead.status} rows=${moduleRows.length}`,
       modulesRead.status === 200 && moduleRows.length === 11 && moduleRows.every(m => m.is_active === true && m.module_key !== 'tickets'));
 
+    const retiredTicketModuleToggle = await req(base, 'PATCH', '/api/modules/tickets', {
+      token: adminToken, body: { is_active: true, reason: 'Uji batas produk V2' },
+    });
+    record('legacy ticket module cannot be reactivated in V2', '404',
+      `HTTP ${retiredTicketModuleToggle.status}`, retiredTicketModuleToggle.status === 404);
+    const retiredTicketModuleAudit = await req(base, 'GET', '/api/modules/tickets/audit', { token: adminToken });
+    record('legacy ticket module audit is not exposed through V2 module API', '404',
+      `HTTP ${retiredTicketModuleAudit.status}`, retiredTicketModuleAudit.status === 404);
+
     const roomReservationsBefore = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
     const roomCountBefore = (roomReservationsBefore.json?.data || []).length;
     const staffToggle = await req(base, 'PATCH', '/api/modules/meeting_rooms', { token: karyawanToken, body: { is_active: false, reason: 'Uji nonaktif modul' } });
