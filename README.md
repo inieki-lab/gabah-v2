@@ -8,7 +8,7 @@
 
 - **Frontend**: React 19.0+, TypeScript (~5.8), Vite 6, Tailwind CSS v4, Lucide React, Motion.
 - **Backend / API**: Node.js 22 (runtime), TypeScript (~5.8), Express 4.21, esbuild (production bundler).
-- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, 52 migrations SQL otomatis.
+- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, ordered SQL migrations with forward-only upgrades (55 migration files in the audited branch).
 - **Containerization**: Docker Compose V2 (`gabah-v2` project, fully isolated from legacy GABAH-GAS).
 - **Entry point (runtime)**: `server.ts` → compiled to `dist/server.cjs` via `scripts/build-server.cjs` (production). In development, `npm run dev` runs Docker Compose.
 
@@ -210,32 +210,27 @@ Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing producti
 
 ```
 /
-├── server.ts                  # Server Express entry (production)
+├── server.ts                  # Active Express API/runtime entry point
 ├── server/
-│   ├── app/                   # Express app factory and routes
-│   ├── auth/                  # Authentication (sessions, password hashing, refresh)
-│   ├── authorization/         # Dynamic RBAC engine (permission, data scope, location scope)
-│   ├── infrastructure/        # DB, session store, password hashing, logging
-│   ├── adapters/              # Express middleware
-│   ├── module-menu/           # Module / menu engine
-│   ├── config/                # Environment validation
-│   ├── migrations/            # 52 SQL migrations
-│   ├── server.ts              # Thin HTTP entry (create app + listen)
-│   └── ...
-├── src/                       # Frontend React 19 SPA
-│   ├── components/
-│   │   ├── ui/                # Form, table, dialog, toast primitives
-│   │   ├── layout/            # Sidebar, Header, PageLayout, ResponsiveDrawer
-│   │   ├── common/            # Skeleton, EmptyState, ErrorState
-│   │   └── views/             # Role-scoped views
-│   ├── services/              # gabahApi, gabahService, rbacService
-│   ├── dashboard/             # Dynamic role dashboard
-│   ├── navigation/            # Dynamic role navigation
-│   ├── styles/design-tokens.css
-│   └── main.tsx
-├── scripts/                   # Tests, build scripts, CI verification scripts
-├── docs/                      # Documentation
-└── .github/workflows/         # CI/CD
+│   ├── migrations/            # Ordered PostgreSQL schema/data migrations
+│   ├── db.ts                  # Runtime domain store and UAT fixture definitions
+│   ├── persistence.ts         # PostgreSQL initialization, hydration, durable writes
+│   ├── rbac-policy.ts         # Dynamic RBAC policy cache and enforcement helpers
+│   ├── services.ts             # Asset, loan, maintenance and room domain services
+│   ├── contracts.ts            # Vendor/contract domain services
+│   ├── auth.ts                 # Session and credential handling
+│   └── ...                     # Security, notifications, taxonomy and infrastructure helpers
+├── src/                        # Active React 19 SPA
+│   ├── App.tsx                 # Application routing and shell
+│   ├── components/             # Sidebar, modals, forms, dashboards and module views
+│   ├── services/               # API client and frontend domain helpers
+│   ├── dashboard/              # Dashboard scope/presentation policy
+│   ├── navigation/             # Permission-driven navigation policy
+│   └── main.tsx                # Frontend entry point
+├── shared/                     # Shared API/domain contracts
+├── scripts/                    # Build, migration and regression verification
+├── docs/                       # Product, architecture, operations and worklogs
+└── .github/workflows/           # CI
 ```
 
 **Runtime and modules**
