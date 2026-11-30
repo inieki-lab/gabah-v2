@@ -36,12 +36,17 @@ function record(test, expected, actual, pass) {
 // carry IT/GA custody through role_keys, while PostgreSQL stays scope-based.
 const loanListRouteSource = fs.readFileSync('server.ts', 'utf8')
   .split("app.get('/api/loans'")[1]?.split("app.post('/api/loans'")[0] || '';
-assert.match(
+assert.doesNotMatch(
   loanListRouteSource,
-  /hasApplicationRole\(actor, String\(loan\.owner_division \|\| ''\)\.trim\(\)\.toLowerCase\(\)\.replace\(\/\[\^a-z0-9\]\+\/g, '_'\)\)/,
-  'file-store loan list must honor secondary owner capabilities'
+  /hasApplicationRole\(actor,/,
+  'file-store loan list must not infer authorization from fixed role keys'
 );
-record('Loan list file-store scope honors secondary role_keys', 'IT/GA functional capability', 'hasApplicationRole(owner division)', true);
+assert.match(
+  fs.readFileSync('server.ts', 'utf8'),
+  /permissionKeys\.includes\('\*'\) \|\| permissionKeys\.includes\(permissionKey\)/,
+  'file-store permission guard must require explicit permission keys'
+);
+record('Loan list file-store scope does not infer grants from role keys', 'permission/scope only', 'no role-key authorization fallback', true);
 
 const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
 const loanCreateRouteSource = fs.readFileSync('server.ts', 'utf8')

@@ -1150,8 +1150,11 @@ export class GabahDomainService {
       return hasRbacPermission(String(actor.id), permissionKey)
         && hasRbacScope(String(actor.id), 'division', owner, 'loans');
     }
-    // File-store has no authoritative owner-scope catalogue; fail closed.
-    return false;
+    // File-store has no owner-scope catalogue, but explicit permission snapshots
+    // remain usable for isolated development/test fixtures. Role keys alone
+    // never grant an operation.
+    const permissionKeys = Array.isArray(actor.permission_keys) ? actor.permission_keys : [];
+    return permissionKeys.includes('*') || permissionKeys.includes(permissionKey);
   }
 
   /**

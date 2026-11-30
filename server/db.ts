@@ -9,6 +9,8 @@ export interface ServerUser {
   role: string;
   /** Additional Dynamic RBAC role keys; never encoded into the primary profile label. */
   role_keys?: string[];
+  /** Explicit permission snapshot used only by file-store/test fixtures; production resolves permissions from PostgreSQL RBAC. */
+  permission_keys?: string[];
   role_label?: string;
   division: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
   department: string;
@@ -592,6 +594,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'ga@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['ga'],
+    permission_keys: ['assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.approve', 'loans.handover', 'loans.return'],
     role_label: 'Staff Divisi General Affairs',
     division: 'GA',
     department: 'General Affairs & Rumah Tangga',
@@ -605,6 +608,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'it.support@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['it'],
+    permission_keys: ['assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.approve', 'loans.handover', 'loans.return'],
     role_label: 'Staff Divisi IT Support',
     division: 'IT',
     department: 'Management Information System & TI',
@@ -645,6 +649,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     name: 'Hendra Wijaya',
     email: 'hendra.w@foodstation.co.id',
     role: 'Karyawan',
+    permission_keys: ['assets.read', 'loans.read', 'loans.create', 'loans.return'],
     role_label: 'Karyawan / Staf Komersial',
     division: 'SC',
     department: 'Divisi Perdagangan & Komersial',
@@ -658,6 +663,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'auditor@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['auditor'],
+    permission_keys: ['audit.read', 'security.read_only', 'assets.read', 'loans.read', 'contracts.read', 'vendors.read'],
     role_label: 'Auditor Satuan Pengawas Internal',
     division: 'Audit',
     department: 'Satuan Pengawas Internal (SPI)',
