@@ -28,10 +28,10 @@ GABAH-V2 is intended to own:
 - Asset, financial and operational reports subject to data scope.
 - Dynamic administration: users, roles, permissions, menus, modules, locations, organizational references, numbering rules, notifications, audit and system health.
 
-Out of scope for V2 unless formally re-approved:
-- Native meeting-room reservation and meeting-documentation workflows inside GABAH V2. The existing meeting-room application remains separate; any future integration requires a separately approved owner, API, security and operational boundary.
-- Vehicle booking workflow in the first release; it may coexist as a separate application or become a later approved module.
-- Rebuilding external applications inside GABAH or pretending that integrations exist before they are verified.
+Optional modules governed by the Dynamic Module Lifecycle:
+- Meeting-room reservation and meeting documentation may be enabled as an optional module. The existing meeting-room application remains separate and may coexist; do not claim or create an integration until its owner, API, security and system-of-record boundary are approved.
+- Vehicle borrowing/booking may be introduced as a separately approved optional module, with its own permission, approval and asset-availability rules.
+- Optional modules must be independently activatable/deactivatable and must not create duplicate records in an external system without an approved integration.
 
 GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, or ticket workflows. Maintenance is an asset lifecycle capability and remains separate from unrelated service systems. All employees remain eligible GABAH users.
 
