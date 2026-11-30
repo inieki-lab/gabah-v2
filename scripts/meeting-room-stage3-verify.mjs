@@ -46,10 +46,10 @@ async function main(){
   let ok=false;for(let i=0;i<120;i++){try{const health=await fetch(b+'/api/health');if(health.ok){const state=await health.json();if(state.persistence==='postgresql'){ok=true;break}}}catch{}await new Promise(r=>setTimeout(r,500))}
   rec('boot','200',ok?'200':'down',ok);if(!ok)throw Error(log.slice(-1500));
   const login=async(e)=>{const r=await req(b,'POST','/api/auth/login',{body:{email:e,password:e.startsWith('admin@')?ap:up}});return r.setCookie.split(';',1)[0]||''};
-  let adminToken='',testUserIds=[],testRoleIds=[];
+  let adminToken='',testUserIds=[],testRoleIds=[],originalAssignments=[];
   cleanupRbacFixture=async()=>{
     if (!adminToken) return;
-    for (const userId of testUserIds) await req(b,'PUT',`/api/admin/rbac/users/${userId}/roles`,{token:adminToken,body:{role_ids:[]}});
+    for (const assignment of originalAssignments) await req(b,'PUT',`/api/admin/rbac/users/${assignment.user_id}/roles`,{token:adminToken,body:{role_ids:assignment.role_ids}});
     for (const roleId of testRoleIds) await req(b,'DELETE',`/api/admin/rbac/roles/${roleId}`,{token:adminToken});
     testRoleIds=[];
   };
@@ -58,11 +58,15 @@ async function main(){
   const userDirectory=(await req(b,'GET','/api/users',{token:admin})).json?.data||[];
   const docUserId=String(userDirectory.find(u=>u.email==='hendra.w@foodstation.co.id')?.id||'');
   const overrideUserId=String(userDirectory.find(u=>u.email==='it.support@foodstation.co.id')?.id||'');
+  const assignments=(await req(b,'GET','/api/admin/rbac/user-assignments',{token:admin})).json?.data||[];
+  const docsOriginal=assignments.find(u=>u.user_id===docUserId)?.role_ids||[];
+  const overrideOriginal=assignments.find(u=>u.user_id===overrideUserId)?.role_ids||[];
+  originalAssignments=[{user_id:docUserId,role_ids:docsOriginal},{user_id:overrideUserId,role_ids:overrideOriginal}];
   const docsRole=await req(b,'POST','/api/admin/rbac/roles',{token:admin,body:{
-    name:'QA Room Documentation Access',
+    name:'QA Room Organizer and Documentation Access',
     role_key:`qa_room_docs_${Date.now()}`,
     description:'Temporary CI role for an explicitly granted documentation queue.',
-    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read']
+    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read','room_reservations.checkin','room_reservations.checkout']
   }});
   const overrideRole=await req(b,'POST','/api/admin/rbac/roles',{token:admin,body:{
     name:'QA Room Priority Override',
@@ -75,10 +79,10 @@ async function main(){
   testRoleIds=[docsRoleId,overrideRoleId].filter(Boolean);
   testUserIds=[docUserId,overrideUserId].filter(Boolean);
   const docsAssigned=docUserId&&docsRoleId
-    ? await req(b,'PUT',`/api/admin/rbac/users/${docUserId}/roles`,{token:admin,body:{role_ids:[docsRoleId]}})
+    ? await req(b,'PUT',`/api/admin/rbac/users/${docUserId}/roles`,{token:admin,body:{role_ids:[...new Set([...docsOriginal,docsRoleId])]}})
     : {status:0};
   const overrideAssigned=overrideUserId&&overrideRoleId
-    ? await req(b,'PUT',`/api/admin/rbac/users/${overrideUserId}/roles`,{token:admin,body:{role_ids:[overrideRoleId]}})
+    ? await req(b,'PUT',`/api/admin/rbac/users/${overrideUserId}/roles`,{token:admin,body:{role_ids:[...new Set([...overrideOriginal,overrideRoleId])]}})
     : {status:0};
   const [karyawan,it]=await Promise.all([login('hendra.w@foodstation.co.id'),login('it.support@foodstation.co.id')]);
   console.log(`[RBAC FIXTURE] admin=${Boolean(admin)} ga=${Boolean(ga)} directory=${userDirectory.length} docsUser=${docUserId||'missing'} docsRole=${docsRole.status}/${docsRoleId||'missing'} docsAssignment=${docsAssigned.status} overrideUser=${overrideUserId||'missing'} overrideRole=${overrideRole.status}/${overrideRoleId||'missing'} overrideAssignment=${overrideAssigned.status} karyawan=${Boolean(karyawan)} it=${Boolean(it)}`);
