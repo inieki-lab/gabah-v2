@@ -29,6 +29,7 @@ const assetDetailUi = read('src/components/modals/AssetDetailModal.tsx');
 const assetEditUi = read('src/components/modals/EditAssetModal.tsx');
 const gabahService = read('src/services/gabahService.ts');
 const dashboardUi = read('src/components/views/DashboardView.tsx');
+const adminModalUi = read('src/components/modals/AdministrationModal.tsx');
 
 const checks = [
   ['New asset owner is derived from resolved category taxonomy, not direct payload override', (() => { const start = services.indexOf('static async createAsset('); const end = services.indexOf('static ', start + 20); const createAsset = services.slice(start, end < 0 ? services.length : end); return /resolveTaxonomyByHumanName\(rawCategory, payload\.owner_division, categoryCatalog\)/.test(createAsset) && /let resolvedOwnerDivision: string = taxonomy\.owner_division/.test(createAsset) && !/else if \(payload\.owner_division\)[\s\S]*resolvedOwnerDivision = payload\.owner_division/.test(createAsset); })()],
@@ -40,6 +41,7 @@ const checks = [
   ['Location-only seeded org-unit placeholders remain inactive', /id: 'UNIT-SC', name: 'RPC \(legacy location reference\)', division_code: 'SC', is_active: false/.test(dbSeed) && /id: 'UNIT-PIBC', name: 'PIBC \(legacy location reference\)', division_code: 'PIBC', is_active: false/.test(dbSeed) && /id: 'UNIT-PIBC-ME'[\s\S]*is_active: false/.test(dbSeed) && /id: 'UNIT-PANGSUB'[\s\S]*is_active: false/.test(dbSeed)],
   ['Org-unit API hides legacy location placeholders and prevents reactivation', /LOCATION_ONLY_LEGACY_UNIT_IDS/.test(server) && /activeOrgUnits = \(db\.orgUnits \|\| \[\]\)\.filter\(unit => !LOCATION_ONLY_LEGACY_UNIT_IDS\.has/.test(server) && /LOCATION_ONLY_LEGACY_UNIT_IDS\.has\(String\(unit\.id/.test(server)],
   ['Migration 107 deactivates location-placeholder units without deleting history', /UPDATE org_units[\s\S]*is_active = FALSE[\s\S]*UNIT-SC[\s\S]*UNIT-PIBC[\s\S]*UNIT-PIBC-ME[\s\S]*UNIT-PANGSUB/.test(locationDivisionMigration) && !/DELETE FROM org_units/i.test(locationDivisionMigration)],
+  ['User administration UI defaults to an active division and preserves existing legacy division/unit references visibly', /division: 'Umum'/.test(adminModalUi) && /referensi legacy, perlu pemetaan HR/.test(adminModalUi) && /unit legacy, perlu pemetaan/.test(adminModalUi) && adminModalUi.includes('RPC/SC dan PIBC dicatat melalui lokasi kantor')],
   ['Legacy SC/PIBC division rows are retained but inactive', /code: 'SC', name: 'RPC\/SC \(legacy location reference\)', is_active: false/.test(dbSeed) && /code: 'PIBC', name: 'PIBC \(legacy location reference\)', is_active: false/.test(dbSeed)],
   ['V2 division registry exposes only active non-location divisions', /const activeDivisions = \(db\.divisions \|\| \[\]\)\.filter\(d => d\.is_active !== false[\s\S]*LOCATION_ONLY_LEGACY_DIVISION_CODES\.has/.test(server)],
   ['SC/PIBC legacy division codes cannot be created, edited or deleted', /LOCATION_ONLY_LEGACY_DIVISION_CODES\.has\(normCode\)/.test(server) && (server.match(/LOCATION_ONLY_LEGACY_DIVISION_CODES\.has\(code\)/g) || []).length >= 2],
