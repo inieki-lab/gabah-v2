@@ -135,10 +135,10 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 - All acceptance results are tied to commit SHA and test run.
 
 ## 8. Open decisions
-- Official names and owners of external ticketing, meeting and vehicle systems.
+- Official names and owners of the separate meeting/documentation application and any future vehicle-booking system.
 - Whether maintenance remains a GABAH system of record and exact scope.
 - Authoritative employee/organizational data source and synchronization method.
 - Official asset numbering standard (do not hard-code tentative formats).
-- Retention and migration treatment for legacy ticket/meeting records.
+- Retention and migration treatment for historical service records and meeting reservations.
 - Approved financial reporting fields and Finance data scope.
 - Whether and when endpoint inventory agent becomes a separate phase.
