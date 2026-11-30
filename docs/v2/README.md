@@ -33,7 +33,7 @@ Out of scope for V2 unless formally re-approved:
 - Vehicle booking workflow in the first release; it may coexist as a separate application or become a later approved module.
 - Rebuilding external applications inside GABAH or pretending that integrations exist before they are verified.
 
-IT helpdesk ticketing remains a core GABAH service. GA and PIBC ME queues are optional/configurable by module, assignment and location. IT tickets route directly to IT Support. Maintenance is a separate workflow. All employees remain eligible GABAH users.
+GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, or ticket workflows. Maintenance is an asset lifecycle capability and remains separate from any external ticketing application. All employees remain eligible GABAH users.
 
 ## Non-negotiable product principles
 1. Preserve and improve the existing product; do not rewrite from zero without evidence that a subsystem must be replaced.
