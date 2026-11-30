@@ -84,7 +84,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
 
   const totalNotifications =
     safeLoans.length +
-    (isHumas || isSuperadmin ? docReservations.length : 0) +
+    (canReadDocumentationQueue || isSuperadmin ? docReservations.length : 0) +
     (isIT ? itFacilityReservations.length : 0) +
     (isGA ? gaReservations.length : 0);
 
@@ -251,8 +251,8 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                     );
                   })}
 
-                  {/* Photo / Documentation Requests - Strictly for Humas employees only (or Admin GABAH) */}
-                  {(isHumas || isSuperadmin) && docReservations.map(res => (
+                  {/* Documentation requests are permission-scoped. */}
+                  {(canReadDocumentationQueue || isSuperadmin) && docReservations.map(res => (
                     <div 
                       key={`doc-${res.id}`}
                       onClick={() => {
