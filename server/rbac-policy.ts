@@ -137,7 +137,7 @@ export function isReadOnlyPermissionKey(permissionKey: string): boolean {
   const segments = key.split('.');
   return key === READ_ONLY_POLICY_PERMISSION || segments.some(segment =>
     segment === 'read' || segment.startsWith('read_') || segment === 'view' || segment === 'list'
-  ) || key === 'reports.export' || key === 'tickets.queue.me';
+  ) || key === 'reports.export';
 }
 
 /** Backward-compatible name retained for existing Auditor policy callers/tests. */
