@@ -84,20 +84,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const activeRole = currentUserRole || userRole;
   const hasPermissionMetadata = Array.isArray(currentUserPermissions);
   const isSuperAdmin = isSuperadminNavigationAllowed(activeRole, currentUserIsSuperAdmin, currentUserPermissions);
-  const hasPermission = (permission: string, legacyRoles: string[] = []) => isSuperAdmin
+  // Navigation labels and queue badges are derived from effective permission grants.
+  // No department, title, or legacy persona name is treated as an authorization role.
+  const hasPermission = (permission: string) => isSuperAdmin
     || (hasPermissionMetadata
-      ? currentUserPermissions!.includes('*') || currentUserPermissions!.includes(permission)
-      : (!!activeRole && legacyRoles.includes(activeRole)) || legacyRoles.some(role => currentUserRoleKeys?.includes(role.toLowerCase().replace(/[^a-z0-9]+/g, '_')) === true));
-  // Queue badges and labels follow effective capabilities in PostgreSQL mode.
-  // Legacy role keys are only a file-store compatibility fallback.
-  // Superadmin is a global system persona, not a Humas/Sekdir persona just because its wildcard grants every permission.
-  const isHumas = !isSuperAdmin && hasPermission('room_reservations.documentation.read', ['Humas']);
-  const isSekdir = !isSuperAdmin && hasPermission('room_reservations.override_priority', ['Sekretaris Direksi']);
-  const isIT = hasPermission('room_reservations.it_facilities.read', ['IT', 'Admin GABAH']);
-  const isGA = hasPermission('room_reservations.approve', ['GA', 'Admin GABAH'])
-    || hasPermission('room_reservations.reject', ['GA', 'Admin GABAH'])
-    || hasPermission('meeting_facilities.manage', ['GA', 'Admin GABAH']);
-  const isStaff = isStaffNavigationPersona(activeRole, currentUserPermissions) || isSekdir || isHumas;
+      && (currentUserPermissions!.includes('*') || currentUserPermissions!.includes(permission)));
+  const canViewDocumentationQueue = !isSuperAdmin && hasPermission('room_reservations.documentation.read');
+  const canOverrideReservationPriority = !isSuperAdmin && hasPermission('room_reservations.override_priority');
+  const isIT = hasPermission('room_reservations.it_facilities.read');
+  const isGA = hasPermission('room_reservations.approve')
+    || hasPermission('room_reservations.reject')
+    || hasPermission('meeting_facilities.manage');
+  const isStaff = isStaffNavigationPersona(activeRole, currentUserPermissions);
   const [showAdministration, setShowAdministration] = useState(false);
 
   const sections: NavSectionConfig[] = [
@@ -106,8 +104,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         {
           id: 'dashboard',
-          label: isHumas ? 'Dashboard Humas' : isStaff ? 'Dashboard Staf' : 'Dashboard KPI',
-          description: isHumas ? 'Ringkasan & Request Foto' : isStaff ? 'Ringkasan & Status' : 'Overview SLA & Aset',
+          label: canViewDocumentationQueue ? 'Dashboard Staf' : isStaff ? 'Dashboard Staf' : 'Dashboard KPI',
+          description: canViewDocumentationQueue ? 'Ringkasan & Status' : isStaff ? 'Ringkasan & Status' : 'Overview SLA & Aset',
           icon: LayoutDashboard,
           badge: null,
         },
@@ -120,17 +118,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: 'meeting_rooms',
-          label: isHumas ? 'Ruang Rapat & Liputan' : isStaff ? 'Ruang Rapat' : 'Reservasi Ruangan',
-          description: isHumas ? 'Jadwal & Request Liputan' : isStaff ? 'Jadwal & Booking Ruang' : 'Jadwal & Fasilitas GA/IT',
-          icon: isHumas ? Camera : Building2,
-          badge: isHumas
+          label: canViewDocumentationQueue ? 'Ruang Rapat & Dokumentasi' : isStaff ? 'Ruang Rapat' : 'Reservasi Ruangan',
+          description: canViewDocumentationQueue ? 'Jadwal & Dokumentasi' : isStaff ? 'Jadwal & Booking Ruang' : 'Jadwal & Fasilitas GA/IT',
+          icon: canViewDocumentationQueue ? Camera : Building2,
+          badge: canViewDocumentationQueue
             ? (documentationRequestsCount > 0 ? `${documentationRequestsCount} Foto` : null)
             : isIT && itFacilitiesCount > 0
             ? `${itFacilitiesCount} IT`
             : isGA && (gaRequestsCount > 0 || pendingReservationsCount > 0)
             ? (gaRequestsCount || pendingReservationsCount)
             : null,
-          badgeColor: isHumas || isIT
+          badgeColor: canViewDocumentationQueue || isIT
             ? 'bg-sky-600 text-white'
             : 'bg-emerald-600 text-white',
         },
