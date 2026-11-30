@@ -286,19 +286,8 @@ jobs:
       - name: Loanable asset pool UI eligibility regression
         run: npm run test:loanable-pool-ui
 
-      - name: Meeting room reservation regression
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
-        run: npm run test:meeting-room
-
-      - name: Room and facility durable persistence regression
-        run: npm run test:room-domain-persistence
-
-      - name: Room and facility mutation rollback regression
-        run: npm run test:room-mutation-rollback
-
-      - name: Meeting room additional-role UI regression
-        run: npm run test:room-capability-ui
+      - name: GABAH V2 no-meeting-room-booking product boundary
+        run: node scripts/no-meeting-room-booking-scope-verify.mjs
 
       - name: Report KPI data-integrity regression
         run: npm run test:report-kpi-integrity
