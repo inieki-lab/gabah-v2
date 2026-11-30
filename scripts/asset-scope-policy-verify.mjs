@@ -30,6 +30,9 @@ const assetEditUi = read('src/components/modals/EditAssetModal.tsx');
 const gabahService = read('src/services/gabahService.ts');
 const dashboardUi = read('src/components/views/DashboardView.tsx');
 const adminModalUi = read('src/components/modals/AdministrationModal.tsx');
+const usersRouteStart = server.indexOf("app.get('/api/users'");
+const usersRouteEnd = server.indexOf("app.post('/api/users'", usersRouteStart);
+const usersRoute = server.slice(usersRouteStart, usersRouteEnd);
 
 const checks = [
   ['New asset owner is derived from resolved category taxonomy, not direct payload override', (() => { const start = services.indexOf('static async createAsset('); const end = services.indexOf('static ', start + 20); const createAsset = services.slice(start, end < 0 ? services.length : end); return /resolveTaxonomyByHumanName\(rawCategory, payload\.owner_division, categoryCatalog\)/.test(createAsset) && /let resolvedOwnerDivision: string = taxonomy\.owner_division/.test(createAsset) && !/else if \(payload\.owner_division\)[\s\S]*resolvedOwnerDivision = payload\.owner_division/.test(createAsset); })()],
@@ -135,7 +138,7 @@ const checks = [
   ['Asset creation form no longer infers write authority from primary-role labels or hardcoded SC/PIBC options', !/userRole|resolvedUser|isSuperadmin/.test(assetCreateUi) && !assetCreateUi.includes('<option value="SC">') && !assetCreateUi.includes('<option value="PIBC">')],
   ['Asset API client exposes server-authorized creation choices', assetCreateApi.includes("getAssetCreateOptions()") && assetCreateApi.includes("'/api/assets/create-options'")],
 
-  ['Employee directory is gated by users.read, not hardcoded IT/GA role keys', /app\.get\('\/api\/users', \(req, res\) => \{[\s\S]*requireRbacPermission\(req, res, 'users\.read'\)[\s\S]*else if \(!isSuperadminActor\(actor\)\)/i.test(server) && !/hasApplicationRole\(actor, '(?:it|ga)'\)/.test(server)],
+  ['Employee directory is gated by users.read in PostgreSQL and Superadmin in file-store mode, with no role-key fallback', /if \(isPostgresPersistenceActive\(\)\) \{\s*if \(!requireRbacPermission\(req, res, 'users\.read'\)\) return;\s*\} else if \(!isSuperadminActor\(actor\)\)/.test(usersRoute) && !/hasApplicationRole/.test(usersRoute)],
   ['Knowledge vote and view actions require their read/action permissions', /app\.post\('\/api\/knowledge\/:id\/vote', (?:async\s*)?\(req, res\) => \{\s*if \(!requireRbacPermission\(req, res, 'knowledge\.vote'\)\) return;/i.test(server) && /app\.post\('\/api\/knowledge\/:id\/view', (?:async\s*)?\(req, res\) => \{\s*if \(!requireRbacPermission\(req, res, 'knowledge\.read'\)\) return;/i.test(server)],
   ['Reconciliation link validates external asset number type, length, and null bytes before mutation', /const \{ assetId, corporateAssetNumber \} = req\.body;[\s\S]*typeof corporateAssetNumber !== 'string'[\s\S]*corporateAssetNumber\.length > 120[\s\S]*const normalizedCorporateAssetNumber = typeof corporateAssetNumber === 'string'[\s\S]*asset\.corporate_asset_number = normalizedCorporateAssetNumber/.test(server)],
   ['Loan list and dashboard counts follow borrower and explicit owner scope', /hasRbacScope\(String\(actor.id\), 'division', loan\.owner_division, 'loans'\)/.test(server) && /canReadOwnerScope\(loan\.owner_division, 'loans'\)/.test(server) && /loans\.approve[\s\S]*hasRbacScope/.test(services)],
