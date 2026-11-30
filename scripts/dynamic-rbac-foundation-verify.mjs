@@ -193,7 +193,7 @@ const checks = [
   ['contract file volume is persistent and separate from PostgreSQL data volume', /uploads_data/.test(dockerCompose) && /uploads_data:\/app\/uploads/.test(dockerCompose)],
   ['production image uses Node 22, lockfile installs, non-root runtime, and copied migrations', /FROM node:22-alpine AS build/.test(dockerfile) && /npm ci --omit=dev/.test(dockerfile) && /USER node/.test(dockerfile) && /server\/migrations/.test(dockerfile)],
   ['deployment waits for PostgreSQL health and replaces only the app container', /docker compose up -d database/.test(deployScript) && /DB_HEALTH.*healthy/.test(deployScript) && /--no-deps --force-recreate app/.test(deployScript)],
-  ['production Docker runtime smoke checks PostgreSQL and writable uploads', /gabah-gas:ci/.test(dockerSmoke) && /persistence.*postgresql/.test(dockerSmoke) && /touch \/app\/uploads/.test(dockerSmoke)],
+  ['production Docker runtime smoke checks PostgreSQL and writable uploads', /gabah-v2:ci/.test(dockerSmoke) && /persistence.*postgresql/.test(dockerSmoke) && /touch \/app\/uploads/.test(dockerSmoke)],
 
   ['Auditor role is resolved directly from assigned policies even when another role is Superadmin', /function isAuditorUserId\(userId: string\)/.test(policy) && /policy\.roleKey === 'auditor'/.test(policy) && /return !isReadOnlyUserId\(userId\)[\s\S]*policy\.isSuperadmin/.test(policy)],
   ['Read-only permission marker is seeded and attached to the legacy Auditor template', /security\.read_only/.test(readOnlyPolicyMigration) && /role_key = 'auditor'/.test(readOnlyPolicyMigration)],
