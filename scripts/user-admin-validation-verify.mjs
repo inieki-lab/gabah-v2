@@ -8,6 +8,7 @@ const route = source.slice(routeStart, routeEnd);
 const checks = [
   ['Single and bulk user creation use CSPRNG UUIDs', (source.match(/id: `USR-\$\{crypto\.randomUUID\(\)\}`/g) || []).length === 2],
   ['User creation no longer derives IDs from timestamps or Math.random', !/id: `USR-\$\{Date\.now\(\)/.test(source) && !/id: `USR-\$\{Date\.now\(\)[^`]*Math\.random/.test(source)],
+  ['POST user creation rechecks the active Superadmin assignment in PostgreSQL', /app\.post\('\/api\/users'[\s\S]*isActiveSuperadminInDatabase\(actor\.id\)/.test(source)],
   ['PATCH validates string types and length limits', /stringFields: Array<\[string, unknown, number\]>/.test(route)],
   ['PATCH validates email syntax', /Format email tidak valid/.test(route)],
   ['PATCH validates built-in primary role labels', /const validRoles = \['Admin GABAH'/.test(route)],
