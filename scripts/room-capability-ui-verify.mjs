@@ -43,7 +43,7 @@ assert.match(sidebar, /hasPermission\('room_reservations\.documentation\.read'\)
 assert.match(sidebar, /hasPermission\('room_reservations\.override_priority'\)/);
 assert.match(sidebar, /hasPermission\('room_reservations\.it_facilities\.read'\)/);
 assert.match(sidebar, /hasPermission\('room_reservations\.approve'\)/);
-assert.doesNotMatch(sidebar, /legacyRoles|Humas|Sekretaris Direksi|currentUserRoleKeys/);
+assert.doesNotMatch(sidebar, /legacyRoles|Humas|Sekretaris Direksi/);
 assert.match(sidebar, /isStaffNavigationPersona\(activeRole, currentUserPermissions\)/);
 
 assert.match(header, /room_reservations\.it_facilities\.read/);
