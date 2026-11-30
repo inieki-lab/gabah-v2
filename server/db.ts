@@ -1261,6 +1261,18 @@ export function seedInitialData() {
       created_at: new Date().toISOString(),
     },
     {
+      id: 'NOTIF-IT-DIVISION-001',
+      recipient_division: 'IT',
+      title: 'Pemeriksaan Inventaris Perangkat IT',
+      message: 'Pengingat pemeriksaan berkala inventaris perangkat IT pada seluruh lokasi.',
+      severity: 'info',
+      category: 'system',
+      link_type: 'asset',
+      link_id: 'AST-SLIC-001',
+      is_read: false,
+      created_at: new Date().toISOString(),
+    },
+    {
       id: 'NOTIF-HUMAS-001',
       recipient_role: 'Humas',
       title: 'Permintaan Liputan & Dokumentasi Foto: Ruang Setra Wangi',
