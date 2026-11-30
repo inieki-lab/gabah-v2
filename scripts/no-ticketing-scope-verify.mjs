@@ -21,7 +21,7 @@ for (const file of activeUi) {
 }
 
 const navigation = read('src/navigation/roleNavigation.ts');
-assert.match(navigation, /tab === 'tickets'\) return false/, 'Legacy ticket route must be denied even for wildcard permissions');
+assert.doesNotMatch(navigation, /\| 'tickets'|tickets:\s*\['tickets\.read'\]/, 'Ticket page and permission must not exist in V2 navigation types');
 assert.doesNotMatch(navigation, /'tickets',\s*'knowledge'/, 'Ticket page must not be part of core navigation');
 
 const app = read('src/App.tsx');
