@@ -272,7 +272,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
     name: '',
     email: '',
     role: 'Karyawan',
-    division: 'SC',
+    division: 'Umum',
     department: '',
     job_level_code: '',
     unit_id: '',
@@ -288,7 +288,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
     email: '',
     role: 'Karyawan',
     role_label: 'Pegawai Operasional',
-    division: '' as OwnerDivision,
+    division: 'Umum' as OwnerDivision,
     department: 'Operasional',
     office_location_id: null,
     job_level_code: '',
@@ -1537,7 +1537,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
         email: '',
         role: 'Karyawan',
         role_label: 'Pegawai Operasional',
-        division: '' as OwnerDivision,
+        division: 'Umum' as OwnerDivision,
         department: 'Operasional',
         office_location_id: null,
         job_level_code: '',
@@ -2471,7 +2471,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                               <option key={r.value} value={r.value}>{r.label}</option>
                             ))}
                           </select>
-                          <p className="mt-1 text-[10px] text-slate-500">Humas/Sekretariat ditetapkan sebagai role fungsi. RPC/SC dan PIBC dicatat melalui unit serta lokasi kantor.</p>
+                          <p className="mt-1 text-[10px] text-slate-500">Humas/Sekretariat ditetapkan sebagai role fungsi. RPC/SC dan PIBC dicatat melalui lokasi kantor; unit organisasi tetap atribut terpisah.</p>
                         </div>
 
                         <div className="space-y-1.5">
@@ -2481,6 +2481,9 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                             onChange={e => setEditUserData(prev => ({ ...prev, division: e.target.value as OwnerDivision }))}
                             className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                           >
+                            {editUserData.division && !divisions.some(d => d.code === editUserData.division) && (
+                              <option value={editUserData.division} disabled>{editUserData.division} — referensi legacy, perlu pemetaan HR</option>
+                            )}
                             {divisions.map(d => (
                               <option key={d.code} value={d.code}>{d.code} - {d.name}</option>
                             ))}
@@ -2566,6 +2569,9 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                             className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                           >
                             <option value="">— Tidak ditentukan —</option>
+                            {editUserData.unit_id && !orgUnits.some(u => u.id === editUserData.unit_id) && (
+                              <option value={editUserData.unit_id} disabled>{editUserData.unit_id} — unit legacy, perlu pemetaan</option>
+                            )}
                             {orgUnits.filter(u => u.is_active || u.id === editUserData.unit_id).map(u => (
                               <option key={u.id} value={u.id}>{u.name} ({u.division_code})</option>
                             ))}
