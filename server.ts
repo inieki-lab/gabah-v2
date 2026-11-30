@@ -56,6 +56,7 @@ async function startServer() {
   const app = express();
   // SC and PIBC are legacy location codes, never active division/owner domains.
   const LOCATION_ONLY_LEGACY_DIVISION_CODES = new Set(['SC', 'PIBC']);
+  const LOCATION_ONLY_LEGACY_UNIT_IDS = new Set(['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB']);
   // Forwarded protocol/host headers are trusted only from explicitly configured
   // proxy addresses. An unset value preserves Express's secure default (no proxy trust).
   app.set('trust proxy', parseTrustedProxyConfig(process.env.GABAH_TRUST_PROXY));
@@ -1209,7 +1210,8 @@ async function startServer() {
         if (jobLevelCode && !(db.jobLevels || []).some(item => item.code === jobLevelCode && item.is_active)) {
           errors.push(`Baris ${rowNo}: Jabatan "${jobLevelCode}" tidak terdaftar/aktif.`); continue;
         }
-        if (unitId && !(db.orgUnits || []).some(item => item.id === unitId && item.is_active)) {
+        if (unitId && (!existingUser || existingUser.unit_id !== unitId)
+          && !(db.orgUnits || []).some(item => item.id === unitId && item.is_active && !LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(item.id || '').trim().toUpperCase()))) {
           errors.push(`Baris ${rowNo}: Unit "${unitId}" tidak terdaftar/aktif.`); continue;
         }
         if (officeLocationId && !(db.officeLocations || []).some(item => item.id === officeLocationId && item.is_active)) {
@@ -1432,7 +1434,7 @@ async function startServer() {
       }
       if (req.body.unit_id !== undefined) {
         const uid = req.body.unit_id ? String(req.body.unit_id).trim() : null;
-        if (uid && !(db.orgUnits || []).some(x => x.id === uid && x.is_active)) {
+        if (uid && uid !== targetUser.unit_id && !(db.orgUnits || []).some(x => x.id === uid && x.is_active && !LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(x.id || '').trim().toUpperCase()))) {
           return res.status(400).json({ success: false, message: `Unit "${uid}" tidak terdaftar atau sedang nonaktif.` });
         }
         orgUnit = uid;
@@ -2697,7 +2699,8 @@ async function startServer() {
   });
 
   app.get('/api/master/org-units', (req, res) => {
-    res.json({ success: true, data: db.orgUnits || [] });
+    const activeOrgUnits = (db.orgUnits || []).filter(unit => !LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase()));
+    res.json({ success: true, data: activeOrgUnits });
   });
 
   app.post('/api/master/org-units', async (req, res) => {
@@ -2735,6 +2738,9 @@ async function startServer() {
       if (!db.orgUnits) db.orgUnits = [];
       const unit = db.orgUnits.find(u => u.id === req.params.id);
       if (!unit) return res.status(404).json({ success: false, message: 'Unit tidak ditemukan.' });
+      if (LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase())) {
+        return res.status(409).json({ success: false, message: 'Unit legacy yang merepresentasikan lokasi dipertahankan untuk histori dan tidak dapat diaktifkan/diubah.' });
+      }
       if (req.body?.is_active !== undefined && typeof req.body.is_active !== 'boolean') {
         return res.status(400).json({ success: false, message: 'is_active harus berupa boolean true atau false.' });
       }
