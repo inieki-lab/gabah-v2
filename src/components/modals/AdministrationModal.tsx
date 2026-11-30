@@ -2464,7 +2464,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-bold text-slate-700">Peran Akses (Role) *</label>
+                          <label className="text-xs font-bold text-slate-700">Profil Akun *</label>
                           <select
                             value={editUserData.role}
                             onChange={e => setEditUserData(prev => ({ ...prev, role: e.target.value as UserRole }))}
@@ -2474,7 +2474,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                               <option key={r.value} value={r.value}>{r.label}</option>
                             ))}
                           </select>
-                          <p className="mt-1 text-[10px] text-slate-500">Profil akun tidak menentukan hak akses operasional. Role, permission, dan scope ditetapkan melalui Dynamic RBAC. RPC/SC dan PIBC dicatat sebagai lokasi kantor.</p>
+                          <p className="mt-1 text-[10px] text-slate-500">Profil akun hanya identitas dasar. Semua role operasional dibuat dan ditetapkan secara dinamis melalui Administrasi Role & Hak Akses. RPC/SC dan PIBC adalah lokasi kantor.</p>
                         </div>
 
                         <div className="space-y-1.5">
@@ -5293,7 +5293,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                 <div>[GABAH Health] persistence: {healthStatus.persistence || 'belum diperiksa'}</div>
                 <div>[GABAH Scheduler] enabled: {healthStatus.scheduler?.enabled ?? 'belum diperiksa'} · timezone: {healthStatus.scheduler?.timezone || '-'} · intervalMs: {healthStatus.scheduler?.intervalMs ?? '-'}</div>
                 <div>[GABAH Data] {assets.length} aset · {loans.length} peminjaman · {userList.length} pengguna · {auditLogs.length} log audit</div>
-                <div>[GABAH RBAC] Profil utama: Admin GABAH / Karyawan · role fungsi, permission, dan scope dikelola dinamis di server</div>
+                <div>[GABAH RBAC] Profil akun dasar · seluruh role, permission, dan scope operasional dikelola dinamis di server</div>
               </div>
             </div>
           )}
