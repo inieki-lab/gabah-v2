@@ -57,6 +57,7 @@ These are examples, not hard-coded role names. Administrators must be able to cr
 - Support permission overrides only through an explicit, audited policy; avoid silent privilege escalation.
 - Prevent removal of mandatory recovery authority.
 - Never derive permissions solely from display name, job title, department label or location.
+- Do not ship function-specific built-in roles or name-based shortcuts for Humas, Sekretariat Direksi, or any other department/function. All operational roles and grants are administrator-configurable.
 
 ### FR-03 Permission and scope administration
 Each grant must be expressible as resource, action, data scope, location scope and optional conditions/validity. Suggested actions: read, create, update, delete, approve, reject, assign, transfer, export and administer. Deny by default applies when no matching grant exists. The backend must evaluate the same policy for direct API calls as the UI.
