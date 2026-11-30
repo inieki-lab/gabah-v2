@@ -389,22 +389,12 @@ async function startServer() {
   };
 
   const hasApplicationRole = (actor: ServerUser, roleKey: string): boolean => {
-    const legacyLabels: Record<string, string> = {
-      superadmin: 'Admin GABAH',
-      it: 'IT',
-      ga: 'GA',
-      karyawan: 'Karyawan',
-      auditor: 'Auditor',
-      supply_chain: 'Supply Chain',
-      pibc: 'PIBC',
-    };
-    // Production authorization is assignment-only: legacy profile labels must
-    // never grant operational capabilities without an active Dynamic RBAC role.
+    // Role keys are administrator-defined Dynamic RBAC records. Display labels,
+    // job titles, department names and legacy profile values never grant access.
     if (isPostgresPersistenceActive()) {
       return getEffectiveRoleKeys(String(actor.id)).includes(roleKey);
     }
-    // File-store development retains compatibility while PostgreSQL is absent.
-    return actor.role === legacyLabels[roleKey] || actor.role_keys?.includes(roleKey) === true;
+    return actor.role_keys?.includes(roleKey) === true;
   };
 
   // Permission guard for migrated endpoints. PostgreSQL policy is authoritative in
@@ -1219,7 +1209,7 @@ async function startServer() {
         const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';
         if (requestedRole !== role) {
           const locationNote = ['Supply Chain', 'SC'].includes(requestedRole) ? ' Lokasi RPC diterapkan.' : requestedRole === 'PIBC' ? ' Lokasi PIBC diterapkan.' : '';
-          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil utama; akun disimpan sebagai Karyawan. Tetapkan role fungsi melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
+          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
         }
 
         const existing = existingUser;
@@ -4131,9 +4121,8 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     
     if (!requireRbacPermission(req, res, 'notifications.read')) return;
     const actor = getActor(req);
-    // Recipient metadata is authoritative. Do not infer Humas-only access from
-    // title/message keywords: an explicit user or division recipient must remain
-    // visible even when the notification text mentions photo documentation.
+    // Recipient metadata is authoritative. Never infer access from a job title,
+    // department label, role display name or notification text.
     const filtered = db.notifications.filter(n => isNotificationRecipient(actor, n));
     res.json({ success: true, data: filtered });
   });
@@ -4651,7 +4640,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
         : hasApplicationRole(actor, 'it');
       const canReadDocumentationQueue = isPostgresPersistenceActive()
         ? hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')
-        : hasApplicationRole(actor, 'humas');
+        : false;
       if (canOperateRooms) {
         data = data.map(item => item.organizer_id === actor.id ? item : ({
           ...item,
@@ -4686,8 +4675,8 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
             interruption_reason: undefined,
           }));
       } else if (canReadDocumentationQueue) {
-        // Humas needs the schedule and documentation brief, not the meeting's
-        // private attendee/contact/consumption or internal operational details.
+        // Explicit documentation permission exposes only the schedule and brief,
+        // not private attendee/contact/consumption or operational details.
         data = data.filter(item => Boolean(item.documentation_requested))
           .map(item => item.organizer_id === actor.id ? item : ({
             ...item,
@@ -4721,7 +4710,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       res.status(201).json({ success: true, data: created });
     } catch (err: any) {
       // RBAC: preserve domain-service status codes — 403 for override/interupsi
-      // denial (GA / Sekretaris Direksi non-HIGH), 409 for running (in_use)
+      // denial (missing explicit permission or non-HIGH priority), 409 for running (in_use)
       // protection, 400 for ordinary validation/conflict errors.
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({
         success: false,
