@@ -90,7 +90,7 @@ export interface RolePermission {
 
 export interface DataTable {
   userId: string;
-  roleAssignments: { role_id: string; expires_at: string | null }[];
+  roleAssignments: { user_id: string; role_id: string; expires_at: string | null }[];
   rolePermissions: RolePermission[];
   permissions: Record<string, Permission>;
   roles: Record<string, Role>;
