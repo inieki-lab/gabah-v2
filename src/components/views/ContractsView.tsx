@@ -75,17 +75,11 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
   const isAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const isReadOnly = GabahService.isReadOnly(currentUser);
-  const hasPermission = (permission: string, legacyRoles: string[] = []) => {
-    if (isAdmin) return true;
-    if (Array.isArray(currentUser.permission_keys)) {
-      return currentUser.permission_keys.includes('*') || currentUser.permission_keys.includes(permission);
-    }
-    return legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
-  };
-  // Legacy file-store compatibility is restricted to actual IT/GA roles.
-  // Supply Chain and PIBC are office/location labels, not application roles.
-  const canManage = !isReadOnly && hasPermission('contracts.create', ['IT', 'GA']);
-  const canUploadDocuments = !isReadOnly && hasPermission('contracts.documents.upload', ['IT', 'GA']);
+  const hasPermission = (permission: string) => !isReadOnly && (isAdmin
+    || currentUser.permission_keys?.includes('*') === true
+    || currentUser.permission_keys?.includes(permission) === true);
+  const canManage = hasPermission('contracts.create');
+  const canUploadDocuments = hasPermission('contracts.documents.upload');
 
   const vendors = useMemo(() => Array.from(new Set(contracts.map(c => c.vendor_name))).sort(), [contracts]);
   const types = useMemo(() => Array.from(new Set(contracts.map(c => c.contract_type))).sort(), [contracts]);
