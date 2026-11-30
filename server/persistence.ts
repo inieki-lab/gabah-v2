@@ -13,7 +13,7 @@ import { parseLoanDateTimestamp } from '../shared/loan-datetime';
 
 // Synthetic employee/asset/workflow fixtures are for development and UAT only.
 // A production boot must never create or password-provision demo personas.
-function isDemoSeedMode(): boolean {
+export function isDemoSeedMode(): boolean {
   const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
   const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
   return ['development', 'test', 'uat'].includes(appMode);
