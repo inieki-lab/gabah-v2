@@ -569,7 +569,8 @@ export const db = {
   contractNotificationLogs: [] as ServerContractNotificationLog[],
 };
 
-// Seed Enterprise Master Users.
+// Synthetic employee persona fixtures for development/test/UAT only.
+// Production bootstraps only the Admin GABAH account; see persistence.ts.
 // SECURITY (CR-02): no initial/default password is hardcoded here.
 // Password provisioning is performed at boot by persistence.provisionCanonicalUserPasswords()
 // from environment secrets (GABAH_INITIAL_ADMIN_PASSWORD / GABAH_INITIAL_USER_PASSWORD).
