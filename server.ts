@@ -395,8 +395,6 @@ async function startServer() {
       ga: 'GA',
       karyawan: 'Karyawan',
       auditor: 'Auditor',
-      humas: 'Humas',
-      sekretaris_direksi: 'Sekretaris Direksi',
       supply_chain: 'Supply Chain',
       pibc: 'PIBC',
     };
@@ -450,14 +448,13 @@ async function startServer() {
     return actor;
   };
   // Notification recipient_role stores a functional role label, not a primary profile.
-  // Never collapse IT/GA/Humas/etc. into the canonical Karyawan profile.
+  // Dynamic role assignments are independent of the employee's primary profile.
   const notificationRoleKey = (label: string): string => {
     const normalized = String(label || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     const aliases: Record<string, string> = {
       admin_gabah: 'superadmin',
       super_admin: 'superadmin',
       superadmin: 'superadmin',
-      sekretaris_direksi: 'sekretaris_direksi',
       supply_chain: 'supply_chain',
     };
     return aliases[normalized] || normalized;
@@ -1017,7 +1014,7 @@ async function startServer() {
       }
       const requestedPrimaryRole = role === 'Superadmin' ? 'Admin GABAH' : (role || 'Karyawan');
       if (typeof requestedPrimaryRole !== 'string' || !validPrimaryRoles.includes(requestedPrimaryRole)) {
-        return res.status(400).json({ success: false, message: 'Role primer tidak valid. Humas/Sekretariat adalah role fungsi; RPC/SC dan PIBC adalah lokasi kerja.' });
+        return res.status(400).json({ success: false, message: 'Profil akun tidak valid. Role dan permission operasional dikelola terpisah melalui Dynamic RBAC.' });
       }
       if (typeof name !== 'string' || !name.trim() || name.includes('\u0000') || name.length > 160
         || typeof email !== 'string' || email.includes('\u0000') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) || email.length > 254) {
@@ -1481,11 +1478,7 @@ async function startServer() {
           'Auditor': 'Satuan Pengawas Internal (SPI)',
           'Karyawan': 'Karyawan / Pemohon',
         };
-        const existingFunctionLabel = String(targetUser.role_label || '');
-        const hasFunctionLabel = /humas|sekretariat/i.test(existingFunctionLabel);
-        (targetUser as any).role_label = hasFunctionLabel
-          ? existingFunctionLabel
-          : (roleLabels[primaryRole] || primaryRole);
+        (targetUser as any).role_label = roleLabels[primaryRole] || primaryRole;
       }
       if (normalizedDivision !== undefined) targetUser.division = normalizedDivision;
       if (normalizedDepartment !== undefined) targetUser.department = normalizedDepartment;
