@@ -23,6 +23,8 @@
 - CI #172 on the first task-branch head failed at the same assertion because the source comment includes `//` continuation markers between lines. The verifier was tightened to allow the comment continuation; latest branch head is `0ee7f8ef2230dd7eb834a4f74dc3f33578693a67`. A new exact-head CI run has not yet been observed.
 - Browser/persona UAT, fresh PostgreSQL migration run, and full production-readiness gates: **NOT VERIFIED**.
 
+- A full source scan of all 11 active UI files in the no-ticketing verifier found and removed the remaining asset-history and global-search ticket wording; the same scan now returns zero matches.
+
 ## Data and migration impact
 
 - No runtime application code, schema, migration history, or operational data changed.
