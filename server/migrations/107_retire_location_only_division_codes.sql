@@ -13,4 +13,11 @@ SET
   is_active = FALSE
 WHERE code IN ('SC', 'PIBC');
 
+-- These seeded unit rows are location placeholders or an unmapped legacy ME
+-- row, not verified organizational units. Keep them for historical user
+-- references but prevent new assignments until HR approves a real unit mapping.
+UPDATE org_units
+SET is_active = FALSE
+WHERE id IN ('UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB');
+
 COMMIT;
