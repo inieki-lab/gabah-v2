@@ -124,7 +124,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
             >
               <div className="flex items-center gap-2.5">
                 <Search className="w-4 h-4 text-slate-400 group-hover:text-[#218653] transition-colors" />
-                <span>Cari nomor aset, tiket, atau peminjaman...</span>
+                <span>Cari nomor aset atau peminjaman...</span>
               </div>
               <div className="flex items-center gap-1 font-mono text-[10px] font-bold bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-600">
                 <span>Ctrl</span>
@@ -309,7 +309,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                   {totalNotifications === 0 && (
                     <div className="text-center py-6 text-slate-500 text-xs flex flex-col items-center gap-2">
                       <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                      Semua antrean tiket dan peminjaman dalam kondisi bersih.
+                      Semua aktivitas peminjaman dalam kondisi bersih.
                     </div>
                   )}
                 </div>
