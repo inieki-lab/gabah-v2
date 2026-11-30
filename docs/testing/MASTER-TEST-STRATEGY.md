@@ -103,7 +103,6 @@ Jangan mengasumsikan nama menu dari dokumen lama. Daftar menu aktual yang ditemu
 | User, role, organisasi, master admin | kelola | tolak | tolak | tolak | tolak | tolak | baca hanya bila diizinkan |
 | Aset IT | penuh | kelola lintas lokasi | baca PC/laptop IT bila grant; tanpa mutasi | aset yang ditugaskan sendiri | sesuai grant | sesuai grant | baca scope audit |
 | Aset GA | penuh | tolak kecuali grant | kelola | aset sendiri bila ditugaskan | sesuai grant | sesuai grant | baca scope audit |
-| Tiket IT | penuh | tangani sesuai assignment | buat/lihat milik sendiri | buat/lihat milik sendiri | buat/lihat milik sendiri | buat/lihat milik sendiri | baca scope audit |
 | GA/maintenance/peminjaman | penuh | hanya bila grant | kelola sesuai kewenangan | ajukan/lihat milik sendiri | ajukan sesuai capability | sesuai grant | baca scope audit |
 | Ruang rapat/VIP | penuh | fasilitas tugas IT | fasilitas tugas GA | reservasi sesuai policy | capability reservasi VIP | notifikasi/dokumentasi sesuai tugas | baca scope audit |
 | Kontrak/vendor | penuh | scope pemilik/PIC | scope pemilik/PIC | tolak kecuali grant | tolak kecuali grant | tolak kecuali grant | read-only scope audit |
