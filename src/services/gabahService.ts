@@ -630,12 +630,8 @@ export class GabahService {
     if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
       return this.hasEffectivePermission(user, 'assets.update');
     }
-    // File-store compatibility only. This fallback is not an authorization
-    // boundary; production authorization is enforced by the API.
-    if (user.role === 'Admin GABAH') return true;
-    if (this.hasLegacyCapability(user, 'it') && asset.owner_division === 'IT') return true;
-    if (this.hasLegacyCapability(user, 'ga') && asset.owner_division === 'GA') return true;
-    return false;
+    // No role-name fallback: UI actions follow explicit effective permission grants.
+    return this.hasEffectivePermission(user, 'assets.update');
   }
 
   static canApproveLoan(user?: UserProfile, loan?: Loan | null): boolean {
@@ -643,12 +639,9 @@ export class GabahService {
     if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
       return this.hasEffectivePermission(user, 'loans.approve');
     }
-    if (user.role === 'Admin GABAH') return true;
-    if (!loan) return false;
-    const ownerDiv = loan.owner_division || (loan.category_type === 'IT' ? 'IT' : 'GA');
-    if (this.hasLegacyCapability(user, 'it') && ownerDiv === 'IT') return true;
-    if (this.hasLegacyCapability(user, 'ga') && ownerDiv === 'GA') return true;
-    return false;
+    // The backend enforces owner scope; the client only checks the operation grant.
+    void loan;
+    return this.hasEffectivePermission(user, 'loans.approve');
   }
 
   static generateCorporateAssetNumber(categoryCodeOrAssets?: any, year: number = new Date().getFullYear()): string {
