@@ -1,0 +1,30 @@
+-- GABAH V2 product boundary: disable legacy Helpdesk/ticketing capabilities.
+-- Preserve legacy ticket records and historical migrations for retention/audit.
+-- No ticket data or historical migration ledger is deleted or rewritten.
+
+BEGIN;
+
+INSERT INTO gabah_module_status_audit
+  (module_key, previous_is_active, new_is_active, reason, changed_by_user_id)
+SELECT module_key, is_active, FALSE,
+       'IT Helpdesk/ticketing is excluded from GABAH V2 product scope',
+       'SYSTEM-MIGRATION-106'
+FROM gabah_modules
+WHERE module_key = 'tickets'
+  AND is_active = TRUE;
+
+UPDATE gabah_modules
+SET is_active = FALSE,
+    updated_at = NOW(),
+    updated_by_user_id = 'SYSTEM-MIGRATION-106'
+WHERE module_key = 'tickets'
+  AND is_active = TRUE;
+
+-- Keep permission definitions for historical reference, but make them
+-- unavailable to effective RBAC resolution and new role assignments.
+UPDATE gabah_permissions
+SET is_active = FALSE
+WHERE permission_key LIKE 'tickets.%'
+  AND is_active = TRUE;
+
+COMMIT;
