@@ -189,14 +189,15 @@ export interface ServerLoan {
   updated_at: string;
 }
 
-export interface ServerTicket {
+/** Read-only compatibility shape for historical records; not a V2 product domain. */
+export interface LegacyTicketRecord {
   id: string;
   ticket_number: string;
   ticket_code: string;
   title: string;
   description: string;
   category: 'IT' | 'GA' | 'ME' | 'SC' | 'PIBC';
-  contract_id?: string | null; // Linked Contract (optional action linkage, Contract ≠ Ticket)
+  contract_id?: string | null; // Historical legacy relation only; no V2 ticket workflow.
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'open' | 'assigned' | 'in_progress' | 'pending_user' | 'resolved' | 'closed';
   reporter_id: string;
@@ -216,10 +217,7 @@ export interface ServerTicket {
   updated_at: string;
 }
 
-/**
- * CONTRACT MANAGEMENT — separate business domain (NOT a helpdesk category).
- * Contract = business record; Notification = reminder; Ticket = linked work/action.
- */
+/** CONTRACT MANAGEMENT — separate business domain for vendor obligations and renewals. */
 export type ContractStatus = 'draft' | 'active' | 'expiring' | 'renewal_in_progress' | 'renewed' | 'terminated' | 'expired';
 export type RenewalOutcome = 'pending_decision' | 'renewed' | 'not_renewed' | 'terminated' | 'replaced_by_new_contract';
 export type ContractDocumentKind = 'original_contract' | 'amendment' | 'renewal' | 'supporting_document';
@@ -308,7 +306,7 @@ export interface ServerNotification {
   message: string;
   severity: 'critical' | 'action_required' | 'warning' | 'info' | 'success';
   category: 'sla' | 'warranty' | 'loan' | 'movement' | 'disposal' | 'contract' | 'reconciliation' | 'system';
-  link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation';
+  link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation'; // ticket is legacy-history compatibility only
   link_id?: string;
   is_read: boolean;
   created_at: string;
@@ -557,7 +555,7 @@ export const db = {
   ] as any[],
   movements: [] as ServerAssetMovement[],
   loans: [] as ServerLoan[],
-  tickets: [] as ServerTicket[],
+  tickets: [] as LegacyTicketRecord[],
   notifications: [] as ServerNotification[],
   auditLogs: [] as ServerAuditLog[],
   maintenances: [] as ServerMaintenance[],
