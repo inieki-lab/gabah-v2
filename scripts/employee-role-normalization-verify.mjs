@@ -10,6 +10,16 @@ const mockData = fs.readFileSync('src/data/mockData.ts', 'utf8');
 const dynamic = fs.readFileSync('scripts/dynamic-rbac-foundation-verify.mjs', 'utf8');
 const migration = fs.readFileSync('server/migrations/048_dynamic_employee_profile_normalization.sql', 'utf8');
 const retirement = fs.readFileSync('server/migrations/108_retire_humas_sekdir_role_templates.sql', 'utf8');
+const legacyFallbackSources = [
+  'src/services/gabahService.ts',
+  'src/components/modals/CreateContractModal.tsx',
+  'src/components/modals/MeetingMasterSettingsModal.tsx',
+  'src/components/views/ContractsView.tsx',
+  'src/components/views/KnowledgeBaseView.tsx',
+  'src/components/views/LicensesView.tsx',
+  'src/components/views/MyAssetsView.tsx',
+  'src/components/views/VendorsView.tsx',
+].map(path => [path, fs.readFileSync(path, 'utf8')]);
 
 assert.ok(persistence.includes('function collectLegacyEmployeeCapabilityAssignments'));
 assert.ok(persistence.includes('if (!Array.isArray(existingUser.role_keys) && Array.isArray(cu.role_keys))'));
@@ -48,5 +58,9 @@ assert.ok(dashboard.includes('const employeeDescription ='));
 assert.ok(dashboard.includes('const roleDescription = isAuditor'));
 assert.ok(!dashboard.includes('roleDescriptions'));
 assert.ok(dynamic.includes('Legacy function roles are assigned after normalized user rows exist'));
+for (const [path, source] of legacyFallbackSources) {
+  assert.doesNotMatch(source, /hasLegacyCapability|legacyRoles/,
+    `${path} must not restore role-name UI fallbacks`);
+}
 
 console.log('Employee role normalization: all source contracts passed');
