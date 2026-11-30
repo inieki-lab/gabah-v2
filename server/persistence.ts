@@ -327,13 +327,6 @@ function hydrateDbFromState(state: any): void {
   if (Array.isArray(state.vendors) && state.vendors.length > 0) db.vendors = state.vendors;
   if (Array.isArray(state.knowledgeArticles) && state.knowledgeArticles.length > 0) db.knowledgeArticles = state.knowledgeArticles;
 
-  // Ticket category normalization: legacy 'License'/'General' collapse into divisional categories.
-  // Software/License/SaaS → IT; General (facility) → GA. Contract Management is a separate domain.
-  for (const t of db.tickets as any[]) {
-    if (t.category === 'License' || t.category === 'General') {
-      t.category = t.category === 'License' ? 'IT' : 'GA';
-    }
-  }
 }
 
 function loadStateFromFile(): boolean {
@@ -572,15 +565,6 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         [l.id,l.loan_number,l.asset_id,l.borrower_id,l.purpose,new Date(startTimestamp).toISOString(),new Date(dueTimestamp).toISOString(),l.status,approverId,l.approved_at || null,handoverId,l.handover_at || null,l.handover_notes || null,l.actual_returned_at || null,l.return_condition || null,returnInspectorId,l.created_at,l.updated_at],
       );
     }
-    for (const t of db.tickets) {
-      const reporterExists = db.users.some(u => u.id === t.reporter_id);
-      if (!reporterExists) continue;
-      const agentId = (t.assigned_agent_id && db.users.some(u => u.id === t.assigned_agent_id)) ? t.assigned_agent_id : null;
-      await client.query(
-        `INSERT INTO tickets (id,ticket_number,ticket_code,title,description,category,priority,status,reporter_id,assigned_agent_id,assigned_unit_id,related_asset_id,sla_hours,sla_resolution_deadline,resolved_at,resolution_notes,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status,assigned_agent_id=EXCLUDED.assigned_agent_id,assigned_unit_id=EXCLUDED.assigned_unit_id,resolved_at=EXCLUDED.resolved_at,resolution_notes=EXCLUDED.resolution_notes,updated_at=EXCLUDED.updated_at`,
-        [t.id,t.ticket_number,t.ticket_code,t.title,t.description,t.category,t.priority,t.status,t.reporter_id,agentId,t.assigned_unit_id || null,t.related_asset_id || null,t.sla_hours,t.sla_resolution_deadline,t.resolved_at || null,t.resolution_notes || null,t.created_at,t.updated_at],
-      );
-    }
     for (const n of db.notifications) await client.query(
       `INSERT INTO notifications (id,recipient_user_id,recipient_role,recipient_division_id,recipient_unit_id,title,message,severity,category,link_type,link_id,is_read,created_at) VALUES ($1,$2,$3,(SELECT id FROM divisions WHERE code=$4),$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO UPDATE SET is_read=EXCLUDED.is_read`,
       [n.id,n.recipient_user_id || null,n.recipient_role || null,n.recipient_division || null,n.recipient_unit_id || null,n.title,n.message,n.severity,n.category,n.link_type || null,n.link_id || null,n.is_read,n.created_at],
@@ -609,13 +593,6 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         `INSERT INTO contract_notification_logs (id,contract_id,notification_type,channel,recipient,scheduled_at,sent_at,status,error_message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
         [l.id,l.contract_id,l.notification_type,l.channel,l.recipient,l.scheduled_at,l.sent_at||null,l.status,l.error_message||null],
       );
-    }
-    // CR-04: also sync the ticket -> contract linkage so restarts/rebuilds keep it.
-    for (const t of db.tickets) {
-      const contractId = (t as any).contract_id;
-      if (contractId) {
-        await client.query(`UPDATE tickets SET contract_id=$1 WHERE id=$2`, [contractId, t.id]);
-      }
     }
     for (const log of db.auditLogs) {
       const user = db.users.find(u => u.name === log.user_name);
