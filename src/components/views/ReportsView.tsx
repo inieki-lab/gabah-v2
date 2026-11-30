@@ -199,7 +199,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, loans, mainten
             value={divisionFilter}
             onChange={e => setDivisionFilter(e.target.value)}
             className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-emerald-500"
-            title="Filter berdasarkan divisi pemilik aset; tiket hanya teratribusi melalui aset terkait"
+            title="Filter berdasarkan divisi pemilik aset"
           >
             <option value="all">Semua Divisi ({divisionOptions.length})</option>
             {divisionOptions.map(d => (
