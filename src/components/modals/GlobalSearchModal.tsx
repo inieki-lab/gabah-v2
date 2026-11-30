@@ -103,7 +103,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           <input
             ref={inputRef}
             type="text"
-            placeholder="Cari aset (IT-HLT-, FST-), no. tiket (TKT-), peminjaman, atau nama staf..."
+            placeholder="Cari aset (IT-HLT-, FST-), peminjaman, atau nama staf..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="flex-1 bg-transparent border-none text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-0 font-medium"
