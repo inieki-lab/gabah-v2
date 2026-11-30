@@ -995,6 +995,9 @@ async function startServer() {
       if (!isSuperadminActor(actor)) {
         return res.status(403).json({ success: false, message: 'Hanya Admin GABAH yang berwenang menambah pengguna.' });
       }
+      if (isPostgresPersistenceActive() && !(await isActiveSuperadminInDatabase(actor.id))) {
+        return res.status(403).json({ success: false, message: 'Assignment Superadmin Anda sudah tidak aktif.' });
+      }
       const { name, email, role, division, department, password, phone } = req.body || {};
       const validPrimaryRoles = ['Admin GABAH', 'Karyawan'];
       const profileTextFields: Array<[string, unknown, number]> = [
@@ -1111,8 +1114,8 @@ async function startServer() {
 
   // Bulk import pegawai (IMPORT Excel/CSV). Upsert per email:
   //  - email BARU    → akun dibuat (password CSPRNG server-side, out-of-band).
-  //  - email SUDAH ADA → data profil (nama/divisi/departemen/telepon/role) di-update,
-  //    password & status sesi TIDAK disentuh.
+  //  - email SUDAH ADA → data profil (nama/divisi/departemen/telepon/profil utama) di-update.
+  //    Password dan status aktif tidak diubah; perubahan profil utama mencabut sesi setelah guard Superadmin lolos.
   // Guard: hanya Admin GABAH. Setiap baris divalidasi individual agar satu
   // baris buruk tidak menggagalkan seluruh batch.
   app.post('/api/users/bulk-import', async (req, res) => {
