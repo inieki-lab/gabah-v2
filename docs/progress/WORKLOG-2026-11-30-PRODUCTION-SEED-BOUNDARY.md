@@ -19,7 +19,7 @@
 2. Development, test and UAT retain the synthetic persona fixture list for repeatable workflow/persona verification.
 3. Production hydration and password provisioning use only the Admin GABAH bootstrap identity; synthetic employee personas are not re-added or newly password-provisioned.
 4. Production PostgreSQL initialization skips `seedInitialData()` when the asset catalogue is empty, instead of creating demo assets and operational records.
-5. `ensureCanonicalAdministrator()` now creates the single Admin GABAH bootstrap record if it is absent, then normalizes its primary profile.
+5. `ensureCanonicalAdministrator()` now reuses an existing Admin GABAH identity (including a non-seed ID) or creates the canonical bootstrap record if absent, then normalizes its primary profile. Password provisioning also reuses that existing Admin GABAH identity.
 6. Added `test:production-seed-boundary` and a CI step; clarified the README UAT boundary.
 
 ## Data safety
