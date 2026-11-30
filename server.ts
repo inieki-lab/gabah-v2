@@ -750,7 +750,7 @@ async function startServer() {
           "SELECT 1 FROM gabah_role_permissions WHERE role_id = ANY($1::bigint[]) AND permission_key = 'security.read_only' LIMIT 1",
           [assignmentIds],
         );
-        const hasReadOnlyPolicy = valid.rows.some(row => row.role_key === 'auditor') || readOnlyRole.rowCount > 0;
+        const hasReadOnlyPolicy = readOnlyRole.rowCount > 0;
         if (hasReadOnlyPolicy && valid.rows.some(row => row.is_superadmin)) {
           throw new Error('RBAC_READONLY_SUPERADMIN_CONFLICT');
         }
