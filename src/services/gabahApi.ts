@@ -516,6 +516,54 @@ class GabahApiClient {
     });
   }
 
+  // Asset numbering administration
+  async getNumberingRules(): Promise<AssetNumberingRule[]> {
+    return this.request<AssetNumberingRule[]>('/api/numbering/rules');
+  }
+
+  async getNumberingSequences(): Promise<Array<{ key: string; division: string; code: string; year: number; current: number }>> {
+    return this.request('/api/numbering/sequences');
+  }
+
+  async createNumberingRule(payload: {
+    owner_division: string;
+    asset_code: string;
+    separator: string;
+    sequence_digits: number;
+    notes?: string;
+  }): Promise<AssetNumberingRule> {
+    return this.request<AssetNumberingRule>('/api/numbering/rules', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateNumberingRule(id: string, updates: {
+    separator?: string;
+    sequence_digits?: number;
+    is_active?: boolean;
+    notes?: string;
+  }): Promise<AssetNumberingRule> {
+    return this.request<AssetNumberingRule>(`/api/numbering/rules/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteNumberingRule(id: string, confirmation: {
+    confirmation_code: string;
+    reason: string;
+  }): Promise<{ success: boolean }> {
+    return this.request<{ success: boolean }>(`/api/numbering/rules/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify(confirmation),
+    });
+  }
+
+  async getReminderOverview(): Promise<any> {
+    return this.request<any>('/api/contracts/reminders/overview');
+  }
+
   // Contract Management (separate domain — NOT helpdesk)
   // =========================
   async getContracts(): Promise<Contract[]> {
