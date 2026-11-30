@@ -206,7 +206,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {isEmployee ? (
         /* Employee KPI Stats (4 Cards) */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: If Humas -> Request Foto Dokumentasi; If other staff -> Aset Saya */}
+          {/* Employee quick access uses the same base asset card; optional actions follow explicit permissions. */}
           {canReadDocumentationQueue ? (
             <div 
               onClick={() => onNavigate('meeting_rooms')}
@@ -452,7 +452,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </div>
                           {res.documentation_notes && (
                             <p className="text-xs text-sky-900 bg-sky-100/70 p-2 rounded-lg mt-2 border border-sky-200 font-medium">
-                              📸 <strong>Instruksi Liputan Humas:</strong> {res.documentation_notes}
+                              📸 <strong>Instruksi Dokumentasi:</strong> {res.documentation_notes}
                             </p>
                           )}
                         </div>
