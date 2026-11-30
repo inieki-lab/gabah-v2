@@ -75,6 +75,7 @@ docker run -d \
   --pids-limit 256 \
   -p "127.0.0.1:${APP_PORT}:3000" \
   -e NODE_ENV=production \
+  -e GABAH_APP_MODE=production \
   -e PGHOST="$DB_CONTAINER" \
   -e PGPORT=5432 \
   -e PGDATABASE=gabah_ci \
@@ -104,6 +105,27 @@ if [[ -z "$APP_HEALTH" ]] || ! grep -q '"persistence":"postgresql"' <<<"$APP_HEA
   echo "Production image did not report PostgreSQL health." >&2
   exit 1
 fi
+
+assert_db_count() {
+  local label="$1" sql="$2" expected="$3" actual
+  actual="$(docker exec "$DB_CONTAINER" psql -U "$DB_ADMIN_USER" -d gabah_ci -Atc "$sql")"
+  [[ "$actual" == "$expected" ]] || {
+    echo "Production seed boundary failed: $label expected $expected, got $actual." >&2
+    docker logs "$APP_CONTAINER" || true
+    exit 1
+  }
+  echo "PASS — $label: $actual"
+}
+
+# A clean production boot creates only the bootstrap administrator and no demo records.
+assert_db_count "bootstrap administrator" "SELECT count(*) FROM users WHERE role='Admin GABAH' AND lower(email)='admin@foodstation.co.id'" "1"
+assert_db_count "total production users" "SELECT count(*) FROM users" "1"
+assert_db_count "synthetic employee personas" "SELECT count(*) FROM users WHERE lower(email)<>'admin@foodstation.co.id'" "0"
+assert_db_count "demo assets" "SELECT count(*) FROM assets" "0"
+assert_db_count "demo loans" "SELECT count(*) FROM loans" "0"
+assert_db_count "demo contracts" "SELECT count(*) FROM contracts" "0"
+assert_db_count "demo notifications" "SELECT count(*) FROM notifications" "0"
+assert_db_count "legacy ticket records" "SELECT count(*) FROM tickets" "0"
 
 ROLE_FLAGS="$(docker exec "$DB_CONTAINER" psql -U "$DB_ADMIN_USER" -d gabah_ci -Atc "SELECT concat_ws(',', rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls) FROM pg_roles WHERE rolname='$DB_APP_USER'")"
 [[ "$ROLE_FLAGS" == "f,f,f,f,f" ]] || {
