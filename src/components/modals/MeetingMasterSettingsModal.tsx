@@ -37,16 +37,15 @@ export const MeetingMasterSettingsModal: React.FC<MeetingMasterSettingsModalProp
   const isSuperAdmin = currentUser.is_superadmin === true
     || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasPermission = (permission: string, legacyRoles: string[] = []) => !isReadOnly && (
+  const hasPermission = (permission: string) => !isReadOnly && (
     isSuperAdmin
     || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role)))
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)))
   );
-  const canManageTypes = hasPermission('meeting_types.manage', ['GA']);
-  const canManageFacilities = hasPermission('meeting_facilities.manage', ['GA', 'IT']);
-  const canReadTypes = hasPermission('meeting_types.read', ['GA', 'IT']);
-  const canReadFacilities = hasPermission('meeting_facilities.read', ['GA', 'IT']);
+  const canManageTypes = hasPermission('meeting_types.manage');
+  const canManageFacilities = hasPermission('meeting_facilities.manage');
+  const canReadTypes = hasPermission('meeting_types.read');
+  const canReadFacilities = hasPermission('meeting_facilities.read');
 
   const [activeTab, setActiveTab] = useState<'types' | 'facilities'>(() => canManageTypes ? 'types' : 'facilities');
   const [types, setTypes] = useState<MeetingTypeItem[]>([]);
