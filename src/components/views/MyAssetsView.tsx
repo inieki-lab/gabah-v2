@@ -49,7 +49,7 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
       ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
       : legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role)))
   );
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
+  const canCreateLoan = hasEffectivePermission('loans.create');
 
   // Find assets assigned to this user
   const assignedAssets = assets.filter((asset) => {

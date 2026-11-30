@@ -118,9 +118,7 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
   const isSuperAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const hasAssetPermission = (permission: string) => !isReadOnly && (isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : GabahService.hasLegacyCapability(currentUser, 'it') || GabahService.hasLegacyCapability(currentUser, 'ga')));
+    || (hasPermissionMetadata && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission))));
   const canCreateAsset = hasAssetPermission('assets.create');
   const canImportAssets = hasAssetPermission('assets.bulk_import');
 

@@ -599,17 +599,8 @@ export class GabahService {
   }
 
   // RBAC Permission helpers
-  static hasLegacyCapability(user: UserProfile, capability: string): boolean {
-    const normalize = (value: unknown) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    const expected = normalize(capability);
-    return normalize(user.role) === expected || (user.role_keys || []).some(key => normalize(key) === expected);
-  }
-
   static isAuditor(user?: UserProfile): boolean {
-    if (!user) return false;
-    // Auditor is deny-write even when another assigned role grants writes;
-    // retain the legacy primary-label fallback for older client snapshots.
-    return this.hasLegacyCapability(user, 'auditor');
+    return user?.permission_keys?.includes('security.read_only') === true;
   }
 
   /** Read-only is a policy that may be assigned to any Dynamic RBAC role. */

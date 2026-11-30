@@ -100,13 +100,11 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   const isSuperAdmin = currentUser?.is_superadmin === true
     || currentUser?.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser?.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[]): boolean => !isReadOnly && (
-    isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUser?.permission_keys?.includes('*') === true || currentUser?.permission_keys?.includes(permission) === true
-      : !!currentUser && legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role)))
+  const hasEffectivePermission = (permission: string): boolean => !isReadOnly && (
+    isSuperAdmin || (hasPermissionMetadata
+      && (currentUser?.permission_keys?.includes('*') === true || currentUser?.permission_keys?.includes(permission) === true))
   );
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
+  const canCreateLoan = hasEffectivePermission('loans.create');
 
   let ownershipRuleText = '';
   if (asset.category_code === 'INV-F' || asset.asset_number?.includes('-INV-F-')) {
