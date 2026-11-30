@@ -395,20 +395,13 @@ async function startServer() {
       supply_chain: 'Supply Chain',
       pibc: 'PIBC',
     };
-    // File-store compatibility aliases for the dedicated ME ticket templates.
-    // The ME queue is a unit-scoped capability, not a primary profile or owner division.
-    const secondaryRoleAliases: Record<string, string[]> = {
-      me: ['admin_tiket_me'],
-    };
     // Production authorization is assignment-only: legacy profile labels must
     // never grant operational capabilities without an active Dynamic RBAC role.
     if (isPostgresPersistenceActive()) {
       return getEffectiveRoleKeys(String(actor.id)).includes(roleKey);
     }
     // File-store development retains compatibility while PostgreSQL is absent.
-    return actor.role === legacyLabels[roleKey]
-      || actor.role_keys?.includes(roleKey) === true
-      || (secondaryRoleAliases[roleKey] || []).some(alias => actor.role_keys?.includes(alias) === true);
+    return actor.role === legacyLabels[roleKey] || actor.role_keys?.includes(roleKey) === true;
   };
 
   // Permission guard for migrated endpoints. PostgreSQL policy is authoritative in
@@ -814,7 +807,7 @@ async function startServer() {
   });
 
   // Notification rule switches are server-authoritative. Rule definitions remain code-owned.
-  const NOTIFICATION_RULE_IDS = new Set(['rule-warranty', 'rule-loan', 'rule-sla', 'rule-bast']);
+  const NOTIFICATION_RULE_IDS = new Set(['rule-warranty', 'rule-loan', 'rule-bast']);
   app.get('/api/admin/notification-rules', async (req, res) => {
     try {
       getActor(req);
@@ -1515,7 +1508,7 @@ async function startServer() {
       if (activeBorrowerLoans.length > 0 || assignedAssets.length > 0 || activeTickets.length > 0) {
         return res.status(409).json({
           success: false,
-          message: `Akun tidak dapat dihapus: ${activeBorrowerLoans.length} pinjaman aktif, ${assignedAssets.length} aset masih tercatat, dan ${activeTickets.length} tiket belum ditutup terkait pengguna. Selesaikan pinjaman, alihkan aset, dan tutup atau alihkan tiket terlebih dahulu.`,
+          message: `Akun tidak dapat dihapus: ${activeBorrowerLoans.length} pinjaman aktif, ${assignedAssets.length} aset masih tercatat, dan ${activeTickets.length} referensi riwayat layanan legacy terkait pengguna. Selesaikan pinjaman dan alihkan aset terlebih dahulu.`,
         });
       }
 
@@ -2548,7 +2541,7 @@ async function startServer() {
       if (references > 0) {
         return res.status(400).json({
           success: false,
-          message: `Tidak dapat menghapus owner "${code}". Referensi: aset (${assetsCount}), kategori (${categoriesCount}), pegawai (${usersCount}), unit (${unitsCount}), vendor (${vendorsCount}), kontrak (${contractsCount}), maintenance (${maintenanceCount}), peminjaman (${loanCount}), tiket (${ticketsCount}).`
+          message: `Tidak dapat menghapus owner "${code}". Referensi: aset (${assetsCount}), kategori (${categoriesCount}), pegawai (${usersCount}), unit (${unitsCount}), vendor (${vendorsCount}), kontrak (${contractsCount}), maintenance (${maintenanceCount}), peminjaman (${loanCount}), referensi legacy (${ticketsCount}).`
         });
       }
 
@@ -4038,14 +4031,12 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
 
   // Notifications
   const isNotificationRecipient = (actor: ServerUser, notification: any): boolean => {
+    // Historical ticket/SLA notifications are retained in storage but are not part of V2.
+    if (notification.link_type === 'ticket') return false;
     if (isSuperadminActor(actor)) return true;
     // Explicit user recipient takes precedence over role/division fallbacks.
     if (notification.recipient_user_id) return notification.recipient_user_id === actor.id;
-    if (notification.recipient_unit_id) {
-      return isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'unit', notification.recipient_unit_id, 'tickets')
-        : notification.recipient_unit_id === 'UNIT-PIBC-ME' && hasApplicationRole(actor, 'me');
-    }
+    if (notification.recipient_unit_id) return false;
     // A user may hold additional RBAC roles beyond the primary profile role.
     if (notification.recipient_role) {
       return hasApplicationRole(actor, notificationRoleKey(notification.recipient_role));
@@ -4101,7 +4092,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     const loanableAssets = assets.filter(a => a.is_loanable && a.status === 'available').length;
     const inRepairAssets = assets.filter(a => a.status === 'in_repair').length;
 
-    const canReadOwnerScope = (owner: string, module: 'loans' | 'tickets') =>
+    const canReadOwnerScope = (owner: string, module: 'loans') =>
       isPostgresPersistenceActive()
         ? hasRbacScope(String(actor.id), 'division', owner, module)
         : hasApplicationRole(actor, owner.toLowerCase());
@@ -4111,19 +4102,8 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
         loan.borrower_id === actor.id
         || canReadOwnerScope(loan.owner_division, 'loans')
       );
-    const visibleTickets = isSuperadminActor(actor) || isAuditorActor(actor)
-      ? db.tickets
-      : db.tickets.filter(ticket =>
-        ticket.reporter_id === actor.id
-        || ticket.assigned_agent_id === actor.id
-        || canReadOwnerScope(ticket.category, 'tickets')
-        || Boolean(ticket.assigned_unit_id && isPostgresPersistenceActive()
-          && hasRbacScope(String(actor.id), 'unit', ticket.assigned_unit_id, 'tickets'))
-      );
-
     const activeLoans = visibleLoans.filter(l => l.status === 'borrowed').length;
     const pendingLoans = visibleLoans.filter(l => l.status === 'pending_approval').length;
-    const openTickets = visibleTickets.filter(t => ['open', 'assigned', 'in_progress'].includes(t.status)).length;
 
     res.json({
       success: true,
@@ -4134,7 +4114,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
         in_repair: inRepairAssets,
         active_loans: activeLoans,
         pending_loans: pendingLoans,
-        open_tickets: openTickets,
       },
     });
   });
@@ -4146,16 +4125,15 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     if (isPostgresPersistenceActive()) {
       try {
         const settings = await queryRbac<{ rule_id: string; is_active: boolean }>(
-          "SELECT rule_id, is_active FROM gabah_notification_rule_settings WHERE rule_id IN ('rule-warranty', 'rule-loan', 'rule-sla')",
+          "SELECT rule_id, is_active FROM gabah_notification_rule_settings WHERE rule_id IN ('rule-warranty', 'rule-loan')",
         );
-        if (settings.rows.length !== 3) {
+        if (settings.rows.length !== 2) {
           return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi belum lengkap; pusat perhatian tidak dapat diverifikasi.' });
         }
         const enabled = new Map(settings.rows.map(setting => [setting.rule_id, setting.is_active === true]));
         items = items.filter(item => {
           if (item.type === 'warranty_expiring') return enabled.get('rule-warranty') === true;
           if (item.type === 'loan_pending' || item.type === 'loan_overdue') return enabled.get('rule-loan') === true;
-          if (item.type === 'sla_breach' || item.type === 'sla_warning') return enabled.get('rule-sla') === true;
           return true;
         });
       } catch (error: any) {
@@ -4165,7 +4143,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     }
     const isGlobalReader = isSuperadminActor(actor) || isAuditorActor(actor);
     const visibleAssets = isGlobalReader ? db.assets : GabahDomainService.getScopedAssets(actor);
-    const canReadOwnerScope = (module: 'loans' | 'tickets', owner: string) =>
+    const canReadOwnerScope = (module: 'loans', owner: string) =>
       isPostgresPersistenceActive()
         ? hasRbacScope(String(actor.id), 'division', owner, module)
         : hasApplicationRole(actor, owner.toLowerCase());
@@ -4174,11 +4152,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       isGlobalReader,
       visibleAssetIds: new Set(visibleAssets.map(asset => asset.id)),
       loans: db.loans,
-      tickets: db.tickets,
       canReadOwnerScope,
-      canReadTicketUnit: (unitId: string) => isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'unit', unitId, 'tickets')
-        : unitId === 'UNIT-PIBC-ME' && hasApplicationRole(actor, 'me'),
     });
     res.json({ success: true, data: visibleItems });
   });
