@@ -7,7 +7,6 @@ export type AppNavTab =
   | 'assets'
   | 'maintenance'
   | 'loans'
-  | 'tickets'
   | 'licenses'
   | 'contracts'
   | 'vendors'
@@ -34,7 +33,6 @@ const NAV_TAB_PERMISSIONS: Readonly<Record<AppNavTab, readonly string[]>> = {
   assets: ['assets.read', 'assets.catalog.read', 'assets.audit.read'],
   maintenance: ['maintenances.read'],
   loans: ['loans.read'],
-  tickets: ['tickets.read'],
   licenses: ['licenses.read', 'assets.read'],
   contracts: ['contracts.read'],
   vendors: ['vendors.read'],
@@ -116,7 +114,7 @@ export function isNavTabAllowedForRole(
   tab: AppNavTab,
   permissionKeys?: readonly string[],
 ): boolean {
-  if (!role || tab === 'tickets') return false;
+  if (!role) return false;
   if (permissionKeys !== undefined) {
     if (permissionKeys.includes('*')) return true;
     const required = NAV_TAB_PERMISSIONS[tab];
