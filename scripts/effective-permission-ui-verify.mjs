@@ -8,7 +8,7 @@ assert.ok(source.includes("user.role_keys?.includes('superadmin') === true"));
 assert.ok(source.includes("user.permission_keys.includes('*') || user.permission_keys.includes(permission)"));
 assert.ok(source.includes("this.hasEffectivePermission(user, 'assets.update')"));
 assert.ok(source.includes("this.hasEffectivePermission(user, 'loans.approve')"));
-assert.ok(source.includes("this.hasEffectivePermission(user, key)"));
+assert.ok(source.includes("static hasEffectivePermission(user: UserProfile, permission: string): boolean"));
 const auditor = source.indexOf('static canApproveLoan(');
 assert.ok(source.slice(auditor, auditor + 220).includes('this.isReadOnly(user)'), 'Auditor remains deny-write');
 assert.match(header, /isSuperadmin \? \(/, 'Account directory must only render for Superadmin');
