@@ -29,7 +29,7 @@ GABAH-V2 is intended to own:
 - Dynamic administration: users, roles, permissions, menus, modules, locations, organizational references, numbering rules, notifications, audit and system health.
 
 Out of scope for V2 unless formally re-approved:
-- Rebuilding the existing meeting-room/meeting-documentation application as a native first-release module; coexistence/integration remains a later approved workstream.
+- Native meeting-room reservation and meeting-documentation workflows inside GABAH V2. The existing meeting-room application remains separate; any future integration requires a separately approved owner, API, security and operational boundary.
 - Vehicle booking workflow in the first release; it may coexist as a separate application or become a later approved module.
 - Rebuilding external applications inside GABAH or pretending that integrations exist before they are verified.
 
