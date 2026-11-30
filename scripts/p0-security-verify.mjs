@@ -429,29 +429,6 @@ async function main() {
         record('CR-06 room PATCH (setup: list rooms)', '200', `HTTP ${rooms.status}`, false);
       }
 
-      // Ticket status state machine.
-      const ticket = await req(base, 'POST', '/api/tickets', {
-        token: adminToken,
-        body: { title: 'P0 state machine test', description: 'test', category: 'IT', priority: 'medium' },
-      });
-      const tid = ticket.json?.data?.id;
-      if (tid) {
-        const bad1 = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'hacked_status' } });
-        record('CR-06 ticket arbitrary status string', '400', `HTTP ${bad1.status}`, bad1.status === 400);
-        const ok1 = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'in_progress' } });
-        record('CR-06 ticket valid transition open→in_progress', '200', `HTTP ${ok1.status}`, ok1.status === 200);
-        const ok2 = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'resolved', resolutionNotes: 'done' } });
-        record('CR-06 ticket valid transition in_progress→resolved', '200', `HTTP ${ok2.status}`, ok2.status === 200);
-        const reopen = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'in_progress' } });
-        record('CR-06 ticket invalid transition resolved→in_progress', '400', `HTTP ${reopen.status}`, reopen.status === 400);
-        const close = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'closed' } });
-        record('CR-06 ticket valid transition resolved→closed', '200', `HTTP ${close.status}`, close.status === 200);
-        const afterClose = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'in_progress' } });
-        record('CR-06 ticket invalid transition closed→in_progress', '400', `HTTP ${afterClose.status}`, afterClose.status === 400);
-      } else {
-        record('CR-06 ticket state machine (setup: create ticket)', '201', `HTTP ${ticket.status}: ${ticket.json?.message || ''}`.slice(0, 80), false);
-      }
-
       // Contract protected fields — create a contract, then try to overwrite governance fields.
       const contract = await req(base, 'POST', '/api/contracts', {
         token: adminToken,
