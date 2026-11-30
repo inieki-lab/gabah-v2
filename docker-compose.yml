@@ -1,7 +1,8 @@
+name: gabah-v2
+
 services:
   database:
     image: postgres:17-alpine
-    container_name: gabah_database
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${PGDATABASE:-gabah_db}
@@ -41,11 +42,10 @@ services:
     restart: "no"
 
   app:
-    image: gabah-gas:${GABAH_IMAGE_TAG:-local}
+    image: gabah-v2:${GABAH_IMAGE_TAG:-local}
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: gabah_app
     restart: unless-stopped
     init: true
     stop_grace_period: 30s
