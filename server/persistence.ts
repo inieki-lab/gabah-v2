@@ -656,19 +656,19 @@ function normalizeLegacyEmployeeProfileRoles(): void {
   };
   for (const user of db.users as any[]) {
     const legacyRole = String(user.role || '').trim();
-    if (legacyRole === 'Admin GABAH' || legacyRole === 'Karyawan') continue;
-    if (!['Superadmin', 'IT', 'GA', 'Auditor', 'Humas', 'Sekretaris Direksi', 'Supply Chain', 'SC', 'PIBC'].includes(legacyRole)) continue;
-    // Legacy Humas/Sekretariat labels are normalized as ordinary employees;
-    // their former role assignments are never recreated or inferred.
+    // Remove retired function-role assignments and labels for every account,
+    // including users whose primary profile was already normalized to Karyawan.
     if (Array.isArray(user.role_keys)) {
       user.role_keys = user.role_keys.filter((key: unknown) => !['humas', 'sekretaris_direksi'].includes(String(key).trim().toLowerCase()));
     }
-
+    if (/humas|sekretariat/i.test(String(user.role_label || ''))) user.role_label = 'Pegawai';
+    if (legacyRole === 'Admin GABAH' || legacyRole === 'Karyawan') continue;
+    if (!['Superadmin', 'IT', 'GA', 'Auditor', 'Humas', 'Sekretaris Direksi', 'Supply Chain', 'SC', 'PIBC'].includes(legacyRole)) continue;
+    // Legacy Humas/Sekretariat account labels normalize to ordinary employee profiles.
     if (legacyRole === 'Superadmin') {
       user.role = 'Admin GABAH';
       continue;
     }
-    if (/humas|sekretariat/i.test(String(user.role_label || ''))) user.role_label = 'Pegawai';
     if (functionLabels[legacyRole] && !user.role_label) user.role_label = functionLabels[legacyRole];
     if (['Supply Chain', 'SC'].includes(legacyRole)) {
       if (!user.role_label) user.role_label = 'Karyawan — Lokasi RPC';
