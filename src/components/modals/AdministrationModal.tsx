@@ -1582,9 +1582,12 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
   // allowlist. Functional capabilities (IT/GA/Auditor/Humas/Sekdir) are
   // assigned separately through Dynamic RBAC, never imported as primary roles.
   const validImportRoles = [...PRIMARY_PROFILE_ROLES.map(r => r.value as string), 'Superadmin', 'Supply Chain', 'SC', 'PIBC'];
-  const validImportDivisions = divisions.map(d => String(d.code));
+  // Legacy SC/PIBC values are allowed through the preview only so existing
+  // employee records can be preserved. The server accepts them only when the
+  // same user already has that legacy value; new assignments are rejected.
+  const validImportDivisions = [...divisions.map(d => String(d.code)), 'SC', 'PIBC'];
   const validImportJobLevels = jobLevels.filter(j => j.is_active).map(j => String(j.code));
-  const validImportUnitIds = orgUnits.filter(u => u.is_active).map(u => String(u.id));
+  const validImportUnitIds = [...orgUnits.filter(u => u.is_active).map(u => String(u.id)), 'UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB'];
   const validImportOfficeLocationIds = officeLocations.filter(l => l.is_active).map(l => String(l.id));
 
   const handleImportFilePicked = async (file: File) => {
