@@ -274,7 +274,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
           const rb = reminderBadge(contract);
           const st = STATUS_META[contract.status] || STATUS_META.active;
           const isOpen = expandedId === contract.id;
-          const canDecide = !isReadOnly && hasPermission('contracts.renewal.decide', ['IT', 'GA']);
+          const canDecide = !isReadOnly && hasPermission('contracts.renewal.decide');
 
           return (
             <div key={contract.id} className="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden">
