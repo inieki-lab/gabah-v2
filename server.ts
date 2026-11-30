@@ -3931,9 +3931,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.patch('/api/vendors/:id', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'vendors.update')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang dapat mengelola vendor.' });
-    }
     const existingVendor = db.vendors.find(v => v.id === req.params.id);
     if (!existingVendor) return res.status(404).json({ success: false, message: 'Vendor tidak ditemukan.' });
     const existingOwner = String(existingVendor.owner_division || '').trim().toUpperCase();
@@ -4598,12 +4595,10 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     // by explicit capabilities, never by the employee's primary role label.
     if (!isSuperadminActor(actor) && !isAuditorActor(actor)) {
       const canOperateRooms = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.approve')
-          || hasRbacPermission(String(actor.id), 'room_reservations.reject')
-        : hasApplicationRole(actor, 'ga');
+        && (hasRbacPermission(String(actor.id), 'room_reservations.approve')
+          || hasRbacPermission(String(actor.id), 'room_reservations.reject'));
       const canReadITFacilityQueue = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')
-        : hasApplicationRole(actor, 'it');
+        && hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read');
       const canReadDocumentationQueue = isPostgresPersistenceActive()
         ? hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')
         : false;
