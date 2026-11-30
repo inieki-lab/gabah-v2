@@ -2636,13 +2636,12 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
               {/* Delete User Confirmation Modal */}
               {userToDelete && (() => {
                 const activeLoansCount = loans.filter(
-                  l => l.borrower_id === userToDelete.id && ['pending_approval', 'approved', 'borrowed'].includes(l.status)
+                  l => l.borrower_id === userToDelete.id && ['pending_approval', 'approved', 'borrowed', 'overdue'].includes(l.status)
                 ).length;
                 const assignedAssetsCount = assets.filter(
-                  a => a.assigned_to?.id === userToDelete.id && a.status === 'assigned'
+                  a => a.assigned_to?.id === userToDelete.id
                 ).length;
                 const hasBlockers = activeLoansCount > 0 || assignedAssetsCount > 0;
-                const isOnlySuperAdmin = userToDelete.role === 'Admin GABAH' && userList.filter(u => u.role === 'Admin GABAH').length <= 1;
 
                 return (
                   <div className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2672,35 +2671,25 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                         </div>
                       </div>
 
-                      {isOnlySuperAdmin ? (
-                        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1.5">
-                          <div className="font-extrabold flex items-center gap-1.5 text-rose-800">
-                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                            <span>Tidak Dapat Menghapus Super Admin Terakhir</span>
-                          </div>
-                          <p className="text-[11px] leading-relaxed text-rose-800">
-                            Akun ini adalah satu-satunya Super Admin (Admin GABAH) di dalam sistem. Anda harus membuat atau menetapkan akun Super Admin lain terlebih dahulu sebelum menghapus akun ini.
-                          </p>
-                        </div>
-                      ) : hasBlockers ? (
+                      {hasBlockers ? (
                         <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2">
                           <div className="font-extrabold flex items-center gap-1.5 text-amber-800">
                             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                             <span>Pelepasan Aset Otomatis Diaktifkan</span>
                           </div>
                           <p className="text-[11px] leading-relaxed text-amber-800">
-                            Pengguna ini masih terhubung dengan data operasional berikut:
+                            Pengguna ini masih memiliki relasi operasional. Penghapusan ditolak sampai seluruh relasi berikut diselesaikan:
                           </p>
                           <ul className="list-disc list-inside text-[11px] space-y-0.5 font-semibold text-amber-900 pl-1">
                             {assignedAssetsCount > 0 && (
-                              <li>{assignedAssetsCount} aset yang dipegang akan otomatis dikembalikan ke status Tersedia (unassigned)</li>
+                              <li>{assignedAssetsCount} aset masih tercatat pada pengguna ini; alihkan atau lepaskan penugasan aset terlebih dahulu</li>
                             )}
                             {activeLoansCount > 0 && (
-                              <li>{activeLoansCount} peminjaman aktif akan ditutup secara aman</li>
+                              <li>{activeLoansCount} peminjaman masih aktif/menunggu; selesaikan proses pengembalian atau keputusan terlebih dahulu</li>
                             )}
                           </ul>
-                          <p className="text-[11px] text-emerald-800 font-medium bg-emerald-50 p-2 rounded-xl border border-emerald-200">
-                            Sistem GABAH akan otomatis melepaskan aset dan membersihkan relasi tanpa error saat Anda mengonfirmasi penghapusan.
+                          <p className="text-[11px] text-amber-800 font-medium bg-amber-50 p-2 rounded-xl border border-amber-200">
+                            Sistem tidak menutup pinjaman atau mengalihkan aset secara otomatis. Riwayat dan penanggung jawab harus diselesaikan terlebih dahulu.
                           </p>
                         </div>
                       ) : (
@@ -2718,7 +2707,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                         >
                           Batal
                         </button>
-                        {!isOnlySuperAdmin && (
+                        {!hasBlockers && (
                           <button
                             type="button"
                             disabled={isDeletingUser}
@@ -2733,7 +2722,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                             ) : (
                               <>
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>{hasBlockers ? 'Lepaskan Aset & Hapus Pengguna' : 'Ya, Hapus Pengguna'}</span>
+                                <span>Ya, Hapus Pengguna</span>
                               </>
                             )}
                           </button>
