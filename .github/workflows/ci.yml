@@ -287,6 +287,8 @@ jobs:
         run: npm run test:loanable-pool-ui
 
       - name: Meeting room reservation regression
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
         run: npm run test:meeting-room
 
       - name: Room and facility durable persistence regression
