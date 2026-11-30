@@ -47,7 +47,7 @@ Restored from the legacy `inieki-lab/gabah-gas` source baseline:
 - Updated RPC/PIBC location regression verification to read the authoritative `docs/PROJECT-CONTEXT.md` instead of the removed legacy root `PRD.md`.
 
 ## CI evidence
-**<badge>** The exact code commit `24547f0ab299ff8c78ebd0a8bce77b6e9431b155` passed GitHub Actions run [#46383209776](https://github.com/inieki-lab/gabah-v2/actions/runs/46383209776): **121/121 steps, SUCCESS**.
+**CI PASS.** The exact code commit `24547f0ab299ff8c78ebd0a8bce77b6e9431b155` passed GitHub Actions run [#46383209776](https://github.com/inieki-lab/gabah-v2/actions/runs/46383209776): **121/121 steps, SUCCESS**.
 
 Verified in that run:
 - Docker Compose configuration and deployment/provisioning shell syntax.
