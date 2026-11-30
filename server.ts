@@ -1388,7 +1388,7 @@ async function startServer() {
       const targetIsSuperadmin = isPostgresPersistenceActive()
         ? await isActiveSuperadminInDatabase(targetUser.id)
         : targetUser.is_active && isSuperadminActor(targetUser);
-      const wouldDemoteSuperadmin = role !== undefined && primaryRole !== 'Admin GABAH';
+      const wouldDemoteSuperadmin = role !== undefined && primaryRole !== targetUser.role && primaryRole !== 'Admin GABAH';
       const wouldDeactivateSuperadmin = is_active === false;
       const activeSuperadminCount = isPostgresPersistenceActive()
         ? await countActiveSuperadminsInDatabase()
