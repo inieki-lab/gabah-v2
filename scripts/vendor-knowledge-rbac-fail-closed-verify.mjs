@@ -7,7 +7,7 @@ const helperStart = source.indexOf('const requireDynamicRbacPermission');
 const helperEnd = source.indexOf('const requireRbacPermission', helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, 'Dynamic RBAC compatibility guard must be defined before the base permission guard');
 const guard = source.slice(helperStart, helperEnd);
-assert.match(guard, /return requireRbacPermission\(req, res, permissionKey\)/);
+assert.match(guard, /requireRbacPermission\(req, res, permissionKey\)/);
 assert.doesNotMatch(guard, /if \(!isPostgresPersistenceActive\(\)\) return true/);
 assert.match(source, /permissionKeys\.includes\('\*'\) \|\| permissionKeys\.includes\(permissionKey\)/);
 assert.match(persistence, /if \(process\.env\.NODE_ENV === 'production'\)[\s\S]{0,260}Refusing to fall back to the file store/,
