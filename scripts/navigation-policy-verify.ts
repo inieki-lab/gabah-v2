@@ -4,7 +4,7 @@ import { CORE_NAVIGATION_TABS, getDefaultNavTabForRole, isNavTabAllowedForRole, 
 
 // The application has no fixed role-to-menu matrix. Any Dynamic RBAC role
 // receives exactly the pages authorized by its effective permission keys.
-const customRoles = ['IT', 'GA', 'Auditor', 'Humas', 'Sekretariat Direksi', 'ME Admin', 'RPC Operator', 'PIBC Staff', 'Custom Role'];
+const customRoles = ['Asset Operations', 'Facilities Operations', 'Audit Reader', 'Documentation Operator', 'Priority Override Operator', 'Maintenance Operator', 'RPC Operator', 'PIBC Operator', 'Custom Role'];
 for (const role of customRoles) {
   assert.ok(isNavTabAllowedForRole(role, 'dashboard', ['dashboard.read']), `${role} receives dashboard only when granted`);
   assert.equal(isNavTabAllowedForRole(role, 'dashboard', []), false, `${role} cannot bypass an empty permission set`);
@@ -65,10 +65,10 @@ assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'assets.upd
 assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'assets.create']), false,
   'asset operators with a canonical Karyawan profile retain operational labels and badges');
 assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reservations.documentation.read']), true,
-  'Humas documentation-only capability remains a staff persona');
+  'documentation-only permission remains a staff persona');
 assert.equal(isStaffNavigationPersona('Karyawan', ['*']), false,
   'Superadmin wildcard permissions are never classified as staff-only');
-for (const legacyLabel of ['Humas', 'Sekretaris Direksi', 'Supply Chain', 'PIBC', 'IT', 'GA', 'Auditor']) {
+for (const legacyLabel of ['Supply Chain', 'PIBC']) {
   assert.equal(isStaffNavigationPersona(legacyLabel as any, ['dashboard.read']), false,
     `${legacyLabel} is not a primary employee profile`);
 }
@@ -76,9 +76,11 @@ assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reser
   'a Karyawan with a special non-operational capability remains an employee persona');
 
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
-assert.match(sidebar, /const isHumas = !isSuperAdmin && hasPermission/,
-  'Superadmin wildcard must not make the sidebar identify Superadmin as Humas');
-assert.match(sidebar, /const isSekdir = !isSuperAdmin && hasPermission/,
-  'Superadmin wildcard must not make the sidebar identify Superadmin as Sekdir');
+assert.match(sidebar, /const canViewDocumentationQueue = !isSuperAdmin && hasPermission/);
+assert.match(sidebar, /const canOverrideReservationPriority = !isSuperAdmin && hasPermission/);
+assert.doesNotMatch(sidebar, /role\s*===\s*['"](?:Humas|Sekretaris Direksi)['"]/,
+  'Sidebar must not authorize by Humas/Sekretariat Direksi profile labels');
+assert.doesNotMatch(sidebar, /role_keys\?\.includes\(['"](?:humas|sekretaris_direksi)['"]\)/,
+  'Sidebar must not authorize by retired Humas/Sekretariat Direksi role keys');
 
 console.log('Dynamic navigation policy: PASS (no fixed role catalogue; permissions and landing-page checks)');
