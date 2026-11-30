@@ -7,8 +7,9 @@ const helperStart = source.indexOf('const requireDynamicRbacPermission');
 const helperEnd = source.indexOf('const requireRbacPermission', helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, 'Dynamic RBAC compatibility guard must be defined before the base permission guard');
 const guard = source.slice(helperStart, helperEnd);
-assert.match(guard, /if \(!isPostgresPersistenceActive\(\)\) return true/);
 assert.match(guard, /return requireRbacPermission\(req, res, permissionKey\)/);
+assert.doesNotMatch(guard, /if \(!isPostgresPersistenceActive\(\)\) return true/);
+assert.match(source, /permissionKeys\.includes\('\*'\) \|\| permissionKeys\.includes\(permissionKey\)/);
 assert.match(persistence, /if \(process\.env\.NODE_ENV === 'production'\)[\s\S]{0,260}Refusing to fall back to the file store/,
   'production startup must fail instead of silently switching to file-store');
 
@@ -24,16 +25,16 @@ for (const route of routes) {
   const nextRoute = source.indexOf('\n  app.', start + route.path.length);
   const body = source.slice(start, nextRoute < 0 ? source.length : nextRoute);
   assert.match(body, new RegExp(`requireDynamicRbacPermission\\(req, res, ['"]${route.key}['"]\\)`));
-  assert.match(body, /!isPostgresPersistenceActive\(\)[\s\S]{0,180}!isSuperadminActor\(actor\)[\s\S]{0,150}hasApplicationRole\(actor, 'it'\)[\s\S]{0,150}hasApplicationRole\(actor, 'ga'\)/,
-    `${route.path} must retain only the bounded IT/GA/Superadmin file-store development allowlist`);
+  assert.doesNotMatch(body, /hasApplicationRole|legacyRoles|role ===/,
+    `${route.path} must not authorize through function-role names`);
 }
 const vendorCreate = source.slice(source.indexOf("app.post('/api/vendors'"), source.indexOf("app.patch('/api/vendors/:id'"));
 const vendorUpdate = source.slice(source.indexOf("app.patch('/api/vendors/:id'"), source.indexOf('// =========================\n  // Knowledge Base'));
 assert.match(vendorCreate, /hasRbacScope\(String\(actor\.id\), 'division', requestedOwner, 'vendors'\)/);
 assert.match(vendorUpdate, /hasRbacScope\(String\(actor\.id\), 'division', existingOwner, 'vendors'\)/);
 assert.match(vendorUpdate, /hasRbacScope\(String\(actor\.id\), 'division', requestedOwner, 'vendors'\)/);
-assert.match(vendorCreate, /hasApplicationRole\(actor, requestedOwner\.toLowerCase\(\)/);
-assert.match(vendorUpdate, /hasApplicationRole\(actor, existingOwner\.toLowerCase\(\)/);
-assert.match(vendorUpdate, /hasApplicationRole\(actor, requestedOwner\.toLowerCase\(\)/);
+assert.match(vendorCreate, /isSuperadminActor\(actor\) \|\| \(isPostgresPersistenceActive\(\)[\s\S]*hasRbacScope/);
+assert.match(vendorUpdate, /isSuperadminActor\(actor\) \|\| \(isPostgresPersistenceActive\(\)[\s\S]*hasRbacScope/);
+assert.doesNotMatch(vendorCreate + vendorUpdate, /hasApplicationRole/);
 
-console.log('PASS: Vendor and Knowledge Base writes use Dynamic RBAC in PostgreSQL and bounded legacy controls only in development file-store mode.');
+console.log('PASS: Vendor and Knowledge Base writes use explicit Dynamic RBAC permissions and owner scopes without function-role fallbacks.');
