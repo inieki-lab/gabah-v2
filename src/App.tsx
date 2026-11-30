@@ -2,14 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Asset, 
   Loan, 
-  Ticket, 
   Vendor, 
   KnowledgeArticle, 
   AuditLog, 
   UserProfile, 
-  TicketStatus,
-  AssetCategoryType,
-  TicketPriority,
   MaintenanceSchedule,
   MaintenanceStatus,
   MeetingRoom,
@@ -29,7 +25,6 @@ import { DashboardView } from './components/views/DashboardView';
 import { AssetsView } from './components/views/AssetsView';
 import { MaintenanceView } from './components/views/MaintenanceView';
 import { LoansView } from './components/views/LoansView';
-import { TicketsView } from './components/views/TicketsView';
 import { LicensesView } from './components/views/LicensesView';
 import { VendorsView } from './components/views/VendorsView';
 import { KnowledgeBaseView } from './components/views/KnowledgeBaseView';
@@ -41,7 +36,6 @@ import { MeetingRoomsView } from './components/views/MeetingRoomsView';
 
 import { CreateAssetModal } from './components/modals/CreateAssetModal';
 import { CreateLoanModal } from './components/modals/CreateLoanModal';
-import { CreateTicketModal } from './components/modals/CreateTicketModal';
 import { AssetDetailModal } from './components/modals/AssetDetailModal';
 import { QRCodeModal } from './components/modals/QRCodeModal';
 import { QRScannerModal } from './components/modals/QRScannerModal';
@@ -59,7 +53,6 @@ export default function App() {
   // Authoritative server-backed state
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>(INITIAL_VENDORS);
@@ -69,7 +62,6 @@ export default function App() {
   const [roomReservations, setRoomReservations] = useState<RoomReservation[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [isCreateContractModalOpen, setIsCreateContractModalOpen] = useState(false);
-  const [contractForLinkedTicket, setContractForLinkedTicket] = useState<Contract | null>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isAssetImportOpen, setIsAssetImportOpen] = useState(false);
   const [movements, setMovements] = useState<AssetMovement[]>([]);
@@ -92,10 +84,7 @@ export default function App() {
   // Modals state
   const [isCreateAssetModalOpen, setIsCreateAssetModalOpen] = useState(false);
   const [isCreateLoanModalOpen, setIsCreateLoanModalOpen] = useState(false);
-  const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
-  const [preselectedTicketAssetId, setPreselectedTicketAssetId] = useState<string | undefined>(undefined);
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
-  const [linkedTicketContractId, setLinkedTicketContractId] = useState<string | undefined>(undefined);
   const [selectedAssetForDetail, setSelectedAssetForDetail] = useState<Asset | null>(null);
   const [selectedAssetForEdit, setSelectedAssetForEdit] = useState<Asset | null>(null);
   const [selectedAssetForQr, setSelectedAssetForQr] = useState<Asset | null>(null);
@@ -103,16 +92,6 @@ export default function App() {
   const [selectedAssetForBast, setSelectedAssetForBast] = useState<Asset | null>(null);
   const [isAdministrationModalOpen, setIsAdministrationModalOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
-
-  const handleOpenNewTicketModal = () => {
-    setPreselectedTicketAssetId(undefined);
-    setIsCreateTicketModalOpen(true);
-  };
-
-  const handleReportAssetTicket = (ast: Asset) => {
-    setPreselectedTicketAssetId(ast.id);
-    setIsCreateTicketModalOpen(true);
-  };
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
@@ -140,7 +119,6 @@ export default function App() {
   const clearRoleScopedData = () => {
     setAssets([]);
     setLoans([]);
-    setTickets([]);
     setAuditLogs([]);
     setAllUsers([]);
     setVendors([]);
@@ -157,12 +135,8 @@ export default function App() {
     setSelectedAssetForQr(null);
     setSelectedLoanForBast(null);
     setSelectedAssetForBast(null);
-    setPreselectedTicketAssetId(undefined);
-    setContractForLinkedTicket(null);
-    setLinkedTicketContractId(undefined);
     setIsCreateAssetModalOpen(false);
     setIsCreateLoanModalOpen(false);
-    setIsCreateTicketModalOpen(false);
     setIsCreateContractModalOpen(false);
     setIsChangePasswordOpen(false);
     setIsAssetImportOpen(false);
@@ -175,10 +149,9 @@ export default function App() {
     const generation = dataRefreshGeneration.current;
     try {
       setIsLoading(true);
-      const [fetchedAssets, fetchedLoans, fetchedTickets, fetchedLogs, fetchedUsers, fetchedRooms, fetchedReservations, fetchedContracts, fetchedMaintenances, fetchedVendors, fetchedKnowledge, fetchedMovements] = await Promise.all([
+      const [fetchedAssets, fetchedLoans, fetchedLogs, fetchedUsers, fetchedRooms, fetchedReservations, fetchedContracts, fetchedMaintenances, fetchedVendors, fetchedKnowledge, fetchedMovements] = await Promise.all([
         gabahApi.getAssets().catch(() => []),
         gabahApi.getLoans().catch(() => []),
-        gabahApi.getTickets().catch(() => []),
         gabahApi.getAuditLogs().catch(() => []),
         gabahApi.getUsers().catch(() => []),
         gabahApi.getMeetingRooms().catch(() => []),
@@ -196,7 +169,6 @@ export default function App() {
 
       if (Array.isArray(fetchedAssets)) setAssets(fetchedAssets);
       if (Array.isArray(fetchedLoans)) setLoans(fetchedLoans);
-      if (Array.isArray(fetchedTickets)) setTickets(fetchedTickets);
       if (Array.isArray(fetchedLogs)) setAuditLogs(fetchedLogs);
       if (Array.isArray(fetchedUsers)) setAllUsers(fetchedUsers);
       if (Array.isArray(fetchedRooms)) setMeetingRooms(fetchedRooms);
