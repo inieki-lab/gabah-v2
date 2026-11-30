@@ -11,6 +11,17 @@ import { normalizeAssetAssetLocations } from './asset-location';
 import { normalizeCategoryMaster } from './taxonomy';
 import { parseLoanDateTimestamp } from '../shared/loan-datetime';
 
+export function isDemoSeedMode(): boolean {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  return ['development', 'test', 'uat'].includes(appMode);
+}
+
+function canonicalUsersForCurrentMode() {
+  if (isDemoSeedMode()) return CANONICAL_USERS;
+  return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+}
+
 /**
  * SECURITY (CR-02): initial canonical-account passwords are provisioned from
  * environment secrets — never hardcoded. The Admin GABAH bootstrap account
@@ -36,8 +47,9 @@ export function provisionCanonicalUserPasswords(): void {
   let devNote: string[] | null = devFallback ? [] : null;
   let devFile: string | null = devFallback ? path.join(DATA_DIR, 'initial_credentials_dev.txt') : null;
 
-  for (const cu of CANONICAL_USERS) {
-    const user = db.users.find(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()));
+  for (const cu of canonicalUsersForCurrentMode()) {
+    const user = db.users.find(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()))
+      || (cu.role === 'Admin GABAH' ? db.users.find(u => u.role === 'Admin GABAH') : undefined);
     if (!user) continue;
 
     let plain: string;
@@ -820,7 +832,11 @@ export async function initializePersistence(): Promise<void> {
         }
       }
       if (!db.assets || db.assets.length === 0) {
-        seedInitialData();
+        if (isDemoSeedMode()) {
+          seedInitialData();
+        } else {
+          console.log('[GABAH Persistence] Production mode: synthetic demo users and operational fixtures are not seeded.');
+        }
       }
       // T2B-1: backfill managing_unit_id sebelum state di-persist (baik dari
       // blob hasil hydrate maupun seed baru); idempoten & ownership-based.
