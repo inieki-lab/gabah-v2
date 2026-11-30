@@ -649,35 +649,48 @@ async function main() {
       if (auditTransactionOpen) await mig.query('ROLLBACK').catch(() => undefined);
     }
 
-    // Legacy function profiles must become Karyawan primary plus a secondary
-    // capability assignment, and the authoritative JSON state must agree.
-    const capabilityRows = await mig.query(
-      `SELECT u.email, u.role, r.role_key, ur.is_primary
-       FROM users u
-       LEFT JOIN gabah_user_roles ur ON ur.user_id = u.id::text
-       LEFT JOIN gabah_roles r ON r.id = ur.role_id
-       WHERE u.email = ANY($1::text[])
-       ORDER BY u.email, ur.is_primary DESC`,
-      [['humas@foodstation.co.id', 'sekretariat.direksi@foodstation.co.id']],
+    // Humas/Sekdir are not seeded users or role templates. Exercise migration
+    // 108 against temporary legacy role rows to verify assignment cleanup too.
+    const legacyUser = await mig.query("SELECT id::text AS id FROM users WHERE role = 'Karyawan' ORDER BY id LIMIT 1");
+    const legacyUserId = legacyUser.rows[0]?.id;
+    if (!legacyUserId) throw new Error('No Karyawan fixture is available for the retired-role migration check');
+    const legacyRoleRows = await mig.query(
+      `INSERT INTO gabah_roles (role_key, name, description)
+       VALUES ('humas', 'Humas', 'Temporary legacy fixture'), ('sekretaris_direksi', 'Sekretariat Direksi', 'Temporary legacy fixture')
+       ON CONFLICT (role_key) DO UPDATE SET is_active = TRUE
+       RETURNING id, role_key`,
     );
-    const checkEmployeeCapability = (email, capabilityKey) => {
-      const rows = capabilityRows.rows.filter(row => row.email === email);
-      return rows.length > 0
-        && rows.every(row => row.role === 'Karyawan')
-        && rows.some(row => row.role_key === 'karyawan' && row.is_primary === true)
-        && rows.some(row => row.role_key === capabilityKey && row.is_primary === false);
-    };
-    record('Legacy Humas profile is Karyawan primary + Humas secondary', true,
-      checkEmployeeCapability('humas@foodstation.co.id', 'humas'), checkEmployeeCapability('humas@foodstation.co.id', 'humas'));
-    record('Legacy Sekretariat profile is Karyawan primary + Sekretariat secondary', true,
-      checkEmployeeCapability('sekretariat.direksi@foodstation.co.id', 'sekretaris_direksi'), checkEmployeeCapability('sekretariat.direksi@foodstation.co.id', 'sekretaris_direksi'));
+    for (const role of legacyRoleRows.rows) {
+      await mig.query(
+        'INSERT INTO gabah_user_roles (user_id, role_id, is_primary) VALUES ($1, $2, FALSE) ON CONFLICT DO NOTHING',
+        [legacyUserId, role.id],
+      );
+    }
+    const roleRetirementSql = fs.readFileSync(path.join(process.cwd(), 'server/migrations/108_retire_humas_sekdir_role_templates.sql'), 'utf8');
+    await mig.query(roleRetirementSql);
+    const remainingLegacyRoles = await mig.query(
+      `SELECT COUNT(*)::int AS count
+       FROM gabah_roles
+       WHERE role_key IN ('humas', 'sekretaris_direksi')`,
+    );
+    const remainingLegacyAssignments = await mig.query(
+      `SELECT COUNT(*)::int AS count
+       FROM gabah_user_roles ur JOIN gabah_roles r ON r.id = ur.role_id
+       WHERE r.role_key IN ('humas', 'sekretaris_direksi')`,
+    );
+    const roleRetirementPassed = remainingLegacyRoles.rows[0].count === 0 && remainingLegacyAssignments.rows[0].count === 0;
+    record('Migration 108 removes Humas/Sekdir role templates and all user assignments', '0 roles + 0 assignments',
+      `roles=${remainingLegacyRoles.rows[0].count}; assignments=${remainingLegacyAssignments.rows[0].count}`, roleRetirementPassed);
+
+    const legacyEmails = ['humas@foodstation.co.id', 'sekretariat.direksi@foodstation.co.id'];
+    const seededLegacyUsers = await mig.query('SELECT COUNT(*)::int AS count FROM users WHERE email = ANY($1::text[])', [legacyEmails]);
     const stateUsers = await mig.query("SELECT payload->'users' AS users FROM gabah_state WHERE id = 1");
     const stateRows = stateUsers.rows[0]?.users || [];
-    const stateRolesNormalized = ['humas@foodstation.co.id', 'sekretariat.direksi@foodstation.co.id'].every(email => {
-      const user = stateRows.find(item => item.email === email);
-      return user?.role === 'Karyawan' && Boolean(user?.role_label);
-    });
-    record('Authoritative JSON state retains normalized employee profiles and function labels', true, stateRolesNormalized, stateRolesNormalized);
+    const seededLegacyStateUsers = stateRows.filter(item => legacyEmails.includes(item.email)
+      || (Array.isArray(item.role_keys) && item.role_keys.some(key => ['humas', 'sekretaris_direksi'].includes(String(key).toLowerCase())))).length;
+    const noLegacyDemoUsers = seededLegacyUsers.rows[0].count === 0 && seededLegacyStateUsers === 0;
+    record('Fresh seed and authoritative JSON state do not recreate Humas/Sekdir demo users or role keys', '0 demo users + 0 legacy role keys',
+      `databaseUsers=${seededLegacyUsers.rows[0].count}; stateUsersOrRoleKeys=${seededLegacyStateUsers}`, noLegacyDemoUsers);
     let ledger, ownerDivCol, uqIdx;
     try {
       ledger = await mig.query('SELECT version, name FROM schema_migrations ORDER BY applied_at, version');
