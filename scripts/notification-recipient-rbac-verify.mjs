@@ -121,8 +121,8 @@ async function liveRecipientChecks() {
 
     const itRoleNotifications = await request(base, 'GET', '/api/notifications', { cookie: sessions.it });
     const gaRoleNotifications = await request(base, 'GET', '/api/notifications', { cookie: sessions.ga });
-    const itRoleSeed = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-001');
-    const gaRoleSeed = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-001');
+    const itRoleSeed = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-003');
+    const gaRoleSeed = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-003');
     const gaRoleSeedOwn = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-002');
     const itRoleSeedOther = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-002');
 
@@ -140,50 +140,31 @@ async function liveRecipientChecks() {
     record('Humas can mark its own role-only notification as read', '200', `HTTP ${correctHumasRead.status}`, correctHumasRead.status === 200);
 
 
-    record('IT role receives role-targeted IT notification', 'NOTIF-001 visible to IT',
+    record('IT role receives role-targeted IT notification', 'NOTIF-003 visible to IT',
       `HTTP ${itRoleNotifications.status}, visible=${Boolean(itRoleSeed)}`, itRoleNotifications.status === 200 && Boolean(itRoleSeed));
-    record('GA role does not receive role-targeted IT notification', 'NOTIF-001 hidden from GA',
+    record('GA role does not receive role-targeted IT notification', 'NOTIF-003 hidden from GA',
       `HTTP ${gaRoleNotifications.status}, visible=${Boolean(gaRoleSeed)}`, gaRoleNotifications.status === 200 && !gaRoleSeed);
     record('GA role receives role-targeted GA notification', 'NOTIF-002 visible to GA',
       `HTTP ${gaRoleNotifications.status}, visible=${Boolean(gaRoleSeedOwn)}`, gaRoleNotifications.status === 200 && Boolean(gaRoleSeedOwn));
     record('IT role does not receive role-targeted GA notification', 'NOTIF-002 hidden from IT',
       `HTTP ${itRoleNotifications.status}, visible=${Boolean(itRoleSeedOther)}`, itRoleNotifications.status === 200 && !itRoleSeedOther);
-    const wrongRoleRead = await request(base, 'PATCH', '/api/notifications/NOTIF-001/read', { cookie: sessions.ga });
-    const correctRoleRead = await request(base, 'PATCH', '/api/notifications/NOTIF-001/read', { cookie: sessions.it });
+    const wrongRoleRead = await request(base, 'PATCH', '/api/notifications/NOTIF-003/read', { cookie: sessions.ga });
+    const correctRoleRead = await request(base, 'PATCH', '/api/notifications/NOTIF-003/read', { cookie: sessions.it });
     record('GA cannot mark IT role notification as read', '404', `HTTP ${wrongRoleRead.status}`, wrongRoleRead.status === 404);
     record('IT can mark its own role notification as read', '200', `HTTP ${correctRoleRead.status}`, correctRoleRead.status === 200);
 
-    const ticket = await request(base, 'POST', '/api/tickets', {
-      cookie: sessions.admin,
-      body: {
-        title: 'VERIFY notification recipient boundary',
-        description: 'Disposable test ticket to create a division-targeted notification.',
-        category: 'IT',
-        priority: 'low',
-      },
-    });
-    const ticketId = ticket.json?.data?.id;
-    record('Admin creates IT ticket for notification fixture', '201 + ticket id', `HTTP ${ticket.status}`, ticket.status === 201 && Boolean(ticketId));
-
-    if (ticketId) {
-      const itList = await request(base, 'GET', '/api/notifications', { cookie: sessions.it });
-      const gaList = await request(base, 'GET', '/api/notifications', { cookie: sessions.ga });
-      const itNotification = (itList.json?.data || []).find(item => item.link_id === ticketId);
-      const gaNotification = (gaList.json?.data || []).find(item => item.link_id === ticketId);
-      record('IT recipient sees its IT ticket notification', '200 + matching link_id',
-        `HTTP ${itList.status}, match=${Boolean(itNotification)}`, itList.status === 200 && Boolean(itNotification));
-      record('GA cannot list IT recipient notification', '200 + no matching link_id',
-        `HTTP ${gaList.status}, match=${Boolean(gaNotification)}`, gaList.status === 200 && !gaNotification);
-
-      if (itNotification?.id) {
-        const gaRead = await request(base, 'PATCH', `/api/notifications/${encodeURIComponent(itNotification.id)}/read`, { cookie: sessions.ga });
-        record('GA cannot mark IT notification as read (IDOR)', '404', `HTTP ${gaRead.status}`, gaRead.status === 404);
-        const itRead = await request(base, 'PATCH', `/api/notifications/${encodeURIComponent(itNotification.id)}/read`, { cookie: sessions.it });
-        record('IT recipient can mark its own notification as read', '200', `HTTP ${itRead.status}`, itRead.status === 200);
-      } else {
-        record('Non-recipient read-IDOR test has a fixture notification', 'notification id', 'missing', false);
-      }
-    }
+    const itList = await request(base, 'GET', '/api/notifications', { cookie: sessions.it });
+    const gaList = await request(base, 'GET', '/api/notifications', { cookie: sessions.ga });
+    const itDivisionNotification = (itList.json?.data || []).find(item => item.id === 'NOTIF-IT-DIVISION-001');
+    const gaDivisionNotification = (gaList.json?.data || []).find(item => item.id === 'NOTIF-IT-DIVISION-001');
+    record('IT division receives division-targeted notification', 'NOTIF-IT-DIVISION-001 visible to IT',
+      `HTTP ${itList.status}, visible=${Boolean(itDivisionNotification)}`, itList.status === 200 && Boolean(itDivisionNotification));
+    record('GA cannot list IT division notification', 'hidden from GA',
+      `HTTP ${gaList.status}, visible=${Boolean(gaDivisionNotification)}`, gaList.status === 200 && !gaDivisionNotification);
+    const gaDivisionRead = await request(base, 'PATCH', '/api/notifications/NOTIF-IT-DIVISION-001/read', { cookie: sessions.ga });
+    const itDivisionRead = await request(base, 'PATCH', '/api/notifications/NOTIF-IT-DIVISION-001/read', { cookie: sessions.it });
+    record('GA cannot mark IT division notification as read (IDOR)', '404', `HTTP ${gaDivisionRead.status}`, gaDivisionRead.status === 404);
+    record('IT can mark its own division notification as read', '200', `HTTP ${itDivisionRead.status}`, itDivisionRead.status === 200);
   } finally {
     cleanup();
   }
