@@ -34,27 +34,13 @@ export function isNonLoanableInfrastructureAsset(asset: Partial<ServerAsset> & R
 
 interface AssetScopeSpec { type: string; value: string | null }
 
-function hasRoomPermission(actor: ServerUser, permissionKey: string, legacyRole?: string | string[]): boolean {
+function hasRoomPermission(actor: ServerUser, permissionKey: string): boolean {
   if (isReadOnlyActor(actor)) return false;
   if (isSuperadminActor(actor)) return true;
   if (isPostgresPersistenceActive()) return hasRbacPermission(String(actor.id), permissionKey);
-
-  // File-store compatibility must honor secondary functional capabilities too.
-  // Employee profile normalization intentionally sets actor.role to Karyawan;
-  // the assigned job function is retained in role_keys (e.g. "ga" or
-  // "sekretaris_direksi"). Checking only the primary label silently strips
-  // Meeting Room operations from those employees during non-Postgres runs.
-  const allowedLabels = legacyRole ? (Array.isArray(legacyRole) ? legacyRole : [legacyRole]) : [];
-  const normalizeRoleKey = (value: string): string => value
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  const assignedKeys = new Set((actor.role_keys || []).map(normalizeRoleKey));
-  return allowedLabels.some(label =>
-    actor.role === label || assignedKeys.has(normalizeRoleKey(label))
-  );
+  // File-store mode has no authoritative permission catalogue; fail closed.
+  // It must never infer a grant from a profile, label or function name.
+  return false;
 }
 
 /**
@@ -1557,10 +1543,9 @@ export class GabahDomainService {
       return startTime < r.end_time && endTime > r.start_time;
     });
 
-    // Priority override is a separate capability. The Sekretariat Direksi
-    // template receives it by migration; Super Admin can grant it to another
-    // approved function without changing the employee's primary role.
-    const canSetDirectorPriority = hasRoomPermission(actor, 'room_reservations.override_priority', 'Sekretaris Direksi');
+    // Priority override is a separate permission. Administrators may grant it
+    // to any configured role without changing the employee profile.
+    const canSetDirectorPriority = hasRoomPermission(actor, 'room_reservations.override_priority');
     const meetingType = (db.meetingTypes || []).find(t => t.code === payload.meeting_type);
     const requestedPriority = payload.priority || meetingType?.priority_level || (canSetDirectorPriority ? 'high' : 'medium');
     if (!['high', 'medium', 'low'].includes(requestedPriority)) {
@@ -1654,7 +1639,7 @@ export class GabahDomainService {
             `Override/interupsi reservasi ${conflicting.reservation_number} ditolak untuk ${actor.name} (${actor.role}).`,
             actor, conflicting.id);
           err.statusCode = 403;
-          err.message = 'Akses ditolak: override/interupsi hanya untuk Admin GABAH atau Sekretaris Direksi dengan agenda prioritas HIGH.';
+          err.message = 'Akses ditolak: permission override_priority tidak diberikan atau agenda bukan prioritas HIGH.';
         }
         throw err;
       }
@@ -1743,19 +1728,6 @@ export class GabahDomainService {
       });
     }
 
-    // 2. Notify Humas for Documentation Request (Photo / Media Coverage)
-    // STRICT RULE: Photo & documentation notifications are exclusively for Humas employees
-    if (reservation.documentation_requested) {
-      this.notify({
-        recipient_role: 'Humas',
-        title: `Permintaan Dokumentasi Humas: ${room.name}`,
-        message: `Permintaan liputan dokumentasi (${reservation.documentation_type || 'Dokumentasi Foto/Video'}) untuk agenda "${reservation.title}" (${reservation.date} ${reservation.start_time}-${reservation.end_time}) oleh ${actor.name} (${actor.department}). Catatan: ${reservation.documentation_notes || '-'}`,
-        severity: 'action_required',
-        category: 'system',
-        link_type: 'asset',
-      });
-    }
-
     // 3. Notify IT Support for IT Facilities Request (e.g. Polycom, Smart TV, Laser Projector, HDMI)
     const itKeywords = ['polycom', 'projector', 'proyektor', 'tv', 'hdmi', 'converter', 'video conference', 'vicon', 'zoom', 'camera', 'laptop', 'wifi', 'lan', 'audio visual', 'network'];
     const requestedITFacilities = (reservation.facilities_requested || []).filter(f => {
@@ -1800,7 +1772,7 @@ export class GabahDomainService {
   }
 
   static async approveRoomReservation(reservationId: string, actor: ServerUser): Promise<ServerRoomReservation> {
-    if (!hasRoomPermission(actor, 'room_reservations.approve', 'GA')) {
+    if (!hasRoomPermission(actor, 'room_reservations.approve')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission room_reservations.approve.'), { statusCode: 403 });
     }
 
@@ -1847,18 +1819,6 @@ export class GabahDomainService {
       category: 'system',
     });
 
-    // Notify Humas team if photography/documentation was requested (Humas only)
-    if (reservation.documentation_requested) {
-      this.notify({
-        recipient_role: 'Humas',
-        title: `Jadwal Liputan Foto Disetujui: ${reservation.room_name}`,
-        message: `Rapat "${reservation.title}" pada ${reservation.date} (${reservation.start_time} - ${reservation.end_time}) di ${reservation.room_name} telah disetujui GA. Tim Humas dapat bersiap untuk dokumentasi foto kegiatan.`,
-        severity: 'action_required',
-        category: 'system',
-        link_type: 'asset',
-      });
-    }
-
     // Notify IT Support if IT facilities were requested upon approval
     const itKeywords = ['polycom', 'projector', 'proyektor', 'tv', 'hdmi', 'converter', 'video conference', 'vicon', 'zoom', 'camera', 'laptop', 'wifi', 'lan', 'audio visual', 'network'];
     const approvedITFacilities = (reservation.facilities_requested || []).filter(f => {
@@ -1884,7 +1844,7 @@ export class GabahDomainService {
   }
 
   static async rejectRoomReservation(reservationId: string, reason: string, actor: ServerUser): Promise<ServerRoomReservation> {
-    if (!hasRoomPermission(actor, 'room_reservations.reject', 'GA')) {
+    if (!hasRoomPermission(actor, 'room_reservations.reject')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission room_reservations.reject.'), { statusCode: 403 });
     }
 
@@ -1919,7 +1879,7 @@ export class GabahDomainService {
     const reservation = (db.roomReservations || []).find(r => r.id === reservationId);
     if (!reservation) throw new Error('Reservasi tidak ditemukan.');
 
-    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkin', 'GA')) {
+    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkin')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission check-in untuk reservasi ini.'), { statusCode: 403 });
     }
     if (reservation.status !== 'approved') {
@@ -1945,7 +1905,7 @@ export class GabahDomainService {
     const reservation = (db.roomReservations || []).find(r => r.id === reservationId);
     if (!reservation) throw new Error('Reservasi tidak ditemukan.');
 
-    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkout', 'GA')) {
+    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkout')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission check-out untuk reservasi ini.'), { statusCode: 403 });
     }
     if (reservation.status !== 'in_use') {
@@ -1971,7 +1931,7 @@ export class GabahDomainService {
     const reservation = (db.roomReservations || []).find(r => r.id === reservationId);
     if (!reservation) throw new Error('Reservasi tidak ditemukan.');
 
-    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.cancel', 'GA')) {
+    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.cancel')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission membatalkan reservasi ini.'), { statusCode: 403 });
     }
     if (!['pending_approval', 'approved'].includes(reservation.status)) {
@@ -1992,7 +1952,7 @@ export class GabahDomainService {
   }
 
   static async updateMeetingRoom(roomId: string, updates: Partial<ServerMeetingRoom>, actor: ServerUser): Promise<ServerMeetingRoom> {
-    if (!hasRoomPermission(actor, 'meeting_rooms.update', 'GA')) {
+    if (!hasRoomPermission(actor, 'meeting_rooms.update')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission meeting_rooms.update.'), { statusCode: 403 });
     }
 
@@ -2022,7 +1982,7 @@ export class GabahDomainService {
   }
 
   static async createMeetingType(payload: Partial<ServerMeetingType>, actor: ServerUser): Promise<ServerMeetingType> {
-    if (!hasRoomPermission(actor, 'meeting_types.manage', ['GA'])) {
+    if (!hasRoomPermission(actor, 'meeting_types.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_types.manage tidak diberikan.'), { statusCode: 403 });
     }
     if (!payload.name || !payload.name.trim()) throw new Error('Nama tipe rapat wajib diisi.');
@@ -2044,7 +2004,7 @@ export class GabahDomainService {
   }
 
   static async updateMeetingType(id: string, payload: Partial<ServerMeetingType>, actor: ServerUser): Promise<ServerMeetingType> {
-    if (!hasRoomPermission(actor, 'meeting_types.manage', ['GA'])) {
+    if (!hasRoomPermission(actor, 'meeting_types.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_types.manage tidak diberikan.'), { statusCode: 403 });
     }
     const item = (db.meetingTypes || []).find(m => m.id === id);
@@ -2061,7 +2021,7 @@ export class GabahDomainService {
   }
 
   static async deleteMeetingType(id: string, actor: ServerUser): Promise<{ success: boolean }> {
-    if (!hasRoomPermission(actor, 'meeting_types.manage', ['GA'])) {
+    if (!hasRoomPermission(actor, 'meeting_types.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_types.manage tidak diberikan.'), { statusCode: 403 });
     }
     const idx = (db.meetingTypes || []).findIndex(m => m.id === id);
@@ -2080,7 +2040,7 @@ export class GabahDomainService {
   }
 
   static async createMeetingFacility(payload: Partial<ServerMeetingFacility>, actor: ServerUser): Promise<ServerMeetingFacility> {
-    if (!hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])) {
+    if (!hasRoomPermission(actor, 'meeting_facilities.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_facilities.manage tidak diberikan.'), { statusCode: 403 });
     }
     if (!payload.name || !payload.name.trim()) throw new Error('Nama fasilitas wajib diisi.');
@@ -2101,7 +2061,7 @@ export class GabahDomainService {
   }
 
   static async updateMeetingFacility(id: string, payload: Partial<ServerMeetingFacility>, actor: ServerUser): Promise<ServerMeetingFacility> {
-    if (!hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])) {
+    if (!hasRoomPermission(actor, 'meeting_facilities.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_facilities.manage tidak diberikan.'), { statusCode: 403 });
     }
     const item = (db.meetingFacilities || []).find(f => f.id === id);
@@ -2117,7 +2077,7 @@ export class GabahDomainService {
   }
 
   static async deleteMeetingFacility(id: string, actor: ServerUser): Promise<{ success: boolean }> {
-    if (!hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])) {
+    if (!hasRoomPermission(actor, 'meeting_facilities.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_facilities.manage tidak diberikan.'), { statusCode: 403 });
     }
     const idx = (db.meetingFacilities || []).findIndex(f => f.id === id);
