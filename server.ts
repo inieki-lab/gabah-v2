@@ -491,7 +491,7 @@ async function startServer() {
   // shared advisory lock is held; process-local RBAC caches are not sufficient.
   const isActiveSuperadminInDatabase = async (userId: string): Promise<boolean> => {
     const result = await queryRbac<{ is_superadmin: boolean }>(
-      "SELECT EXISTS (SELECT 1 FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.id = $1 AND u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id WHERE aur.user_id = u.id::text AND ar.role_key = 'auditor')) AS is_superadmin",
+      "SELECT EXISTS (SELECT 1 FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.id = $1 AND u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_role_permissions arp ON arp.role_id = aur.role_id WHERE aur.user_id = u.id::text AND arp.permission_key = 'security.read_only')) AS is_superadmin",
       [userId],
     );
     return result.rows[0]?.is_superadmin === true;
@@ -764,7 +764,7 @@ async function startServer() {
             'WHERE r.is_superadmin = TRUE AND ur.user_id <> $1 ' +
             'AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id ' +
             'LEFT JOIN gabah_role_permissions arp ON arp.role_id = ar.id AND arp.permission_key = \'security.read_only\' ' +
-            'WHERE aur.user_id = ur.user_id AND (ar.role_key = \'auditor\' OR arp.permission_key IS NOT NULL))',
+            'WHERE aur.user_id = ur.user_id AND arp.permission_key IS NOT NULL)',
             [userId],
           );
           if (Number(remaining.rows[0]?.count || 0) === 0) throw new Error('RBAC_LAST_SUPERADMIN');
