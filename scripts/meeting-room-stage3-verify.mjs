@@ -29,18 +29,20 @@ async function getAvailablePort() {
 async function main(){
  const sp=path.resolve('dist/server.cjs');if(!fs.existsSync(sp)){console.error('run npm run build first');process.exit(1)}
  const sf=path.resolve('server/data/gabah_state.json');let old=null;if(fs.existsSync(sf)){old=fs.readFileSync(sf,'utf8');fs.rmSync(sf)}
- const port=await getAvailablePort(),b=`http://127.0.0.1:${port}`,ap=crypto.randomBytes(12).toString('base64url'),up=crypto.randomBytes(12).toString('base64url');
- const c=spawn(process.execPath,[sp],{env:{...process.env,PORT:String(port),NODE_ENV:'development',GABAH_APP_MODE:'uat',DATABASE_URL:testDbUrl.toString(),GABAH_INITIAL_ADMIN_PASSWORD:ap,GABAH_INITIAL_USER_PASSWORD:up,GABAH_TEST_PASSWORD:''},stdio:['ignore','pipe','pipe']});let log='';c.stdout.on('data',x=>log+=x);c.stderr.on('data',x=>log+=x);
- const clean=()=>{try{c.kill('SIGKILL')}catch{}if(old!==null)fs.writeFileSync(sf,old)};process.on('exit',clean);
- cleanupDatabase=async()=>{clean();try{await adminPool.query(`DROP DATABASE IF EXISTS "${testDbName}" WITH (FORCE)`)}catch{}try{await adminPool.end()}catch{}};
+ let c=null,log='',b='',ap='',up='',adminPool=null,testDbName='';
  let cleanupRbacFixture=async()=>{};
  let cleanupDatabase=async()=>{};
  try{
   if (!process.env.DATABASE_URL) throw Error('DATABASE_URL is required for the Dynamic RBAC meeting-room regression.');
-  const adminPool=new Pool({connectionString:process.env.DATABASE_URL});
-  const testDbName=`gabah_room_stage3_${process.pid}_${Date.now()}`;
+  adminPool=new Pool({connectionString:process.env.DATABASE_URL});
+  testDbName=`gabah_room_stage3_${process.pid}_${Date.now()}`;
   await adminPool.query(`CREATE DATABASE "${testDbName}"`);
   const testDbUrl=new URL(process.env.DATABASE_URL);testDbUrl.pathname=`/${testDbName}`;
+  const port=await getAvailablePort();b=`http://127.0.0.1:${port}`;ap=crypto.randomBytes(12).toString('base64url');up=crypto.randomBytes(12).toString('base64url');
+  c=spawn(process.execPath,[sp],{env:{...process.env,PORT:String(port),NODE_ENV:'development',GABAH_APP_MODE:'uat',DATABASE_URL:testDbUrl.toString(),GABAH_INITIAL_ADMIN_PASSWORD:ap,GABAH_INITIAL_USER_PASSWORD:up,GABAH_TEST_PASSWORD:''},stdio:['ignore','pipe','pipe']});
+  c.stdout.on('data',x=>log+=x);c.stderr.on('data',x=>log+=x);
+  const clean=()=>{try{c?.kill('SIGKILL')}catch{}if(old!==null)fs.writeFileSync(sf,old)};process.on('exit',clean);
+  cleanupDatabase=async()=>{clean();try{await adminPool.query(`DROP DATABASE IF EXISTS "${testDbName}" WITH (FORCE)`)}catch{}try{await adminPool.end()}catch{}};
   let ok=false;for(let i=0;i<120;i++){try{const health=await fetch(b+'/api/health');if(health.ok){const state=await health.json();if(state.persistence==='postgresql'){ok=true;break}}}catch{}await new Promise(r=>setTimeout(r,500))}
   rec('boot','200',ok?'200':'down',ok);if(!ok)throw Error(log.slice(-1500));
   const login=async(e)=>{const r=await req(b,'POST','/api/auth/login',{body:{email:e,password:e.startsWith('admin@')?ap:up}});return r.setCookie.split(';',1)[0]||''};
