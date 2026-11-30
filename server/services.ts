@@ -1543,9 +1543,8 @@ export class GabahDomainService {
       return startTime < r.end_time && endTime > r.start_time;
     });
 
-    // Priority override is a separate capability. The Sekretariat Direksi
-    // template receives it by migration; Super Admin can grant it to another
-    // approved function without changing the employee's primary role.
+    // Priority override is a separate permission. Administrators may grant it
+    // to any configured role without changing the employee profile.
     const canSetDirectorPriority = hasRoomPermission(actor, 'room_reservations.override_priority');
     const meetingType = (db.meetingTypes || []).find(t => t.code === payload.meeting_type);
     const requestedPriority = payload.priority || meetingType?.priority_level || (canSetDirectorPriority ? 'high' : 'medium');
@@ -1729,19 +1728,6 @@ export class GabahDomainService {
       });
     }
 
-    // 2. Notify Humas for Documentation Request (Photo / Media Coverage)
-    // STRICT RULE: Photo & documentation notifications are exclusively for Humas employees
-    if (reservation.documentation_requested) {
-      this.notify({
-        recipient_role: 'Humas',
-        title: `Permintaan Dokumentasi Humas: ${room.name}`,
-        message: `Permintaan liputan dokumentasi (${reservation.documentation_type || 'Dokumentasi Foto/Video'}) untuk agenda "${reservation.title}" (${reservation.date} ${reservation.start_time}-${reservation.end_time}) oleh ${actor.name} (${actor.department}). Catatan: ${reservation.documentation_notes || '-'}`,
-        severity: 'action_required',
-        category: 'system',
-        link_type: 'asset',
-      });
-    }
-
     // 3. Notify IT Support for IT Facilities Request (e.g. Polycom, Smart TV, Laser Projector, HDMI)
     const itKeywords = ['polycom', 'projector', 'proyektor', 'tv', 'hdmi', 'converter', 'video conference', 'vicon', 'zoom', 'camera', 'laptop', 'wifi', 'lan', 'audio visual', 'network'];
     const requestedITFacilities = (reservation.facilities_requested || []).filter(f => {
@@ -1832,18 +1818,6 @@ export class GabahDomainService {
       severity: 'success',
       category: 'system',
     });
-
-    // Notify Humas team if photography/documentation was requested (Humas only)
-    if (reservation.documentation_requested) {
-      this.notify({
-        recipient_role: 'Humas',
-        title: `Jadwal Liputan Foto Disetujui: ${reservation.room_name}`,
-        message: `Rapat "${reservation.title}" pada ${reservation.date} (${reservation.start_time} - ${reservation.end_time}) di ${reservation.room_name} telah disetujui GA. Tim Humas dapat bersiap untuk dokumentasi foto kegiatan.`,
-        severity: 'action_required',
-        category: 'system',
-        link_type: 'asset',
-      });
-    }
 
     // Notify IT Support if IT facilities were requested upon approval
     const itKeywords = ['polycom', 'projector', 'proyektor', 'tv', 'hdmi', 'converter', 'video conference', 'vicon', 'zoom', 'camera', 'laptop', 'wifi', 'lan', 'audio visual', 'network'];
