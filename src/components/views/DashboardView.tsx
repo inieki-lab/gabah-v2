@@ -58,7 +58,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return false;
   };
   const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read');
-  const canOverrideRoomPriority = !isSuperAdmin && hasEffectivePermission('room_reservations.override_priority');
   const canCreateLoan = hasEffectivePermission('loans.create');
   const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
@@ -287,7 +286,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {isHumas ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
+                {canReadDocumentationQueue ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
               </span>
               <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Building2 className="w-5 h-5" />
@@ -299,7 +298,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {safeReservations.length} Total Jadwal Rapat
               </div>
               <div className="text-[11px] text-emerald-700 font-bold mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span>{isHumas ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
+                <span>{canReadDocumentationQueue ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
                 <ArrowRight className="w-3 h-3 text-emerald-600" />
               </div>
             </div>
@@ -387,11 +386,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Main Content Layout */}
       {isEmployee ? (
-        /* Employee View: Shows only the user's loans and Humas photo requests */
+        /* Employee self-service view, limited to the current user's authorized records. */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
-          {/* Main 8 Cols: If Humas -> Antrean Request Foto Ruang Rapat; If other staff -> Peminjaman Barang Saya */}
-          {isHumas ? (
+          {/* Main employee content follows explicit permission grants. */}
+          {canReadDocumentationQueue ? (
             <div className="lg:col-span-8 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <div>
