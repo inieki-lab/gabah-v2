@@ -93,7 +93,7 @@ export function canMutateAssetOwner(actor: ServerUser, ownerDivision: string | n
   // Owner codes are configurable business domains (IT, GA, RPC/SC, PIBC,
   // and future operational owners). A non-empty owner is never sufficient:
   // PostgreSQL mode still requires operation permission + matching owner scope.
-  // File-store fallback remains IT/GA-only.
+  // File-store has no authoritative owner-scope catalogue and therefore fails closed.
 
   if (isPostgresPersistenceActive()) {
     const authority = getDynamicAssetWriteAuthority(actor);
@@ -101,13 +101,7 @@ export function canMutateAssetOwner(actor: ServerUser, ownerDivision: string | n
       && (authority.divisions.has(owner) || (authority.all && !authority.excludedDivisions.has(owner)));
   }
 
-  // Canonical employee profiles use role="Karyawan"; operational ownership
-  // authority is carried by secondary Dynamic RBAC role_keys (e.g. "it"/"ga").
-  // Keep legacy IT/GA primary labels readable for older file-store snapshots.
-  const normalizeCapability = (value: unknown) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  const ownerKey = normalizeCapability(owner);
-  const assigned = new Set([actor.role, ...(actor.role_keys || [])].map(normalizeCapability));
-  return (ownerKey === 'it' || ownerKey === 'ga') && assigned.has(ownerKey);
+  return false;
 }
 
 function textEquals(left: unknown, right: unknown): boolean {
@@ -317,34 +311,12 @@ export class GabahDomainService {
     const isEmployeeBaseline = !isSuperadminActor(user) && !isAuditorActor(user);
 
     if (!isPostgresPersistenceActive()) {
-      const assignedOrLoanable = (asset: ServerAsset) =>
-        asset.assigned_to?.id === user.id
-        || (asset.is_loanable && ['IT', 'GA'].includes(String(asset.owner_division || '').toUpperCase()));
-      const capabilities = new Set([user.role, ...(user.role_keys || [])]
-        .map(value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')));
-      const hasItCapability = capabilities.has('it');
-      const hasGaCapability = capabilities.has('ga');
-
-      // Keep the employee's personal/loan-pool baseline, then add only the
-      // explicit operational read scope carried by the secondary capability.
-      // Do not let the baseline branch swallow IT/GA users before these checks.
-      if (hasItCapability) {
-        return db.assets.filter(asset =>
-          assignedOrLoanable(asset) || String(asset.owner_division || '').toUpperCase() === 'IT'
-        );
-      }
-      if (hasGaCapability) {
-        // GA owns GA assets and may read IT laptops/desktops only; it must not
-        // gain visibility into IT servers/network infrastructure.
-        return db.assets.filter(asset =>
-          assignedOrLoanable(asset)
-          || String(asset.owner_division || '').toUpperCase() === 'GA'
-          || (String(asset.owner_division || '').toUpperCase() === 'IT'
-            && ['HLT', 'HPC'].includes(String(asset.category_code || '').trim().toUpperCase()))
-        );
-      }
-      if (isEmployeeBaseline) return db.assets.filter(assignedOrLoanable);
-      return [];
+      // No database-backed role/scope policy exists in file-store mode.
+      // Keep only personal assignments and the shared loanable pool; operational
+      // owner visibility is available exclusively through PostgreSQL scopes.
+      const personalOrLoanable = (asset: ServerAsset) =>
+        asset.assigned_to?.id === user.id || asset.is_loanable === true;
+      return isEmployeeBaseline ? db.assets.filter(personalOrLoanable) : [];
     }
 
     // PostgreSQL: combine employee personal baseline with every explicitly
@@ -1178,11 +1150,8 @@ export class GabahDomainService {
       return hasRbacPermission(String(actor.id), permissionKey)
         && hasRbacScope(String(actor.id), 'division', owner, 'loans');
     }
-    // Fallback (file-store, PostgreSQL unavailable): role and role_keys both
-    // map to owner-division authority. Canonical accounts carry role_keys
-    // ('it', 'ga') that mirror the legacy operator badges; role alone is not
-    // the only authorization token in file-store mode.
-    return actor.role === owner || (actor.role_keys || []).some((k) => String(k).toUpperCase() === owner);
+    // File-store has no authoritative owner-scope catalogue; fail closed.
+    return false;
   }
 
   /**
