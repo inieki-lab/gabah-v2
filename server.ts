@@ -1501,14 +1501,14 @@ async function startServer() {
       // operator otherwise leaves an active queue item pointing at a user who
       // can no longer authenticate; deleting a reporter removes their
       // self-service close/reopen path and audit identity from the live roster.
-      const activeTickets = (db.tickets || []).filter(ticket =>
-        (ticket.reporter_id === targetId || ticket.assigned_agent_id === targetId)
-        && String(ticket.status).toLowerCase() !== 'closed'
+      const activeLegacyServiceRecords = (db.tickets || []).filter(record =>
+        (record.reporter_id === targetId || record.assigned_agent_id === targetId)
+        && String(record.status).toLowerCase() !== 'closed'
       );
-      if (activeBorrowerLoans.length > 0 || assignedAssets.length > 0 || activeTickets.length > 0) {
+      if (activeBorrowerLoans.length > 0 || assignedAssets.length > 0 || activeLegacyServiceRecords.length > 0) {
         return res.status(409).json({
           success: false,
-          message: `Akun tidak dapat dihapus: ${activeBorrowerLoans.length} pinjaman aktif, ${assignedAssets.length} aset masih tercatat, dan ${activeTickets.length} referensi riwayat layanan legacy terkait pengguna. Selesaikan pinjaman dan alihkan aset terlebih dahulu.`,
+          message: `Akun tidak dapat dihapus: ${activeBorrowerLoans.length} pinjaman aktif, ${assignedAssets.length} aset masih tercatat, dan ${activeLegacyServiceRecords.length} referensi riwayat layanan legacy terkait pengguna. Selesaikan pinjaman dan alihkan aset terlebih dahulu.`,
         });
       }
 
@@ -2536,12 +2536,12 @@ async function startServer() {
       const loanCount = (db.loans || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
       // Historical service records may reference an owner domain. Keep that master
       // record until legacy references are reviewed and safely archived.
-      const ticketsCount = (db.tickets || []).filter(item => String(item.category || '').trim().toUpperCase() === code).length;
-      const references = assetsCount + categoriesCount + usersCount + unitsCount + vendorsCount + contractsCount + maintenanceCount + loanCount + ticketsCount;
+      const legacyServiceReferenceCount = (db.tickets || []).filter(item => String(item.category || '').trim().toUpperCase() === code).length;
+      const references = assetsCount + categoriesCount + usersCount + unitsCount + vendorsCount + contractsCount + maintenanceCount + loanCount + legacyServiceReferenceCount;
       if (references > 0) {
         return res.status(400).json({
           success: false,
-          message: `Tidak dapat menghapus owner "${code}". Referensi: aset (${assetsCount}), kategori (${categoriesCount}), pegawai (${usersCount}), unit (${unitsCount}), vendor (${vendorsCount}), kontrak (${contractsCount}), maintenance (${maintenanceCount}), peminjaman (${loanCount}), referensi legacy (${ticketsCount}).`
+          message: `Tidak dapat menghapus owner "${code}". Referensi: aset (${assetsCount}), kategori (${categoriesCount}), pegawai (${usersCount}), unit (${unitsCount}), vendor (${vendorsCount}), kontrak (${contractsCount}), maintenance (${maintenanceCount}), peminjaman (${loanCount}), referensi legacy (${legacyServiceReferenceCount}).`
         });
       }
 
