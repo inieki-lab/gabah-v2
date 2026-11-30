@@ -3461,8 +3461,7 @@ async function startServer() {
       : db.loans.filter(loan =>
           loan.borrower_id === actor.id
           || (isPostgresPersistenceActive()
-            ? hasRbacScope(String(actor.id), 'division', loan.owner_division, 'loans')
-            : hasApplicationRole(actor, String(loan.owner_division || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')))
+            && hasRbacScope(String(actor.id), 'division', loan.owner_division, 'loans'))
         );
 
     // Return server-authoritative action capabilities with each visible loan.
