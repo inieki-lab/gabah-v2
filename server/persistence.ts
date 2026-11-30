@@ -49,7 +49,8 @@ export function provisionCanonicalUserPasswords(): void {
   let devFile: string | null = devFallback ? path.join(DATA_DIR, 'initial_credentials_dev.txt') : null;
 
   for (const cu of canonicalUsersForCurrentMode()) {
-    const user = db.users.find(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()));
+    const user = db.users.find(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()))
+      || (cu.role === 'Admin GABAH' ? db.users.find(u => u.role === 'Admin GABAH') : undefined);
     if (!user) continue;
 
     let plain: string;
@@ -478,7 +479,8 @@ async function ensureNormalizedSchema(): Promise<void> {
 function ensureCanonicalAdministrator(): void {
   const canonicalAdmin = CANONICAL_USERS.find(user => user.role === 'Admin GABAH');
   if (!canonicalAdmin) throw new Error('Canonical Admin GABAH bootstrap profile is missing.');
-  let administrator = db.users.find(user => user.id === canonicalAdmin.id || user.email?.toLowerCase() === canonicalAdmin.email.toLowerCase());
+  let administrator = db.users.find(user => user.id === canonicalAdmin.id || user.email?.toLowerCase() === canonicalAdmin.email.toLowerCase())
+    || db.users.find(user => user.role === 'Admin GABAH');
   if (!administrator) {
     administrator = { ...canonicalAdmin, authVersion: 1 } as any;
     db.users.push(administrator);
