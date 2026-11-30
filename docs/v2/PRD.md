@@ -17,11 +17,12 @@ Provide one reliable internal platform for asset governance and related business
 - Enforce least privilege consistently in UI, API, queries, exports and background jobs.
 
 ## 3. Non-goals
-- Native helpdesk/ticket workflow.
-- Native meeting-room reservation and meeting-documentation workflow.
-- Vehicle booking.
-- Replacement of ERP/accounting systems or claims of automatic ERP synchronization without a verified interface.
+- Replacing the company's existing ERP/accounting systems or claiming automatic ERP synchronization without a verified interface.
+- Rebuilding the existing meeting-room/meeting-documentation web application inside the first GABAH V2 release. Preserve coexistence and plan an integration only after its owner, API and operational boundary are confirmed.
+- Vehicle booking in the first release; it may coexist as a separate application or become a later approved module.
 - A Windows/Linux endpoint inventory agent in the first release. Such an agent may be a later, separately threat-modelled integration.
+
+**Scope clarification:** IT helpdesk ticketing remains a core GABAH service. GA and PIBC ME queues are optional/configurable by module, assignment and location. IT tickets route directly to IT Support; do not add an IT Admin intermediary without approval. Maintenance records/schedules remain distinct from helpdesk tickets.
 
 ## 4. Users and personas
 All employees may have an account. The account profile is not the same thing as a permission role.
@@ -95,14 +96,18 @@ Each grant must be expressible as resource, action, data scope, location scope a
 - Maintenance permissions are independent of ticket/helpdesk permissions.
 - Maintenance workflows may be enabled per module and assignment.
 
-### FR-09 Vendor and contract administration
+### FR-09 Vendor, contract and helpdesk administration
 - Maintain vendor records, contract terms, dates, values, documents, renewal alerts and links to relevant assets.
-- Do not retain a native “create helpdesk ticket” action in V2.
+- Provide core IT helpdesk ticket intake, assignment, status lifecycle, comments, attachments and SLA tracking.
+- Route IT tickets directly to the designated IT Support assignment; no intermediate IT Admin queue by default.
+- Allow GA and PIBC ME ticket queues to be activated only for users/locations with the relevant capability and assignment. ME Admin may provide triage/routing for PIBC maintenance tickets.
+- Keep asset maintenance scheduling/history separate from helpdesk ticket handling.
 - External application references may be stored only after an official target URL/identifier and ownership are confirmed.
 
 ### FR-10 Reports and dashboards
 - Build dashboards from authorized data only.
-- Remove ticket/meeting/vehicle metrics unless a verified integration is approved.
+- Include IT helpdesk metrics only for users with the relevant ticket permissions and scope; GA/ME metrics appear only when those modules are active and assigned.
+- Do not display meeting-room or vehicle metrics unless a verified integration is approved.
 - Apply identical data scope to exports and downloadable reports.
 - Record sensitive exports in audit logs.
 

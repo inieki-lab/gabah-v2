@@ -48,7 +48,7 @@ docker compose ps
 docker compose logs -f --tail=200 app
 ```
 
-Buka `http://localhost` (host port default 80).
+Buka `http://localhost:8080` (host port default V2 8080).
 
 Kontrak koneksi internal:
 - Browser → host port `GABAH_WEB_PORT` (default 80) → app container port 3000.
@@ -59,7 +59,7 @@ Kontrak koneksi internal:
 - PostgreSQL host port `127.0.0.1:GABAH_DB_PORT` (default 5432) hanya untuk administrasi; app tidak menggunakannya.
 - App menunggu healthcheck PostgreSQL dan berjalan fail-fast jika database/migrasi gagal. Tidak ada file-store fallback pada runtime Compose.
 - Container aplikasi berjalan sebagai user non-root, root filesystem read-only, seluruh Linux capabilities dibuang, `no-new-privileges` aktif, PID dibatasi, dan hanya `/tmp` serta volume upload yang writable.
-- Jika port host bentrok, ubah `GABAH_WEB_PORT` atau `GABAH_DB_PORT`; jangan ubah `PGHOST=database` / `PGPORT=5432` internal.
+- Project Compose V2 memakai nama project `gabah-v2`, image `gabah-v2`, network/volume terpisah, serta tanpa `container_name` tetap agar tidak bertabrakan dengan GABAH-GAS. Jika port host bentrok, ubah `GABAH_WEB_PORT` atau `GABAH_DB_PORT`; jangan ubah `PGHOST=database` / `PGPORT=5432` internal.
 
 ### 3. Operasional Harian
 ```bash
@@ -122,13 +122,13 @@ Server Linux menggunakan Docker Compose yang sama. Jalankan `chmod +x deploy.sh 
 
 ## 📚 Dokumentasi Utama & Peta Acuan
 
-Mulai dari [Documentation Authority & AI Handoff Guide](./docs/GABAH-DOCUMENTATION-CONTROL.md). Dokumentasi GABAH dikelola sebagai spesifikasi hidup. Tidak ada satu file yang sendirian menjadi sumber kebenaran untuk seluruh aspek: keputusan bisnis, implementasi, dan bukti tes memiliki fungsi serta otoritas berbeda. **Jangan menganggap semua dokumen otomatis sinkron**; status implementasi harus dibuktikan dari kode, migrasi, dan pengujian pada commit yang disebutkan.
+Mulai dari [Documentation Authority & AI Handoff Guide](./docs/GABAH-DOCUMENTATION-CONTROL.md), lalu baca [AI Change Guardrails](./docs/AI-CHANGE-GUARDRAILS.md). Dokumentasi GABAH dikelola sebagai spesifikasi hidup. Tidak ada satu file yang sendirian menjadi sumber kebenaran untuk seluruh aspek: keputusan bisnis, implementasi, dan bukti tes memiliki fungsi serta otoritas berbeda. **Jangan menganggap semua dokumen otomatis sinkron**; status implementasi harus dibuktikan dari kode, migrasi, dan pengujian pada commit yang disebutkan.
 
 - **Produk & Kebutuhan**:
   - [docs/PROJECT-CONTEXT.md](./docs/PROJECT-CONTEXT.md) — keputusan dan batasan bisnis yang disetujui pemilik produk; bukan bukti implementasi
   - [docs/IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) — perilaku yang ditemukan pada source baseline, status parsial, dan gap implementasi; bukan bukti tes
-  - [PRD.md](./PRD.md) — Product Requirements Document lengkap
-  - [PROJECT-RULES.md](./PROJECT-RULES.md) — Aturan proyek, standar kode, dan kebijakan zero-Laravel
+  - [docs/v2/PRD.md](./docs/v2/PRD.md) — Product Requirements Document GABAH V2
+  - [docs/AI-CHANGE-GUARDRAILS.md](./docs/AI-CHANGE-GUARDRAILS.md) — Aturan perubahan, standar engineering, dan guardrails AI
   - [docs/product/REQUIREMENTS.md](./docs/product/REQUIREMENTS.md) — Spesifikasi kebutuhan fungsional & non-fungsional
   - [docs/product/BUSINESS-RULES.md](./docs/product/BUSINESS-RULES.md) — Matriks aturan bisnis otoritatif
 - **Arsitektur & Keamanan**:
