@@ -55,13 +55,9 @@ export const VendorsView: React.FC<VendorsViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const legacyVendorManager = !hasPermissionMetadata && (currentUser.role === 'Admin GABAH'
-    || GabahService.hasLegacyCapability(currentUser, 'it')
-    || GabahService.hasLegacyCapability(currentUser, 'ga'));
   const hasPermission = (permission: string) => !isReadOnly && (isSuperAdmin
     || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : legacyVendorManager));
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission))));
   const canCreate = hasPermission('vendors.create');
   const canUpdate = hasPermission('vendors.update');
   const [formOpen, setFormOpen] = useState(false);
