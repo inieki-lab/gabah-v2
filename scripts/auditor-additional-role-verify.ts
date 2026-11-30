@@ -8,18 +8,18 @@ const auditorWithOperationalRole = {
   name: 'Auditor Capability Test',
   email: 'auditor-capability-test@example.invalid',
   role: 'IT',
-  role_label: 'IT + Auditor',
+  role_label: 'IT + Audit Reader',
   department: 'IT',
   avatar: '',
-  role_keys: ['it', 'auditor'],
+  role_keys: ['it'],
   permission_keys: ['assets.update', 'loans.approve', 'audit.read', 'security.read_only'],
 } as UserProfile;
 
 assert.equal(GabahService.isAuditor(auditorWithOperationalRole), true);
 assert.equal(GabahService.canEditAsset(auditorWithOperationalRole, asset), false,
-  'additional Auditor must deny asset edit even when IT grants assets.update');
+  'additional read-only policy must deny asset edit even when IT grants assets.update');
 assert.equal(GabahService.canApproveLoan(auditorWithOperationalRole), false,
-  'additional Auditor must deny loan approval even when another role grants loans.approve');
+  'additional read-only policy must deny loan approval even when another role grants loans.approve');
 
 const primaryAuditor = {
   ...auditorWithOperationalRole,
@@ -37,7 +37,7 @@ const operationalUser = {
 } as UserProfile;
 assert.equal(GabahService.isAuditor(operationalUser), false);
 assert.equal(GabahService.canEditAsset(operationalUser, asset), true,
-  'non-Auditor with effective assets.update retains the edit action');
+  'non-read-only user with effective assets.update retains the edit action');
 
 
 const canonicalItEmployee = {

@@ -498,7 +498,7 @@ async function startServer() {
   };
   const countActiveSuperadminsInDatabase = async (): Promise<number> => {
     const result = await queryRbac<{ count: number }>(
-      "SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id WHERE aur.user_id = u.id::text AND ar.role_key = 'auditor')",
+      "SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_role_permissions arp ON arp.role_id = aur.role_id WHERE aur.user_id = u.id::text AND arp.permission_key = 'security.read_only')",
     );
     return Number(result.rows[0]?.count || 0);
   };
