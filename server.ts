@@ -450,15 +450,15 @@ async function startServer() {
     }
     return actor;
   };
-  // Notification recipient_role stores a functional role label, not a primary profile.
-  // Never collapse IT/GA/Humas/etc. into the canonical Karyawan profile.
+  // recipient_role is supported only for active configurable role keys.
+  // Department/function labels are not authorization identities. Legacy Humas
+  // and Sekretariat Direksi notifications must use explicit recipient_user_id.
   const notificationRoleKey = (label: string): string => {
     const normalized = String(label || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     const aliases: Record<string, string> = {
       admin_gabah: 'superadmin',
       super_admin: 'superadmin',
       superadmin: 'superadmin',
-      sekretaris_direksi: 'sekretaris_direksi',
       supply_chain: 'supply_chain',
     };
     return aliases[normalized] || normalized;
@@ -4129,7 +4129,9 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     if (notification.recipient_unit_id) return false;
     // A user may hold additional RBAC roles beyond the primary profile role.
     if (notification.recipient_role) {
-      return hasApplicationRole(actor, notificationRoleKey(notification.recipient_role));
+      const recipientRoleKey = notificationRoleKey(notification.recipient_role);
+      if (recipientRoleKey === 'humas' || recipientRoleKey === 'sekretaris_direksi') return false;
+      return hasApplicationRole(actor, recipientRoleKey);
     }
     if (notification.recipient_division) return notification.recipient_division === actor.division;
     return false;
