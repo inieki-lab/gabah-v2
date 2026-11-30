@@ -673,10 +673,8 @@ export default function App() {
           showToast('Sesi selesai, berhasil logout.', 'info');
         }}
         pendingLoans={pendingLoans}
-        urgentTickets={urgentTickets}
         roomReservations={roomReservations}
         onNavigateToLoans={() => navigateToTab('loans')}
-        onNavigateToTickets={() => navigateToTab('tickets')}
         onNavigateToMeetingRooms={(category) => {
           if (category) {
             setMeetingCategoryFilter(category);
@@ -753,9 +751,7 @@ export default function App() {
               loans={visibleLoans}
               currentUser={currentUser}
               onSelectAsset={setSelectedAssetForDetail}
-              onReportAsset={handleReportAssetTicket}
               onOpenNewLoanModal={() => setIsCreateLoanModalOpen(true)}
-              onOpenNewTicketModal={handleOpenNewTicketModal}
               onReturnLoan={(loanId) => handleReturnLoan(loanId, 'good', 'Diajukan pengembalian oleh peminjam via Portal Aset Saya')}
             />
           )}
@@ -790,7 +786,6 @@ export default function App() {
                 setSelectedAssetForDetail(ast);
                 setIsCreateLoanModalOpen(true);
               }}
-              onReportAsset={handleReportAssetTicket}
               onOpenImportModal={() => setIsAssetImportOpen(true)}
             />
           )}
@@ -841,16 +836,6 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'tickets' && (
-            <TicketsView
-              tickets={visibleTickets}
-              assets={visibleAssets}
-              currentUser={currentUser}
-              onOpenNewTicketModal={handleOpenNewTicketModal}
-              onUpdateTicketStatus={handleUpdateTicketStatus}
-              onUpdateTicketAssignment={handleUpdateTicketAssignment}
-            />
-          )}
 
           {activeTab === 'licenses' && (
             <LicensesView
@@ -893,7 +878,6 @@ export default function App() {
             <ReportsView
               assets={visibleAssets}
               loans={visibleLoans}
-              tickets={visibleTickets}
               auditLogs={auditLogs}
               maintenanceSchedules={visibleMaintenanceSchedules}
             />
@@ -906,7 +890,6 @@ export default function App() {
               onRefresh={refreshData}
               showToast={showToast}
               onCreateContract={() => setIsCreateContractModalOpen(true)}
-              onCreateLinkedTicket={handleCreateLinkedTicket}
             />
           )}
         </main>
@@ -930,22 +913,6 @@ export default function App() {
         onRequestLoan={handleRequestLoan}
       />
 
-      <CreateTicketModal
-        isOpen={isCreateTicketModalOpen}
-        onClose={() => {
-          setIsCreateTicketModalOpen(false);
-          setPreselectedTicketAssetId(undefined);
-          setContractForLinkedTicket(null);
-          setLinkedTicketContractId(undefined);
-        }}
-        assets={visibleAssets}
-        loans={visibleLoans}
-        currentUser={currentUser}
-        preselectedAssetId={preselectedTicketAssetId}
-        linkedContract={contractForLinkedTicket}
-        onCreateTicket={handleCreateTicket}
-      />
-
       <CreateContractModal
         isOpen={isCreateContractModalOpen}
         onClose={() => setIsCreateContractModalOpen(false)}
@@ -960,7 +927,6 @@ export default function App() {
         onOpenQrModal={setSelectedAssetForQr}
         onOpenBastModal={handleGenerateBastForAsset}
         assetLoans={(visibleLoans || []).filter(l => l.asset_id === selectedAssetForDetail?.id)}
-        assetTickets={(visibleTickets || []).filter(t => t.related_asset_id === selectedAssetForDetail?.id)}
         assetMovements={(movements || []).filter(m => m.asset_id === selectedAssetForDetail?.id)}
         onEditThisAsset={(ast) => {
           setSelectedAssetForEdit(ast);
@@ -968,9 +934,6 @@ export default function App() {
         onLoanThisAsset={(ast) => {
           setSelectedAssetForDetail(ast);
           setIsCreateLoanModalOpen(true);
-        }}
-        onReportThisAsset={(ast) => {
-          handleReportAssetTicket(ast);
         }}
         onUpdateAsset={handleUpdateAsset}
         currentUser={currentUser}
@@ -1083,7 +1046,6 @@ export default function App() {
         onClose={() => setIsGlobalSearchOpen(false)}
         assets={isNavTabAllowedForRole(currentUser.role, 'assets', currentUser.permission_keys) || isNavTabAllowedForRole(currentUser.role, 'my_assets', currentUser.permission_keys) ? visibleAssets : []}
         loans={isNavTabAllowedForRole(currentUser.role, 'loans', currentUser.permission_keys) ? visibleLoans : []}
-        tickets={isNavTabAllowedForRole(currentUser.role, 'tickets', currentUser.permission_keys) ? visibleTickets : []}
         onSelectAsset={(ast) => {
           if (!isNavTabAllowedForRole(currentUser.role, 'assets', currentUser.permission_keys) && !isNavTabAllowedForRole(currentUser.role, 'my_assets', currentUser.permission_keys)) {
             showToast('Akses pencarian aset tidak tersedia untuk peran Anda.', 'warning');
@@ -1094,9 +1056,6 @@ export default function App() {
         }}
         onSelectLoan={(_loan) => {
           navigateToTab('loans');
-        }}
-        onSelectTicket={(_ticket) => {
-          navigateToTab('tickets');
         }}
       />
     </div>
