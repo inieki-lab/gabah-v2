@@ -1,4 +1,4 @@
-import type { Asset, Loan, Ticket, UserProfile, UserRole } from '../types';
+import type { Asset, Loan, UserProfile, UserRole } from '../types';
 
 /**
  * Presentation scope for operational dashboards.
@@ -27,20 +27,6 @@ export function filterDashboardLoans(items: Loan[], role: UserRole): Loan[] {
       return items.filter(item => item.owner_division === 'IT');
     case 'GA':
       return items.filter(item => item.owner_division === 'GA');
-    default:
-      return [];
-  }
-}
-
-export function filterDashboardTickets(items: Ticket[], role: UserRole): Ticket[] {
-  switch (role) {
-    case 'Admin GABAH':
-    case 'Auditor':
-      return items;
-    case 'IT':
-      return items.filter(item => item.category === 'IT');
-    case 'GA':
-      return items.filter(item => item.category === 'GA');
     default:
       return [];
   }
