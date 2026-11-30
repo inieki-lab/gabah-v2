@@ -16,12 +16,12 @@ This document records decisions and constraints explicitly supplied by the proje
 ## 2. Organization, role, and location
 
 - Supply Chain is referred to as **RPC** in current organizational terminology. Do not reintroduce “Supply Chain/SC” as an application role merely because legacy records or account aliases use it.
-- **RPC/SC and PIBC are locations/operational contexts, not application roles and not automatic divisions or asset-owner domains.**
+- **RPC/SC and PIBC are office/operational locations, not application roles, divisions, organizational units, or automatic asset-owner domains.** Legacy SC/PIBC division rows and location-placeholder unit IDs remain only as inactive historical references; the active office-location master carries the real locations.
 - Active office/operational locations recorded for the current model: HO, PIBC, RPC/SC, Pangsub, and Kantor Perawatan. Subang is closed/inactive; preserve historical references.
 - A person at any location may hold a job level such as Kadiv, Kadep, Kasi, or Staf. Location does not determine job level or permission.
 - Keep these dimensions separate: employee identity, application role/capability, permission, data scope, job level, organizational unit, office location, asset owner domain, physical asset location, and custodian/PIC.
 - Profil utama aplikasi hanya `Admin GABAH` (administrator sistem) dan `Karyawan` (seluruh pegawai). IT, GA, Auditor, Sekretariat Direksi, Humas, ME Admin, dan fungsi kerja lain adalah role/capability tambahan yang dibuat serta ditetapkan melalui Dynamic RBAC; tidak boleh dijadikan union role primer yang di-hardcode.
-- RPC/SC dan PIBC tidak boleh muncul sebagai role aplikasi. Akun lama dinormalisasi menjadi profil Karyawan, dengan role fungsi yang sah tetap dipertahankan sebagai assignment terpisah; assignment Supply Chain/PIBC dinonaktifkan karena keduanya hanya lokasi/unit.
+- RPC/SC dan PIBC tidak boleh muncul sebagai role aplikasi, divisi aktif, atau unit organisasi placeholder. Akun lama tetap dipertahankan sebagai profil Karyawan; assignment fungsi yang sah tetap terpisah melalui Dynamic RBAC. Nilai divisi/unit lama dipertahankan sebagai referensi historis nonaktif sampai ada pemetaan HR yang disetujui.
 - Role dan capability harus fleksibel dan dapat dikelola. Jangan hard-code katalog role fungsi atau menganggap jabatan/lokasi memberi permission.
 
 ## 3. Asset ownership and access
