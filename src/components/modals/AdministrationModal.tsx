@@ -39,7 +39,7 @@ import {
   Network,
   Power
 } from 'lucide-react';
-import { UserProfile, UserRole, AuditLog, Asset, Loan, Ticket, OwnerDivision } from '../../types';
+import { UserProfile, UserRole, AuditLog, Asset, Loan, OwnerDivision } from '../../types';
 import { gabahApi, AssetNumberingRule } from '../../services/gabahApi';
 import { exportUsersToCsv, downloadUsersImportTemplate, parseUsersImportCsv } from '../../services/gabahService';
 import { ModuleLifecyclePanel } from './ModuleLifecyclePanel';
@@ -66,7 +66,6 @@ interface AdministrationModalProps {
   auditLogs: AuditLog[];
   assets: Asset[];
   loans: Loan[];
-  tickets: Ticket[];
   currentUser?: UserProfile;
   activeRole?: UserRole;
   onUpdateUser?: (updated: UserProfile) => void;
@@ -82,7 +81,6 @@ export interface RolePermissionRow {
   desc: string;
   assets: string;
   loans: string;
-  tickets: string;
   licenses: string;
   reports: string;
   audit: string;
@@ -181,7 +179,6 @@ const DEFAULT_PERMISSIONS: RolePermissionRow[] = [];
 const PERMISSION_TEMPLATE_FIELDS: Record<keyof Omit<RolePermissionRow, 'role' | 'desc'>, string[]> = {
   assets: [],
   loans: [],
-  tickets: [],
   licenses: [],
   reports: [],
   audit: [],
@@ -191,7 +188,7 @@ const PERMISSION_TEMPLATE_FIELDS: Record<keyof Omit<RolePermissionRow, 'role' | 
 // Fallback organization divisions are not office locations. RPC/SC and PIBC
 // belong to the office-location master and must never reappear as divisions.
 const DEFAULT_DIVISIONS: OrgDivision[] = [
-  { code: 'IT', name: 'Teknologi Informasi & Sistem', leader: 'Manajer IT & Transformasi Digital', depts: ['Infrastruktur & Jaringan', 'Sistem ERP SAP & GABAH', 'Technical Support & Helpdesk'] },
+  { code: 'IT', name: 'Teknologi Informasi & Sistem', leader: 'Manajer IT & Transformasi Digital', depts: ['Infrastruktur & Jaringan', 'Sistem ERP SAP & GABAH', 'Technical Support'] },
   { code: 'GA', name: 'General Affairs & Fasilitas', leader: 'Manajer Umum', depts: ['Pemeliharaan Gedung & ME', 'Kendaraan Operasional Kantor', 'Keamanan & Kebersihan'] },
 ];
 
@@ -205,7 +202,6 @@ const DEFAULT_LOCATIONS: MasterLocation[] = [
 const DEFAULT_NOTIFICATION_RULES: NotificationRule[] = [
   { id: 'rule-warranty', title: 'Peringatan Masa Garansi & Lisensi Expired', trigger: '30 hari & 7 hari sebelum tanggal kedaluwarsa', target: 'Admin GABAH & Divisi IT', status: 'Aktif', severity: 'warning', daysBefore: 30 },
   { id: 'rule-loan', title: 'Eskalasi Keterlambatan Peminjaman (Overdue Loan)', trigger: 'Melewati batas due date jam 17:00 WIB', target: 'Peminjam, Atasan, dan Admin Penanggung Jawab', status: 'Aktif', severity: 'critical', cutoffTime: '17:00' },
-  { id: 'rule-sla', title: 'SLA Breach Warning Tiket Helpdesk', trigger: 'Sisa waktu SLA < 1 jam atau status open melebihi target', target: 'Teknisi yang ditugaskan & Koordinator IT/GA', status: 'Aktif', severity: 'critical', warningHours: 1 },
   { id: 'rule-bast', title: 'Pemberitahuan BAST & Serah Terima Selesai', trigger: 'Saat serah terima fisik aset disetujui', target: 'Peminjam & Tim Inventaris BUMD', status: 'Aktif', severity: 'info' },
 ];
 
@@ -216,7 +212,6 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
   auditLogs,
   assets,
   loans,
-  tickets,
   currentUser,
   activeRole,
   onUpdateUser,
@@ -566,14 +561,13 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
     { tab: 'assets', label: 'Aset', description: 'Katalog dan pengelolaan aset; tetap memerlukan assets.read', required: ['assets.read', 'assets.catalog.read'], alternative: ['assets.audit.read'] },
     { tab: 'maintenance', label: 'Maintenance', description: 'Pemeliharaan dan servis', required: ['maintenances.read'] },
     { tab: 'loans', label: 'Peminjaman Barang', description: 'Pengajuan dan pengelolaan peminjaman', required: ['loans.read'] },
-    { tab: 'tickets', label: 'Helpdesk & Tiket', description: 'Tiket bantuan dan penanganan insiden', required: ['tickets.read'] },
     { tab: 'licenses', label: 'Software & SaaS', description: 'Inventaris lisensi', required: ['licenses.read'] },
     { tab: 'contracts', label: 'Contract Management', description: 'Register dan reminder kontrak', required: ['contracts.read'] },
     { tab: 'vendors', label: 'Vendor Rekanan', description: 'Data vendor dan rekanan', required: ['vendors.read'] },
     { tab: 'knowledge', label: 'Knowledge Base', description: 'Panduan dan SOP', required: ['knowledge.read'] },
     { tab: 'reports', label: 'Laporan & Audit', description: 'Laporan operasional dan audit', required: ['reports.read'] },
   ];
-  const coreSidebarTabs = new Set(['dashboard', 'my_assets', 'loans', 'tickets', 'knowledge']);
+  const coreSidebarTabs = new Set(['dashboard', 'my_assets', 'loans', 'knowledge']);
   const activePermissionKeys = new Set(rbacPermissions.filter((permission: any) => permission.is_active).map((permission: any) => permission.permission_key));
   const getMissingSidebarMenuPermissions = (item: typeof sidebarMenuControls[number]) => {
     if (coreSidebarTabs.has(item.tab)) return [];
@@ -1401,19 +1395,17 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
     });
     const validUserIds = new Set(userList.map(u => u.id));
     const validAssetIds = new Set(assets.map(a => a.id));
-    const orphanTickets = tickets.filter(t => !validUserIds.has(t.reporter_id));
     const orphanLoans = loans.filter(l => !validUserIds.has(l.borrower_id) || (l.asset_id && !validAssetIds.has(l.asset_id)));
 
     const issues = [
       { label: 'Aset dengan kode kategori tidak terdaftar di master', items: orphanAssets },
       { label: 'Nomor aset tidak sesuai format kanonikal DIV-CODE-YEAR-SEQ', items: invalidNumberAssets },
-      { label: 'Tiket dengan reporter tidak valid', items: orphanTickets },
       { label: 'Peminjaman dengan peminjam/aset tidak valid', items: orphanLoans },
     ];
     const totalIssues = issues.reduce((s, g) => s + g.items.length, 0);
 
     if (totalIssues === 0) {
-      showToast(`Integritas data 100% konsisten: ${assets.length} aset, ${loans.length} peminjaman, ${tickets.length} tiket diperiksa — 0 anomali.`, 'success');
+      showToast(`Integritas data 100% konsisten: ${assets.length} aset dan ${loans.length} peminjaman diperiksa — 0 anomali.`, 'success');
     } else {
       const detail = issues.filter(g => g.items.length > 0).map(g => `${g.items.length} ${g.label.toLowerCase()}`).join('; ');
       showToast(`Rekonsiliasi menemukan ${totalIssues} anomali: ${detail}. Ekspor JSON aset untuk analisis lanjutan.`, 'warning');
@@ -1460,7 +1452,6 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
         users: userList,
         assets,
         loans,
-        tickets,
         categories,
         locations,
         divisions,
@@ -3191,7 +3182,6 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                       <th className="px-4 py-3">Peran (Role)</th>
                       <th className="px-3 py-3 text-center">Aset Fisik</th>
                       <th className="px-3 py-3 text-center">Peminjaman</th>
-                      <th className="px-3 py-3 text-center">Tiket Helpdesk</th>
                       <th className="px-3 py-3 text-center">Lisensi &amp; SLA</th>
                       <th className="px-3 py-3 text-center">Laporan PSAK 16</th>
                       <th className="px-3 py-3 text-center">Audit Trail</th>
@@ -3201,7 +3191,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium">
                     {permissions.length === 0 ? (
-                      <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                      <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                         Matriks role statis telah dihentikan. Kelola role, permission, dan scope aktual pada bagian Dynamic RBAC.
                       </td></tr>
                     ) : permissions.map((row) => (
@@ -3215,9 +3205,6 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                         </td>
                         <td className="px-3 py-3 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">{row.loans}</span>
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">{row.tickets}</span>
                         </td>
                         <td className="px-3 py-3 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{row.licenses}</span>
@@ -3306,7 +3293,6 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                           [
                             ['assets', 'Modul Aset Fisik'],
                             ['loans', 'Peminjaman & BAST'],
-                            ['tickets', 'Tiket Helpdesk'],
                             ['licenses', 'Lisensi & SLA'],
                             ['reports', 'Laporan PSAK 16'],
                             ['audit', 'Audit Trail'],
@@ -3860,7 +3846,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
               <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <h3 className="text-base font-black text-slate-900">Master Data Sistem</h3>
-                  <p className="text-xs text-slate-500">Konfigurasi kategori aset, lokasi fasilitas PIBC, dan standar SLA Helpdesk</p>
+                  <p className="text-xs text-slate-500">Konfigurasi kategori aset dan master lokasi fasilitas</p>
                 </div>
                 {isCurrentUserAdmin ? (
                   <button
@@ -5057,7 +5043,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                 <div className="p-3.5 rounded-2xl bg-purple-50 border border-purple-200 text-xs text-purple-900 flex items-center gap-3">
                   <LockKeyhole className="w-5 h-5 text-purple-600 shrink-0" />
                   <div>
-                    <span className="font-extrabold">Mode Akses Pemeriksaan (Auditor):</span> Parameter entitas dan SLA helpdesk hanya dapat dimodifikasi oleh <b>Admin GABAH</b>. Form berikut disajikan dalam format hanya-baca.
+                    <span className="font-extrabold">Mode Akses Pemeriksaan (Auditor):</span> Parameter entitas hanya dapat dimodifikasi oleh <b>Admin GABAH</b>. Form berikut disajikan dalam format hanya-baca.
                   </div>
                 </div>
               )}
@@ -5109,56 +5095,8 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                   </div>
 
                   <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-[11px] text-sky-900 leading-relaxed">
-                    <strong>Catatan:</strong> profil perusahaan (nama, standar akuntansi, mata uang, tahun buku) disimpan terpusat di PostgreSQL. Batas SLA helpdesk di bawah merupakan <strong>referensi</strong> — nilai SLA operasional riil saat ini ditetapkan server (Urgent 4h, High 8h, Medium 24h, Low 48h) dan belum dapat diubah dari UI.
+                    <strong>Catatan:</strong> profil perusahaan (nama, standar akuntansi, mata uang, tahun buku) disimpan terpusat di PostgreSQL.
                   </div>
-
-                <div className="pt-4 border-t border-slate-100">
-                  <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-3">
-                    Batas Waktu Resolusi SLA Helpdesk (Jam)
-                  </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div>
-                      <label className="block text-red-600 mb-1 font-bold">Urgent (Kritis)</label>
-                      <input
-                        type="number"
-                        disabled={true}
-                        value={settingsForm.slaUrgentHours}
-                        onChange={e => setSettingsForm({ ...settingsForm, slaUrgentHours: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-red-200 bg-red-50/30 font-bold text-red-800 disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 disabled:cursor-not-allowed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-amber-600 mb-1 font-bold">High (Tinggi)</label>
-                      <input
-                        type="number"
-                        disabled={true}
-                        value={settingsForm.slaHighHours}
-                        onChange={e => setSettingsForm({ ...settingsForm, slaHighHours: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/30 font-bold text-amber-800 disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 disabled:cursor-not-allowed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-blue-600 mb-1 font-bold">Medium (Sedang)</label>
-                      <input
-                        type="number"
-                        disabled={true}
-                        value={settingsForm.slaMediumHours}
-                        onChange={e => setSettingsForm({ ...settingsForm, slaMediumHours: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/30 font-bold text-blue-800 disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 disabled:cursor-not-allowed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-600 mb-1 font-bold">Low (Rendah)</label>
-                      <input
-                        type="number"
-                        disabled={true}
-                        value={settingsForm.slaLowHours}
-                        onChange={e => setSettingsForm({ ...settingsForm, slaLowHours: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 font-bold text-slate-800 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                      />
-                    </div>
-                  </div>
-                </div>
 
                 <div className="flex justify-end pt-3">
                   {isCurrentUserAdmin ? (
@@ -5349,9 +5287,9 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                     <span>Data Records Active</span>
                     <Cpu className="w-4 h-4 text-amber-500" />
                   </div>
-                  <div className="text-lg font-black text-slate-900">{assets.length + loans.length + tickets.length} Records</div>
+                  <div className="text-lg font-black text-slate-900">{assets.length + loans.length} Records</div>
                   <div className="text-[11px] text-slate-400 mt-1">
-                    {assets.length} Aset · {loans.length} Pinjam · {tickets.length} Tiket
+                    {assets.length} Aset · {loans.length} Pinjam
                   </div>
                 </div>
               </div>
@@ -5360,7 +5298,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                 <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Diagnostic Log Snapshot (dari respons /api/health):</div>
                 <div>[GABAH Health] persistence: {healthStatus.persistence || 'belum diperiksa'}</div>
                 <div>[GABAH Scheduler] enabled: {healthStatus.scheduler?.enabled ?? 'belum diperiksa'} · timezone: {healthStatus.scheduler?.timezone || '-'} · intervalMs: {healthStatus.scheduler?.intervalMs ?? '-'}</div>
-                <div>[GABAH Data] {assets.length} aset · {loans.length} peminjaman · {tickets.length} tiket · {userList.length} pengguna · {auditLogs.length} log audit</div>
+                <div>[GABAH Data] {assets.length} aset · {loans.length} peminjaman · {userList.length} pengguna · {auditLogs.length} log audit</div>
                 <div>[GABAH RBAC] Profil utama: Admin GABAH / Karyawan · role fungsi, permission, dan scope dikelola dinamis di server</div>
               </div>
             </div>
