@@ -19,7 +19,7 @@ const checks = [
   ['PATCH validates string types and length limits', /stringFields: Array<\[string, unknown, number\]>/.test(route)],
   ['PATCH validates email syntax', /Format email tidak valid/.test(route)],
   ['PATCH validates built-in primary role labels', /const validRoles = \['Admin GABAH'/.test(route)],
-  ['PATCH only treats an actual primary-role transition as Superadmin demotion', /const wouldDemoteSuperadmin = role !== undefined && primaryRole !== targetUser\\.role && primaryRole !== 'Admin GABAH'/.test(route)],
+  ['PATCH only treats an actual primary-role transition as Superadmin demotion', /const wouldDemoteSuperadmin = role !== undefined && primaryRole !== targetUser\.role && primaryRole !== 'Admin GABAH'/.test(route)],
   ['PATCH rejects non-boolean is_active', /typeof is_active !== 'boolean'/.test(route)],
   ['PATCH validates password type and length', /password\.trim\(\)\.length < 8/.test(route)],
   ['PATCH checks duplicate email before mutating target user', route.indexOf('db.users.some') < route.indexOf('targetUser.name = normalizedName')],
