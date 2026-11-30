@@ -1889,29 +1889,12 @@ async function startServer() {
       const inputEmail = email.trim().toLowerCase();
       const inPrefix = inputEmail.split('@')[0];
 
-      // Robust Enterprise User Resolver with Alias Mapping.
-      // FIX: two-pass resolution — exact email/prefix matches always win over
-      // role aliases, so a person's address (hendra.w@…) can never be captured
-      // by an earlier account that merely shares the same role.
-      const exactUser = db.users.find(u => {
+      // Resolve only the account's actual email or its exact local-part.
+      // Never infer identity from a role name, department, sample persona, or alias.
+      const user = db.users.find(u => {
         const uEmail = u.email.toLowerCase().trim();
         if (uEmail === inputEmail) return true;
-        const uPrefix = uEmail.split('@')[0];
-        return uPrefix === inPrefix;
-      });
-      const user = exactUser ?? db.users.find(u => {
-        // Role-based Alias Matching (fallback only — e.g. `karyawan@`, `it@`, `sc@`)
-        if (u.role === 'Admin GABAH' && ['admin', 'admin.gabah', 'budi.santoso', 'superadmin'].includes(inPrefix)) return true;
-        if (u.role === 'IT' && ['it', 'it.support', 'dani', 'dani.setiawan'].includes(inPrefix)) return true;
-        if (u.role === 'GA' && ['ga', 'ga.officer', 'siti', 'siti.rahmawati'].includes(inPrefix)) return true;
-        if (u.role === 'Sekretaris Direksi' && ['sekdir', 'sekretariat.direksi', 'dewi', 'dewi.anggraini'].includes(inPrefix)) return true;
-        if (u.role === 'Humas' && ['humas', 'rina', 'rina.kartika'].includes(inPrefix)) return true;
-        if (u.role === 'Supply Chain' && ['sc', 'sc.warehouse', 'supplychain', 'agus', 'agus.pratama'].includes(inPrefix)) return true;
-        if (u.role === 'PIBC' && ['pibc', 'pibc.admin', 'pasar', 'bambang', 'bambang.h'].includes(inPrefix)) return true;
-        if (u.role === 'Karyawan' && ['karyawan', 'pegawai', 'hendra', 'hendra.w'].includes(inPrefix)) return true;
-        if (u.role === 'Auditor' && ['auditor', 'spi', 'maya', 'maya.indriani'].includes(inPrefix)) return true;
-
-        return false;
+        return uEmail.split('@')[0] === inPrefix;
       });
 
       // Use the resolved immutable user ID when possible so legacy login aliases
