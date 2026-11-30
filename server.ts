@@ -815,7 +815,8 @@ async function startServer() {
         return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi memerlukan PostgreSQL aktif.' });
       }
       const result = await queryRbac<any>(
-        'SELECT rule_id, is_active, updated_at, updated_by_user_id FROM gabah_notification_rule_settings ORDER BY rule_id',
+        'SELECT rule_id, is_active, updated_at, updated_by_user_id FROM gabah_notification_rule_settings WHERE rule_id = ANY($1::text[]) ORDER BY rule_id',
+        [...NOTIFICATION_RULE_IDS],
       );
       if (result.rows.length !== NOTIFICATION_RULE_IDS.size) {
         return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi belum lengkap di database.' });
