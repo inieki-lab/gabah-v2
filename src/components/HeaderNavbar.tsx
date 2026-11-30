@@ -53,19 +53,12 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   const hasEffectivePermission = (permission: string) => isSuperadmin
     || currentUser.permission_keys?.includes('*') === true
     || currentUser.permission_keys?.includes(permission) === true;
-  const hasLegacyRole = (...roles: string[]) => roles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
-  const isHumas = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.documentation.read')
-    : currentUser.role_keys?.includes('humas') === true || hasLegacyRole('Humas');
-  const isIT = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.it_facilities.read')
-    : hasLegacyRole('IT', 'Admin GABAH');
-  const isGA = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject')
-    : hasLegacyRole('GA', 'Admin GABAH');
+  const canReadDocumentationQueue = hasEffectivePermission('room_reservations.documentation.read');
+  const isIT = hasEffectivePermission('room_reservations.it_facilities.read');
+  const isGA = hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject');
 
   // 1. Photo & documentation request notifications - strictly for Humas capability (and Superadmin)
-  const docReservations = (isHumas || isSuperadmin)
+  const docReservations = (canReadDocumentationQueue || isSuperadmin)
     ? (roomReservations || []).filter(
         r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)
       )
