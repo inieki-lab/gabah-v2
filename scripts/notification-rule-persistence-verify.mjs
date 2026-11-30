@@ -10,6 +10,7 @@ const decommission = fs.readFileSync('server/migrations/106_disable_legacy_ticke
 const checks = [
   ['Notification settings reads require an authenticated actor and active PostgreSQL', /app\.get\('\/api\/admin\/notification-rules'[\s\S]*?getActor\(req\)[\s\S]*?isPostgresPersistenceActive\(\)[\s\S]*?FROM gabah_notification_rule_settings/.test(server)],
   ['Notification settings writes require stable Superadmin authorization', /app\.patch\('\/api\/admin\/notification-rules\/:ruleId'[\s\S]*?requireRbacSuperadmin\(req, res\)/.test(server)],
+  ['Notification reads ignore retained legacy rule rows while requiring all three V2 rules', /WHERE rule_id = ANY\(\$1::text\[\]\)/.test(server) && /\[\.\.\.NOTIFICATION_RULE_IDS\]/.test(server)],
   ['Only the three in-scope notification rules can be changed; legacy SLA rule is disabled', /NOTIFICATION_RULE_IDS = new Set\(\['rule-warranty', 'rule-loan', 'rule-bast'\]\)/.test(server) && ['rule-warranty', 'rule-loan'].every(id => migration.includes("'" + id + "'")) && server.includes("'rule-bast'") && /UPDATE gabah_notification_rule_settings[\s\S]*SET is_active = FALSE[\s\S]*WHERE rule_id = 'rule-sla'/.test(decommission)],
   ['Notification rule status accepts strict booleans only', /typeof req\.body\?\.is_active !== 'boolean'/.test(server)],
   ['Concurrent notification rule changes lock the current setting row', /SELECT is_active FROM gabah_notification_rule_settings WHERE rule_id = \$1 FOR UPDATE/.test(server)],
