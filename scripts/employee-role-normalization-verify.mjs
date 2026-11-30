@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
+const server = fs.readFileSync('server.ts', 'utf8');
+const services = fs.readFileSync('server/services.ts', 'utf8');
 const dashboard = fs.readFileSync('src/components/views/DashboardView.tsx', 'utf8');
 const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
 const mockData = fs.readFileSync('src/data/mockData.ts', 'utf8');
@@ -19,6 +21,8 @@ assert.ok(persistence.includes('INSERT INTO gabah_user_roles (user_id, role_id, 
 assert.ok(['IT: \'it\'', 'GA: \'ga\'', 'Auditor: \'auditor\''].every(value => persistence.includes(value)));
 assert.ok(!persistence.includes("Humas: 'humas'"));
 assert.ok(!persistence.includes("'Sekretaris Direksi': 'sekretaris_direksi'"));
+assert.doesNotMatch(server, /humas|sekretaris_direksi|sekretaris direksi|sekretariat direksi/i);
+assert.doesNotMatch(services, /humas|sekretaris_direksi|sekretaris direksi|sekretariat direksi/i);
 assert.ok(persistence.includes("!['humas', 'sekretaris_direksi'].includes(key.toLowerCase())"));
 assert.ok(persistence.includes("WHEN 'Admin GABAH' THEN 'superadmin' ELSE 'karyawan' END"));
 assert.ok(persistence.includes("user.role = 'Karyawan'"));
