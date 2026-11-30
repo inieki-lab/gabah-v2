@@ -16,7 +16,9 @@ const checks = [
   ['PATCH checks duplicate email before mutating target user', route.indexOf('db.users.some') < route.indexOf('targetUser.name = normalizedName')],
   ['PATCH checks offboarding custody before mutating target user', route.indexOf('if (accountDeactivated)') < route.indexOf('targetUser.name = normalizedName')],
   ['PATCH does not Boolean-coerce is_active', !/targetUser\.is_active = Boolean\(is_active\)/.test(route)],
-  ['bulk import revokes sessions after primary-role change', /previousPrimaryRole !== existing\.role[\s\S]{0,220}revokeUserSessions\(existing\.id\)/.test(source)],
+  ['bulk import revokes sessions after primary-role change only after Superadmin guard', /usersToRevokeSessions\.add\(existing\.id\)[\s\S]*for \(const userId of usersToRevokeSessions\) revokeUserSessions\(userId\)/.test(source)],
+  ['bulk import runs under the shared last-Superadmin advisory lock', /app\.post\('\/api\/users\/bulk-import'[\s\S]*withLastSuperadminGuard\(async \(\) =>[\s\S]*isActiveSuperadminInDatabase\(actor\.id\)/.test(source)],
+  ['bulk import rolls back staged users and audit entries if it would remove the last active Superadmin', /superadminDemotionCandidates[\s\S]*activeCount - effectiveDemotions < 1[\s\S]*db\.users\.splice\(0, db\.users\.length, \.\.\.usersBeforeImport\)[\s\S]*db\.auditLogs\.splice\(0, db\.auditLogs\.length, \.\.\.auditLogsBeforeImport\)/.test(source)],
   ['single-user role/password/deactivation path revokes sessions', /if \(passwordChanged \|\| privilegeChanged \|\| accountDeactivated\) \{\s*revokeUserSessions\(targetUser\.id\);/.test(route)],
 ];
 
