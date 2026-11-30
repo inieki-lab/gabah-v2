@@ -25,14 +25,14 @@ assert.doesNotMatch(navigation, /\| 'tickets'|tickets:\s*\['tickets\.read'\]/, '
 assert.doesNotMatch(navigation, /'tickets',\s*'knowledge'/, 'Ticket page must not be part of core navigation');
 
 const server = read('server.ts');
-assert.doesNotMatch(server, /\/api\/tickets|tickets\\.(read|create|update|assign)/i, 'Active backend runtime must not expose ticket routes or permissions');
+assert.doesNotMatch(server, /\/api\/tickets|tickets\.(read|create|update|assign)/i, 'Active backend runtime must not expose ticket routes or permissions');
 
 const app = read('src/App.tsx');
 assert.doesNotMatch(app, /getTickets|createTicket|TicketsView|CreateTicketModal|onSelectTicket/i, 'App shell must not load or expose ticket APIs/components');
 
 const migration = read('server/migrations/106_disable_legacy_ticketing_module.sql');
 assert.match(migration, /UPDATE gabah_modules[\s\S]*module_key = 'tickets'[\s\S]*is_active = FALSE/i);
-assert.match(migration, /UPDATE gabah_permissions[\s\S]*permission_key LIKE 'tickets\\.%'[\s\S]*is_active = FALSE/i);
+assert.match(migration, /UPDATE gabah_permissions[\s\S]*permission_key LIKE 'tickets\.%'[\s\S]*is_active = FALSE/i);
 assert.doesNotMatch(migration, /DELETE FROM\s+(tickets|gabah_permissions|gabah_modules)/i, 'Decommissioning must preserve legacy records and catalog history');
 
 const persistence = read('server/persistence.ts');
