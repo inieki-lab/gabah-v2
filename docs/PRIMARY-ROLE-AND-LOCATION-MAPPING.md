@@ -31,7 +31,7 @@ Migration 048 performs this narrowly scoped profile normalization and preserves 
 - Validate office location, organizational unit, and job level against their own masters; do not derive one from another.
 - New user creation accepts only the primary profiles `Admin GABAH` and `Karyawan`.
 - Bulk CSV import accepts only `Admin GABAH`, `Superadmin` (legacy alias), `Karyawan`, and the location aliases `Supply Chain`/`SC`/`PIBC`; location aliases normalize to Karyawan and the matching office location.
-- Functional labels such as IT, GA, Auditor, Humas, and Sekretariat Direksi are not built-in roles or importable profile values. Legacy account profiles are normalized by migration 048; any future operational access must be granted through administrator-created roles and permissions, never inferred from the legacy label.
+- Functional labels such as IT, GA, Auditor, Humas, and Sekretariat Direksi are not built-in roles or importable profile values. Legacy account profiles are normalized by migration 048; migration 108 removes the legacy Humas/Sekretariat Direksi role templates and assignments. Any future operational access must be granted through administrator-created neutral roles and explicit permissions, never inferred from a department or legacy label.
 - Unknown or inactive values must be reported for review; never silently grant a default role or broad scope.
 - Preserve legacy source values in migration/audit metadata where required for traceability.
 - Never use a location string as permission, role, or asset-owner authority.
