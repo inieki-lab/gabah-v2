@@ -3357,8 +3357,7 @@ async function startServer() {
     // with every explicit dynamic role scope. Do not re-filter by legacy
     // primary-role labels here: that would hide scoped assets from employees
     // who hold additional operational roles.
-    const employeeBaselineRoles = ['Karyawan', 'Sekretaris Direksi', 'Humas', 'Supply Chain', 'PIBC'];
-    const isEmployeeBaseline = employeeBaselineRoles.includes(actor.role)
+    const isEmployeeBaseline = actor.role === 'Karyawan'
       && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga');
     const scopedAssets = GabahDomainService.getScopedAssets(actor);
     // Employee baseline may see unassigned loanable assets in the asset catalogue
@@ -3612,8 +3611,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       const dynamicallyScopedScheduleIds = new Set(
         filterMaintenanceSchedulesByDynamicScopes(db.maintenances, actor).map(schedule => schedule.id)
       );
-      const employeeBaselineRoles = ['Karyawan', 'Sekretaris Direksi', 'Humas', 'Supply Chain', 'PIBC'];
-      const personalAssetIds = new Set(employeeBaselineRoles.includes(actor.role)
+      const personalAssetIds = new Set(actor.role === 'Karyawan'
         ? db.assets.filter(asset => asset.assigned_to?.id === actor.id).map(asset => asset.id)
         : []);
       const filtered = db.maintenances.filter(schedule =>
@@ -3628,8 +3626,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     const canReadItMaintenance = hasApplicationRole(actor, 'it');
     const canReadGaMaintenance = hasApplicationRole(actor, 'ga');
     const hasOperationalMaintenanceRole = canReadItMaintenance || canReadGaMaintenance;
-    const employeeBaseline = !hasOperationalMaintenanceRole
-      && ['Karyawan', 'Sekretaris Direksi', 'Humas', 'Supply Chain', 'PIBC'].includes(actor.role);
+    const employeeBaseline = !hasOperationalMaintenanceRole && actor.role === 'Karyawan';
     const visibleAssetIds = new Set(GabahDomainService.getScopedAssets(actor)
       .filter(asset => {
         const owner = String(asset.owner_division || '').trim().toUpperCase();
