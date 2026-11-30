@@ -54,6 +54,8 @@ async function startServer() {
   startReminderScheduler();
 
   const app = express();
+  // SC and PIBC are legacy location codes, never active division/owner domains.
+  const LOCATION_ONLY_LEGACY_DIVISION_CODES = new Set(['SC', 'PIBC']);
   // Forwarded protocol/host headers are trusted only from explicitly configured
   // proxy addresses. An unset value preserves Express's secure default (no proxy trust).
   app.set('trust proxy', parseTrustedProxyConfig(process.env.GABAH_TRUST_PROXY));
@@ -1021,6 +1023,9 @@ async function startServer() {
         return res.status(400).json({ success: false, message: 'Nama dan email wajib diisi dengan format yang valid.' });
       }
       const normalizedDivision = (typeof division === 'string' && division.trim() ? division.trim() : 'Umum') as ServerUser['division'];
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(String(normalizedDivision).trim().toUpperCase())) {
+        return res.status(400).json({ success: false, message: 'SC/RPC dan PIBC adalah lokasi kantor, bukan divisi. Pilih divisi organisasi dan atur lokasi kantor secara terpisah.' });
+      }
       const normalizedDepartment = typeof department === 'string' && department.trim() ? department.trim() : 'Operasional';
       const normalizedPhone = typeof phone === 'string' ? phone.trim() : '';
       const primaryRole = requestedPrimaryRole as ServerUser['role'];
@@ -1169,7 +1174,9 @@ async function startServer() {
         const name = String(row.name || '').trim();
         const email = String(row.email || '').trim().toLowerCase();
         const roleRaw = String(row.role || '').trim();
-        const division = String(row.division || '').trim() || 'Umum';
+        const existingUser = db.users.find(u => u.email.toLowerCase().trim() === email);
+        const divisionInput = String(row.division || '').trim();
+        const division = divisionInput || (existingUser ? String(existingUser.division || 'Umum').trim() : 'Umum');
         const department = String(row.department || '').trim() || 'Operasional';
         const phone = String(row.phone || '').trim();
         const jobLevelCode = String(row.job_level_code || '').trim().toUpperCase();
@@ -1181,13 +1188,20 @@ async function startServer() {
         // Unit is an organizational attribute; SC/RPC and PIBC are office locations.
         const unitId = String(row.unit_id || '').trim().toUpperCase();
         const requestedOfficeLocation = String(row.office_location_id || '').trim().toUpperCase();
-        const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : '';
+        const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';
+        const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;
         const officeLocationId = requestedOfficeLocation || inferredOfficeLocation;
 
         if (!name) { errors.push(`Baris ${rowNo}: Nama wajib diisi.`); continue; }
         if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errors.push(`Baris ${rowNo}: Email "${email}" tidak valid.`); continue; }
         if (roleRaw && !validRoles.includes(roleRaw)) {
           errors.push(`Baris ${rowNo}: Role primer "${roleRaw}" adalah role tambahan, bukan profil utama. Gunakan role profil utama yang valid.`);
+          continue;
+        }
+        const normalizedDivisionCode = division.toUpperCase();
+        if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode)
+          && (!existingUser || String(existingUser.division || '').trim().toUpperCase() !== normalizedDivisionCode)) {
+          errors.push(`Baris ${rowNo}: "${division}" adalah lokasi kantor legacy, bukan divisi. Isi divisi organisasi yang benar dan gunakan office_location_id untuk lokasi.`);
           continue;
         }
         if (seenEmails.has(email)) { errors.push(`Baris ${rowNo}: Email duplikat di dalam berkas (${email}).`); continue; }
@@ -1209,7 +1223,7 @@ async function startServer() {
           warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil utama; akun disimpan sebagai Karyawan. Tetapkan role fungsi melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
         }
 
-        const existing = db.users.find(u => u.email.toLowerCase().trim() === email);
+        const existing = existingUser;
         if (existing) {
           // UPDATE profil; perubahan role utama adalah perubahan privilege dan
           // harus membatalkan seluruh sesi lama.
@@ -1380,6 +1394,11 @@ async function startServer() {
       const normalizedName = name === undefined ? undefined : name.trim();
       const normalizedEmail = email === undefined ? undefined : email.trim().toLowerCase();
       const normalizedDivision = division === undefined ? undefined : division.trim();
+      if (normalizedDivision !== undefined
+        && normalizedDivision.toUpperCase() !== String(targetUser.division || '').trim().toUpperCase()
+        && LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivision.toUpperCase())) {
+        return res.status(400).json({ success: false, message: 'SC/RPC dan PIBC adalah lokasi kantor, bukan divisi. Gunakan master lokasi kantor.' });
+      }
       const normalizedDepartment = department === undefined ? undefined : department.trim();
       const normalizedPhone = phone === undefined ? undefined : phone.trim();
       const normalizedTelegramChatId = telegram_chat_id === undefined ? undefined : telegram_chat_id.trim();
@@ -2509,7 +2528,9 @@ async function startServer() {
 
   // Master Organization Divisions API
   app.get('/api/master/divisions', (req, res) => {
-    res.json({ success: true, data: db.divisions || [] });
+    const activeDivisions = (db.divisions || []).filter(d => d.is_active !== false
+      && !LOCATION_ONLY_LEGACY_DIVISION_CODES.has(String(d.code || '').trim().toUpperCase()));
+    res.json({ success: true, data: activeDivisions });
   });
 
   app.post('/api/master/divisions', async (req, res) => {
@@ -2523,6 +2544,9 @@ async function startServer() {
         return res.status(400).json({ success: false, message: 'Kode divisi dan nama divisi wajib diisi.' });
       }
       const normCode = code.trim().toUpperCase();
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normCode)) {
+        return res.status(409).json({ success: false, message: 'Kode SC/RPC dan PIBC adalah lokasi kantor, bukan kode divisi.' });
+      }
       if (!/^[A-Z0-9_-]{2,20}$/.test(normCode)) {
         return res.status(400).json({ success: false, message: 'Kode owner harus 2–20 karakter dan hanya boleh berisi huruf, angka, tanda hubung, atau garis bawah.' });
       }
@@ -2553,6 +2577,9 @@ async function startServer() {
         return res.status(403).json({ success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang mengubah struktur divisi.' });
       }
       const code = req.params.code.trim().toUpperCase();
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(code)) {
+        return res.status(409).json({ success: false, message: 'Kode SC/RPC dan PIBC adalah lokasi kantor, bukan divisi yang dapat diubah.' });
+      }
       if (!db.divisions) db.divisions = [];
       const div = db.divisions.find(d => d.code.toUpperCase() === code);
       if (!div) return res.status(404).json({ success: false, message: 'Divisi tidak ditemukan.' });
@@ -2577,6 +2604,9 @@ async function startServer() {
         return res.status(403).json({ success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang menghapus divisi.' });
       }
       const code = req.params.code.trim().toUpperCase();
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(code)) {
+        return res.status(409).json({ success: false, message: 'Referensi divisi legacy SC/PIBC dipertahankan untuk histori dan tidak boleh dihapus.' });
+      }
       const assetsCount = db.assets.filter(a => String(a.owner_division || '').toUpperCase() === code).length;
       const categoriesCount = (db.categories || []).filter(c => String(c.owner_division || '').toUpperCase() === code).length;
       const usersCount = db.users.filter(u => String(u.division || '').toUpperCase() === code).length;
@@ -2680,7 +2710,7 @@ async function startServer() {
       const requestedDivisionCode = String(req.body.division_code || 'Umum').trim();
       const configuredDivision = (db.divisions || []).find(d => String(d.code || '').trim().toLowerCase() === requestedDivisionCode.toLowerCase());
       if (!name) return res.status(400).json({ success: false, message: 'Nama unit wajib diisi.' });
-      if (!configuredDivision) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar pada Master Divisi.` });
+      if (!configuredDivision || configuredDivision.is_active === false || LOCATION_ONLY_LEGACY_DIVISION_CODES.has(requestedDivisionCode.toUpperCase())) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar/aktif pada Master Divisi.` });
       const divisionCode = String(configuredDivision.code);
       if (!db.orgUnits) db.orgUnits = [];
       if (db.orgUnits.some(u => u.name.toLowerCase() === name.toLowerCase())) {
@@ -2715,7 +2745,7 @@ async function startServer() {
       if (req.body.division_code !== undefined) {
         const requestedDivisionCode = String(req.body.division_code || '').trim();
         const configuredDivision = (db.divisions || []).find(d => String(d.code || '').trim().toLowerCase() === requestedDivisionCode.toLowerCase());
-        if (!configuredDivision) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar pada Master Divisi.` });
+        if (!configuredDivision || configuredDivision.is_active === false || LOCATION_ONLY_LEGACY_DIVISION_CODES.has(requestedDivisionCode.toUpperCase())) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar/aktif pada Master Divisi.` });
         resolvedDivisionCode = String(configuredDivision.code);
       }
       if (req.body.name !== undefined) {
@@ -2964,7 +2994,9 @@ async function startServer() {
 
       const VALID_CONDITIONS = ['new', 'good', 'fair', 'poor', 'broken', 'excellent', 'damaged'];
       const VALID_ASSET_STATUSES = ['active', 'assigned', 'available', 'reserved', 'in_repair', 'damaged', 'cannibalized', 'pending_disposal', 'pending_auction', 'auctioned', 'disposed', 'lost', 'inactive', 'in_use', 'loaned', 'maintenance'];
-      const VALID_DIVISIONS = (db.divisions || []).map(d => String(d.code).trim().toUpperCase());
+      const VALID_DIVISIONS = (db.divisions || []).filter(d => d.is_active !== false
+        && !LOCATION_ONLY_LEGACY_DIVISION_CODES.has(String(d.code || '').trim().toUpperCase()))
+        .map(d => String(d.code).trim().toUpperCase());
       // CR-06: allowlist identik dengan PATCH /api/assets/:id
       const UPDATE_FIELDS = ['name', 'brand', 'model', 'serial_number', 'specifications', 'location', 'condition', 'notes', 'is_loanable', 'corporate_asset_number'];
 
