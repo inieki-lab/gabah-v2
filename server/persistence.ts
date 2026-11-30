@@ -398,18 +398,27 @@ function createPayload() {
 async function ensureNormalizedSchema(): Promise<void> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
-      version VARCHAR(16) PRIMARY KEY,
+      version VARCHAR(120) PRIMARY KEY,
       name VARCHAR(120) NOT NULL,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
 
+  // Older releases used the numeric filename prefix as the migration key.
+  // That silently skipped valid files sharing a prefix (e.g. 006_* and 008_*).
+  // Widen the key and use the full filename stem; legacy rows remain recognized
+  // through their recorded name, so already-applied migrations are not replayed.
+  await pool.query('ALTER TABLE schema_migrations ALTER COLUMN version TYPE VARCHAR(120)');
+
   const migrationsDir = path.resolve(process.cwd(), 'server/migrations');
   if (!fs.existsSync(migrationsDir)) return;
   const files = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();
   for (const file of files) {
-    const version = file.match(/^(\d+)/)?.[1] || file;
-    const applied = await pool.query('SELECT 1 FROM schema_migrations WHERE version = $1', [version]);
+    const version = file.replace(/\.sql$/, '');
+    const applied = await pool.query(
+      'SELECT 1 FROM schema_migrations WHERE version = $1 OR name = $1',
+      [version],
+    );
     if (applied.rowCount && applied.rowCount > 0) continue;
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
     const client = await pool.connect();
@@ -419,7 +428,7 @@ async function ensureNormalizedSchema(): Promise<void> {
       await client.query(
         `INSERT INTO schema_migrations (version, name, applied_at) VALUES ($1, $2, NOW())
          ON CONFLICT (version) DO NOTHING`,
-        [version, file.replace(/\.sql$/, '')],
+        [version, version],
       );
       await client.query('COMMIT');
       console.log(`[GABAH Persistence] Migration applied: ${file}`);
