@@ -33,7 +33,7 @@ All employees may have an account. The account profile is not the same thing as 
 | IT asset operator | IT asset lifecycle across locations; only assigned operations |
 | GA asset operator | GA-owned asset lifecycle; configurable read access to selected IT asset categories |
 | Finance | Financial fields, depreciation/reconciliation and reports only when explicitly granted |
-| ME / maintenance operator | Assigned asset maintenance functions; not automatically a ticket queue |
+| ME / maintenance operator | Assigned asset maintenance functions; not automatically an application role |
 | Auditor / SPI | Scoped read-only records and reports |
 | Contract/vendor operator | Vendor and contract operations assigned to the user |
 | GABAH administrator | User, role, permission, menu, module, master data and configuration administration |
@@ -93,7 +93,7 @@ Each grant must be expressible as resource, action, data scope, location scope a
 
 ### FR-08 Maintenance
 - Maintain schedules, service history, work performed, costs, attachments and next-due dates for assets.
-- Maintenance permissions are independent of ticket/helpdesk permissions.
+- Maintenance permissions are defined independently within the asset lifecycle domain.
 - Maintenance workflows may be enabled per module and assignment.
 
 ### FR-09 Vendor and contract administration
