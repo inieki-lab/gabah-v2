@@ -301,7 +301,7 @@ export class GabahDomainService {
     message: string;
     severity: 'critical' | 'action_required' | 'warning' | 'info' | 'success';
     category: 'sla' | 'warranty' | 'loan' | 'movement' | 'disposal' | 'contract' | 'reconciliation' | 'system';
-    link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation';
+    link_type?: 'asset' | 'loan' | 'reconciliation';
     link_id?: string;
   }) {
     const notif: ServerNotification = {
