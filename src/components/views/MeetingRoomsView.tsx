@@ -91,63 +91,28 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
     }
   }, [initialCategoryFilter]);
 
-  // PostgreSQL permission metadata is authoritative. Role-name checks remain
-  // only as a compatibility path for the local file-store development mode.
+  // Operational visibility is granted only by effective Dynamic RBAC permissions.
   const isReadOnly = GabahService.isReadOnly(currentUser);
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true
     || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasPermission = (permission: string, legacyFallback = false) =>
+  const hasPermission = (permission: string) =>
     !isReadOnly && (isSuperAdmin || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes(permission)
-      : legacyFallback));
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission))));
 
-  const isHumas = hasPermission(
-    'room_reservations.documentation.read',
-    currentUser.role === 'Humas' || currentUser.role_keys?.includes('humas') === true
-  );
-  const isSekdir = hasPermission(
-    'room_reservations.override_priority',
-    currentUser.role === 'Sekretaris Direksi' || currentUser.role_keys?.includes('sekretaris_direksi') === true
-  );
-  const canManageMeetingFacilities = hasPermission(
-    'meeting_facilities.manage',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
-  const canUpdateMeetingRooms = hasPermission(
-    'meeting_rooms.update',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
-  const canManageMeetingTypes = hasPermission(
-    'meeting_types.manage',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
+  const canReadDocumentationQueue = hasPermission('room_reservations.documentation.read');
+  const canOverridePriority = hasPermission('room_reservations.override_priority');
+  const canManageMeetingFacilities = hasPermission('meeting_facilities.manage');
+  const canUpdateMeetingRooms = hasPermission('meeting_rooms.update');
+  const canManageMeetingTypes = hasPermission('meeting_types.manage');
   const canManageMeetingMasterData = canManageMeetingTypes || canManageMeetingFacilities;
-  const canApproveReservations = hasPermission(
-    'room_reservations.approve',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
-  const canRejectReservations = hasPermission(
-    'room_reservations.reject',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
-  const canCheckinReservations = hasPermission(
-    'room_reservations.checkin',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
-  const canCheckoutReservations = hasPermission(
-    'room_reservations.checkout',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH'
-  );
-  const canCancelReservations = hasPermission(
-    'room_reservations.cancel',
-    GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH' || currentUser.role === 'Karyawan'
-  );
-  const canCreateReservations = !isReadOnly && hasPermission(
-    'room_reservations.create',
-    !isReadOnly
-  );
+  const canApproveReservations = hasPermission('room_reservations.approve');
+  const canRejectReservations = hasPermission('room_reservations.reject');
+  const canCheckinReservations = hasPermission('room_reservations.checkin');
+  const canCheckoutReservations = hasPermission('room_reservations.checkout');
+  const canCancelReservations = hasPermission('room_reservations.cancel');
+  const canCreateReservations = hasPermission('room_reservations.create');
   const canOperateReservations = canApproveReservations || canRejectReservations;
 
   // Stats
@@ -356,16 +321,16 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700">
             {currentUser.role_label || currentUser.role}
           </span>
-          {isSekdir && (
+          {canOverridePriority && (
             <span className="text-amber-300 text-[11px] font-medium ml-1 flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               Hak Interupsi Direksi Aktif: Berwenang menggeser jadwal Ruang Setra Wangi untuk agenda Direksi & Komisaris.
             </span>
           )}
-          {isHumas && (
+          {canReadDocumentationQueue && (
             <span className="text-sky-300 text-[11px] font-medium ml-1 flex items-center gap-1">
               <Camera className="w-3.5 h-3.5 text-sky-400" />
-              Akses Humas: Memantau & menangani order dokumentasi liputan foto/video rapat perusahaan.
+              Akses Dokumentasi: Memantau & menangani order dokumentasi liputan foto/video rapat perusahaan.
             </span>
           )}
           {canManageMeetingFacilities && (
@@ -376,7 +341,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
           )}
         </div>
         <div className="flex items-center gap-2">
-          {isHumas && (
+          {canReadDocumentationQueue && (
             <button
               onClick={() => { setActiveTab('reservations'); setCategoryFilter('documentation'); }}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors flex items-center gap-1.5 ${
@@ -486,7 +451,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
             )}
           </button>
 
-          {isHumas && (
+          {canReadDocumentationQueue && (
             <button
               onClick={() => {
                 setActiveTab('reservations');
@@ -805,7 +770,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
       {activeTab === 'reservations' && (
         <div className="space-y-4">
           
-          {/* Category Filter Pills (Semua, IT Support, GA Sarpras, Pantry GA, Dokumentasi Humas, Prioritas Direksi) */}
+          {/* Category Filter Pills (Semua, IT Support, GA Sarpras, Pantry GA, Dokumentasi Foto/Liputan, Prioritas Tinggi) */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setCategoryFilter('all')}
@@ -859,7 +824,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
               }`}
             >
               <Camera className="w-3.5 h-3.5" />
-              <span>Dokumentasi Humas ({stats.documentationCount})</span>
+              <span>Dokumentasi Foto/Liputan ({stats.documentationCount})</span>
             </button>
             <button
               onClick={() => setCategoryFilter('high_priority')}
@@ -1040,7 +1005,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
                               {r.documentation_requested && (
                                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-sky-900 text-[10px] font-semibold border border-sky-200">
                                   <Camera className="w-3 h-3 text-sky-600" />
-                                  <span>{r.documentation_type || 'Liputan Humas'}</span>
+                                  <span>{r.documentation_type || 'Liputan Foto'}</span>
                                 </div>
                               )}
                               {r.facilities_requested && r.facilities_requested.length > 0 && (() => {
