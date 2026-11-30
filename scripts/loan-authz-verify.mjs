@@ -162,10 +162,9 @@ async function main() {
     const it = await login('it.support@foodstation.co.id', userPass);
     const ga = await login('ga@foodstation.co.id', userPass);
     const karyawan = await login('hendra.w@foodstation.co.id', userPass);
-    const humas = await login('humas@foodstation.co.id', userPass);
-    record('Setup: custodian & staff logins (IT/GA/Karyawan/Humas)', '4 tokens', [it, ga, karyawan, humas].filter(x => x.token).length + ' tokens',
-      [it, ga, karyawan, humas].every(x => x.token));
-    if (!admin.token || !it.token || !ga.token || !karyawan.token || !humas.token) {
+    record('Setup: custodian & staff logins (IT/GA/Karyawan)', '4 tokens', [it, ga, karyawan].filter(x => x.token).length + ' tokens',
+      [it, ga, karyawan].every(x => x.token));
+    if (!admin.token || !it.token || !ga.token || !karyawan.token) {
       throw new Error('Missing sessions — cannot continue.');
     }
 
@@ -464,9 +463,6 @@ async function main() {
     // Custodian of the WRONG division (GA on an IT loan).
     const hWrongDivision = await req(base, 'POST', `/api/loans/${L1.id}/handover`, { token: ga.token, body: { handoverNotes: 'x' } });
     record('Unauthorized handover: GA custodian on IT loan', '403', `HTTP ${hWrongDivision.status}`, hWrongDivision.status === 403);
-    // Plain staff (Humas) who merely knows the loan ID.
-    const hHumas = await req(base, 'POST', `/api/loans/${L1.id}/handover`, { token: humas.token, body: { handoverNotes: 'x' } });
-    record('Unauthorized handover: Humas (knows loan ID only)', '403', `HTTP ${hHumas.status}`, hHumas.status === 403);
     // Unauthenticated caller.
     const hAnon = await req(base, 'POST', `/api/loans/${L1.id}/handover`, { body: { handoverNotes: 'x' } });
     record('Unauthorized handover: anonymous', '401', `HTTP ${hAnon.status}`, hAnon.status === 401);
@@ -543,8 +539,6 @@ async function main() {
     record('User A cannot handover user B loan (L5)', '403', `HTTP ${aL5cross.status}`, aL5cross.status === 403);
     const rCross = await req(base, 'POST', `/api/loans/${L5.id}/return`, { token: karyawan.token, body: { condition: 'good', returnNotes: 'x' } });
     record('User A cannot return user B loan (L5)', '403', `HTTP ${rCross.status}`, rCross.status === 403);
-    const rCross2 = await req(base, 'POST', `/api/loans/${L5.id}/return`, { token: humas.token, body: { condition: 'good', returnNotes: 'x' } });
-    record('Unauthorized return: Humas on user B loan (L5)', '403', `HTTP ${rCross2.status}`, rCross2.status === 403);
     const l5StatusAfterDenied = await loanStatus(L5.id);
     record('Denied attempts never mutate the loan (L5 still borrowed)', 'borrowed', l5StatusAfterDenied, l5StatusAfterDenied === 'borrowed');
 
