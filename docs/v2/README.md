@@ -8,7 +8,14 @@
 ## Purpose
 GABAH-V2 is the successor product for asset governance and business administration at PT Food Station Tjipinang Jaya (Perseroda). It is based on the existing GABAH-GAS source, but its product scope, documentation, menus, permissions, data model and deployment boundaries must be deliberately cleaned up.
 
-This directory is the V2 product source of truth while the successor repository is being prepared. It does not claim that the V2 codebase or repository has already been created.
+This directory is the V2 product source of truth inside the established successor repository. Product decisions are authoritative here; implementation claims must still be backed by source inspection, CI and UAT evidence.
+
+## Runtime implementation truth
+
+- The active production build entrypoint is the restored root `server.ts`, bundled by `scripts/build-server.cjs` to `dist/server.cjs`.
+- The newer modular scaffold under `server/server.ts`, `server/app/routes.ts`, `server/auth/` and `server/authorization/` is not yet wired into the production runtime. Its login route currently returns HTTP 501.
+- Do not switch Docker/runtime to the modular scaffold until authentication, session lifecycle, cookie handling, RBAC policy, route registration, frontend API contracts and integration tests are complete.
+- The immediate stabilization path preserves the existing GABAH application; modularization is incremental and must not remove existing business workflows or data.
 
 ## Product boundary
 GABAH-V2 is intended to own:
