@@ -301,7 +301,7 @@ async function startServer() {
         return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE', message: 'Registry modul memerlukan PostgreSQL aktif.' });
       }
       const result = await queryRbac(
-        'SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules ORDER BY sort_order, module_key',
+        "SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules WHERE module_key <> 'tickets' ORDER BY sort_order, module_key",
       );
       res.json({ success: true, data: result.rows });
     } catch (err: any) {
@@ -316,6 +316,7 @@ async function startServer() {
       if (!isPostgresPersistenceActive()) return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE' });
       const moduleKey = String(req.params.moduleKey || '').trim();
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
+      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       const exists = await queryRbac('SELECT 1 FROM gabah_modules WHERE module_key = $1', [moduleKey]);
       if (!exists.rows.length) return res.status(404).json({ success: false, message: 'Modul tidak ditemukan.' });
       const audit = await queryRbac(
@@ -336,6 +337,7 @@ async function startServer() {
       const moduleKey = String(req.params.moduleKey || '').trim();
       const { is_active, reason } = req.body || {};
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
+      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       if (typeof is_active !== 'boolean') return res.status(400).json({ success: false, message: 'is_active harus berupa boolean true atau false.' });
       if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
         return res.status(400).json({ success: false, message: 'Alasan perubahan wajib 5–500 karakter.' });
@@ -816,7 +818,7 @@ async function startServer() {
       }
       const result = await queryRbac<any>(
         'SELECT rule_id, is_active, updated_at, updated_by_user_id FROM gabah_notification_rule_settings WHERE rule_id = ANY($1::text[]) ORDER BY rule_id',
-        [...NOTIFICATION_RULE_IDS],
+        [[...NOTIFICATION_RULE_IDS]],
       );
       if (result.rows.length !== NOTIFICATION_RULE_IDS.size) {
         return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi belum lengkap di database.' });
