@@ -35,7 +35,8 @@ assert.ok(bulk.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karya
 assert.ok(bulk.includes('Role primer "${roleRaw}" adalah role tambahan, bukan profil utama. Gunakan role profil utama yang valid.'));
 assert.ok(bulk.includes("const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';"));
 assert.ok(bulk.includes('Tetapkan role fungsi melalui Administrasi > Role & Hak Akses setelah impor'));
-assert.ok(bulk.includes("const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : '';"));
+assert.ok(bulk.includes("const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';"));
+assert.ok(bulk.includes("const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;"));
 
 const roleCatalogue = modal.slice(modal.indexOf('export const SYSTEM_ROLES'), modal.indexOf('// T2B-3'));
 assert.ok(roleCatalogue.includes("value: 'Admin GABAH'") && roleCatalogue.includes("value: 'Karyawan'"));
