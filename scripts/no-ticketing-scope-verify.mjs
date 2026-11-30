@@ -17,7 +17,7 @@ const activeUi = [
   'src/components/modals/AdministrationModal.tsx',
 ];
 for (const file of activeUi) {
-  assert.doesNotMatch(read(file), /ticket|helpdesk/i, `Out-of-scope ticketing reference remains in active UI: ${file}`);
+  assert.doesNotMatch(read(file), /ticket|tiket|helpdesk/i, `Out-of-scope ticketing reference remains in active UI: ${file}`);
 }
 
 const navigation = read('src/navigation/roleNavigation.ts');
