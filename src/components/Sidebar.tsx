@@ -327,7 +327,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           auditLogs={[]}
           assets={[]}
           loans={[]}
-          tickets={[]}
           showToast={(msg) => console.log(msg)}
           onModulesChanged={onModulesChanged}
         />
