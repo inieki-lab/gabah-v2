@@ -27,11 +27,11 @@ The V2 baseline did not contain the runtime files required by its own `package.j
 A root `AGENTS.md` was added as the repository-specific instruction entrypoint.
 
 ## Important remaining gaps
-- The package manifest references many verification scripts that are still absent from V2. The CI workflow has been restored but is expected to expose these gaps; do not mark CI green until all invoked scripts are present and pass.
+- Restored 98 CI verification scripts from the matching legacy source repository because all 98 script paths invoked by the inherited CI workflow were absent in the V2 baseline. Their presence is not a PASS result; they still need to execute successfully on V2.
 - The newly added modular scaffold under `server/server.ts` and `server/app/routes.ts` is not the runtime entry point used by the restored legacy build script. Its login route still returns HTTP 501 and must not be represented as production-ready. The restored `server.ts` is the legacy application entry point; gradual modularization requires an explicit route-by-route migration plan.
 - A full `npm ci`, `npm run lint`, `npm run build`, Docker Compose startup, fresh PostgreSQL migration run, and browser UAT have NOT been executed in this session.
 - The migration directory includes a nested duplicate tree. Migration-loader behavior must be traced before any deletion.
-- GitHub Actions status must be checked after this branch's PR is opened.
+- CI run #46379625965 failed at the first missing script (`scripts/production-dependency-policy-verify.mjs`, `MODULE_NOT_FOUND`). After restoring the 98 referenced scripts, run #46380216379 started on head `6c2d267`; its final result is still pending at this worklog update.
 
 ## Next actions
 1. Open a Draft PR to `main` and inspect the actual CI result.
