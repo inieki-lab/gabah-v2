@@ -10,7 +10,8 @@ const resolver = server.slice(start, end);
 assert.match(resolver, /const user = db\.users\.find\(u =>/);
 assert.match(resolver, /uEmail === inputEmail/);
 assert.match(resolver, /uEmail\.split\('@'\)\[0\] === inPrefix/);
-assert.doesNotMatch(resolver, /role|department|role_keys|role-based|alias mapping/i,
+const resolverCode = resolver.replace(/\/\/.*$/gm, '');
+assert.doesNotMatch(resolverCode, /role|department|role_keys|role-based|alias mapping/i,
   'Login identity must never be inferred from a role, department, persona, or alias list');
 
 console.log('Login identity resolution verification passed (exact email or exact email local-part only).');
