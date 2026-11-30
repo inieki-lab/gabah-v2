@@ -107,7 +107,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
   const [consumptionServingTime, setConsumptionServingTime] = useState<string>('09:30');
   const [consumptionNotes, setConsumptionNotes] = useState<string>('');
 
-  // Documentation (Humas)
+  // Documentation request
   const [documentationRequested, setDocumentationRequested] = useState<boolean>(false);
   const [documentationType, setDocumentationType] = useState<string>('Foto Dokumentasi Kegiatan');
   const [documentationNotes, setDocumentationNotes] = useState<string>('');
@@ -120,9 +120,6 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [serverConflictData, setServerConflictData] = useState<any | null>(null);
 
-  // Sekretariat Direksi is an additional capability, not a primary profile role.
-  const isSekdir = currentUser.role === 'Sekretaris Direksi'
-    || currentUser.role_keys?.includes('sekretaris_direksi') === true;
   const canOverride = useMemo(() => {
     if (isReadOnly) return false;
     if (Array.isArray(currentUser.permission_keys)) {
@@ -131,8 +128,8 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
         || currentUser.permission_keys.includes('room_reservations.override_priority');
     }
     // File-store compatibility only; PostgreSQL uses explicit capability grants.
-    return isSekdir || GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH';
-  }, [currentUser.permission_keys, currentUser.is_superadmin, currentUser.role, currentUser.role_keys, isSekdir, isReadOnly]);
+    return GabahService.hasLegacyCapability(currentUser, 'ga') || currentUser.role === 'Admin GABAH';
+  }, [currentUser.permission_keys, currentUser.is_superadmin, currentUser.role, isReadOnly]);
 
   // Load master types and facilities
   useEffect(() => {
@@ -147,16 +144,16 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
     }
   }, [isOpen]);
 
-  // Auto set priority based on meeting type & user role
+  // Auto set priority from meeting type and granted override capability
   useEffect(() => {
-    if (isSekdir || meetingType === 'direksi') {
+    if (canOverride || meetingType === 'direksi') {
       setPriority('high');
     }
     const matchedType = meetingTypes.find(t => t.code === meetingType);
-    if (matchedType && matchedType.priority_level && !isSekdir) {
+    if (matchedType && matchedType.priority_level && !canOverride) {
       setPriority(matchedType.priority_level);
     }
-  }, [meetingType, meetingTypes, currentUser.role, isSekdir]);
+  }, [meetingType, meetingTypes, currentUser.role, canOverride]);
 
   // Sync attendees pax with consumption pax
   useEffect(() => {
@@ -298,7 +295,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-white tracking-tight">Formulir Reservasi Ruang Rapat</h2>
-                {isSekdir && (
+                {canOverride && (
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-xs">
                     Prioritas Direksi Aktif
                   </span>
@@ -419,7 +416,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
                 </div>
               </div>
 
-              {/* Requirement #4: Privileged Override for Sekretaris Direksi / GA */}
+              {/* Delegated priority override capability */}
               {canOverride ? (
                 <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 mt-2 space-y-2">
                   <div className="flex items-start gap-2.5">
@@ -470,7 +467,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
                 </div>
               ) : (
                 <p className="text-xs text-rose-700 italic bg-white/70 p-2 rounded-lg border border-rose-200">
-                  Untuk menggeser atau menggunakan ruang pada jam ini, hubungi <strong>Sekretaris Direksi</strong> atau <strong>Bagian General Affairs (GA)</strong>.
+                  Untuk menggeser atau menggunakan ruang pada jam ini, hubungi petugas dengan izin prioritas reservasi atau administrator GA.
                 </p>
               )}
             </div>
@@ -957,7 +954,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
             )}
           </div>
 
-          {/* Section 7: Permintaan Dokumentasi & Humas (Requirement #6: Dokumentasi ke Humas ada notif) */}
+          {/* Section 7: Permintaan Dokumentasi (Requirement #6: Dokumentasi ke Humas ada notif) */}
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -966,9 +963,9 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-bold text-slate-900">Permintaan Dokumentasi & Liputan Humas</h4>
+                    <h4 className="text-xs font-bold text-slate-900">Permintaan Dokumentasi & Liputan</h4>
                     <span className="text-[10px] font-semibold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-full">
-                      Notifikasi Otomatis ke Departemen Humas
+                      Notifikasi otomatis ke tim dokumentasi
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">Fotografer, video dokumentasi, rilis media & publikasi portal perusahaan</p>
@@ -999,7 +996,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
                     <option value="Foto Dokumentasi Kegiatan">Foto Dokumentasi Kegiatan (Kamera DSLR/Mirrorless)</option>
                     <option value="Video Liputan & Highlights">Video Liputan Singkat & Video Reels Media Sosial</option>
                     <option value="Press Release & Berita Portal">Press Release Media Massa & Berita Portal Internal</option>
-                    <option value="Paket Lengkap (Foto, Video & Notulensi Humas)">Paket Lengkap VIP (Foto, Video, Siaran Pers)</option>
+                    <option value="Paket Lengkap (Foto, Video & Notulensi)">Paket Lengkap VIP (Foto, Video, Siaran Pers)</option>
                   </select>
                 </div>
 
