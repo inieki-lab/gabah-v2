@@ -36,6 +36,9 @@ assert.doesNotMatch(server, /\/api\/tickets|tickets\.(read|create|update|assign)
 assert.match(server, /FROM gabah_modules WHERE module_key <> 'tickets'/, 'V2 module registry must hide the retired ticket module');
 assert.equal((server.match(/if \(moduleKey === 'tickets'\) return res\.status\(404\)/g) || []).length, 2, 'V2 must reject ticket module audit and reactivation routes');
 
+const p0Security = read('scripts/p0-security-verify.mjs');
+assert.doesNotMatch(p0Security, /\/api\/tickets|ticket status state machine|CR-06 ticket/i, 'P0 security verification must not exercise retired ticket workflows');
+
 const app = read('src/App.tsx');
 assert.doesNotMatch(app, /getTickets|createTicket|TicketsView|CreateTicketModal|onSelectTicket/i, 'App shell must not load or expose ticket APIs/components');
 
