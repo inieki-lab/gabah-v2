@@ -15,7 +15,8 @@ Implementation committed to the dedicated branch. Exact-head CI and PostgreSQL m
 - Changed room reservation priority override and documentation queue access to require explicit Dynamic RBAC permissions; file-store fallback fails closed.
 - Removed the unused hard-coded `server/role-capabilities.ts` helper.
 - Updated user administration copy to call the legacy field an account profile, not an access role.
-- Removed the two obsolete Humas/Sekdir demo users from `src/data/mockData.ts`.
+- Removed the obsolete Humas/Sekdir demo users from both `src/data/mockData.ts` and the server's `CANONICAL_USERS` seed in `server/db.ts`; removed their role-targeted sample notifications and cleared the two sample laptop assignments rather than leaving orphaned user IDs.
+- Kept Humas/Sekretariat office/unit master data as organization/location metadata, not as roles. The optional meeting-room module remains in scope; its sample reservation is no longer tied to a Sekdir role/user.
 - Updated file-store compatibility normalization so old Humas/Sekdir profile labels become ordinary employee profiles and stale role keys are not restored.
 - Updated RBAC documentation and regression checks to require the new retirement policy.
 
