@@ -22,7 +22,7 @@ Provide one reliable internal platform for asset governance and related business
 - Vehicle booking in the first release; it may coexist as a separate application or become a later approved module.
 - A Windows/Linux endpoint inventory agent in the first release. Such an agent may be a later, separately threat-modelled integration.
 
-**Scope clarification:** IT helpdesk ticketing remains a core GABAH service. GA and PIBC ME queues are optional/configurable by module, assignment and location. IT tickets route directly to IT Support; do not add an IT Admin intermediary without approval. Maintenance records/schedules remain distinct from helpdesk tickets.
+**Scope clarification:** GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, ticket intake, or ticket workflows. Do not implement ticket tables, APIs, pages, menus, notifications, SLA tracking, or ticket permissions. Asset maintenance is a separate asset lifecycle capability and must not be modeled as ticketing.
 
 ## 4. Users and personas
 All employees may have an account. The account profile is not the same thing as a permission role.
@@ -96,17 +96,13 @@ Each grant must be expressible as resource, action, data scope, location scope a
 - Maintenance permissions are independent of ticket/helpdesk permissions.
 - Maintenance workflows may be enabled per module and assignment.
 
-### FR-09 Vendor, contract and helpdesk administration
+### FR-09 Vendor and contract administration
 - Maintain vendor records, contract terms, dates, values, documents, renewal alerts and links to relevant assets.
-- Provide core IT helpdesk ticket intake, assignment, status lifecycle, comments, attachments and SLA tracking.
-- Route IT tickets directly to the designated IT Support assignment; no intermediate IT Admin queue by default.
-- Allow GA and PIBC ME ticket queues to be activated only for users/locations with the relevant capability and assignment. ME Admin may provide triage/routing for PIBC maintenance tickets.
-- Keep asset maintenance scheduling/history separate from helpdesk ticket handling.
 - External application references may be stored only after an official target URL/identifier and ownership are confirmed.
 
 ### FR-10 Reports and dashboards
 - Build dashboards from authorized data only.
-- Include IT helpdesk metrics only for users with the relevant ticket permissions and scope; GA/ME metrics appear only when those modules are active and assigned.
+- Show asset, loan, maintenance, vendor, contract and other approved business metrics only when the user has the relevant permission and data scope.
 - Do not display meeting-room or vehicle metrics unless a verified integration is approved.
 - Apply identical data scope to exports and downloadable reports.
 - Record sensitive exports in audit logs.
