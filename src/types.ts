@@ -52,11 +52,11 @@ export interface AssetMovement {
 
 export interface AttentionItem {
   id: string;
-  type: 'sla_breach' | 'sla_warning' | 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
+  type: 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
   title: string;
   description: string;
   severity: 'critical' | 'action_required' | 'warning';
-  link_type: 'ticket' | 'loan' | 'asset' | 'reconciliation';
+  link_type: 'loan' | 'asset' | 'reconciliation';
   link_id: string;
 }
 
@@ -258,7 +258,7 @@ export interface AuditLog {
   user_agent?: string;
   user_name: string;
   role: UserRole;
-  module: 'Assets' | 'Loans' | 'Tickets' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
+  module: 'Assets' | 'Loans' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
   details: string;
   timestamp: string;
 }
