@@ -6,6 +6,8 @@ const dashboard = fs.readFileSync('src/components/views/DashboardView.tsx', 'utf
 const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
 const dynamic = fs.readFileSync('scripts/dynamic-rbac-foundation-verify.mjs', 'utf8');
 const migration = fs.readFileSync('server/migrations/048_dynamic_employee_profile_normalization.sql', 'utf8');
+const seed = fs.readFileSync('server/db.ts', 'utf8');
+const server = fs.readFileSync('server.ts', 'utf8');
 
 assert.ok(persistence.includes('function collectLegacyEmployeeCapabilityAssignments'));
 assert.ok(persistence.includes('if (!Array.isArray(existingUser.role_keys) && Array.isArray(cu.role_keys))'));
@@ -29,6 +31,9 @@ assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.document
 assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.override_priority')"));
 assert.ok(header.includes("hasEffectivePermission('room_reservations.documentation.read')"));
 assert.doesNotMatch(header, /role_keys\?\.includes\(['"]humas['"]\)|hasLegacyRole/);
+assert.doesNotMatch(seed, /role_keys:\s*\[['"](?:humas|sekretaris_direksi)['"]\]/);
+assert.match(seed, /recipient_user_id: 'USR-HUMAS'/);
+assert.match(server, /recipientRoleKey === 'humas' \|\| recipientRoleKey === 'sekretaris_direksi'/);
 assert.doesNotMatch(dashboard, /role_keys\?\.includes\(['"](?:humas|sekretaris_direksi)['"]\)|\['Humas'\]|\['Sekretaris Direksi'\]/);
 assert.ok(dashboard.includes('const isEmployee = !isAuditor && !hasOperationalManagementAccess'));
 assert.ok(dashboard.includes('const employeeDescription ='));
