@@ -87,7 +87,7 @@ docker run -d \
   -e GABAH_REMINDER_SCHEDULER_DISABLED=true \
   -e GABAH_REMINDER_RUN_ON_BOOT=false \
   -v "$UPLOAD_VOLUME:/app/uploads" \
-  gabah-gas:ci >/dev/null
+  gabah-v2:ci >/dev/null
 
 APP_HEALTH=""
 for attempt in $(seq 1 90); do
