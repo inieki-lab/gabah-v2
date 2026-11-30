@@ -12,7 +12,7 @@ assert.match(server, /const isNotificationRecipient = \(actor: ServerUser, notif
 assert.match(server, /if \(notification\.recipient_user_id\) return notification\.recipient_user_id === actor\.id;/);
 assert.match(server, /const notificationRoleKey = \(label: string\): string =>/);
 assert.match(server, /hasApplicationRole\(actor, recipientRoleKey\)/);
-assert.match(server, /recipientRoleKey === 'humas' \|\| recipientRoleKey === 'sekretaris_direksi'/);
+assert.match(server, /\['humas', 'sekretaris_direksi', 'sekretariat_direksi'\]\.includes\(recipientRoleKey\)/);
 assert.doesNotMatch(server, /hasApplicationRole\(actor, primaryRoleKey\(notification\.recipient_role\)\)/);
 assert.match(server, /if \(notification\.recipient_division\) return notification\.recipient_division === actor\.division;/);
 assert.match(server, /const isRecipient = notif \? isNotificationRecipient\(actor, notif\) : false;/);
