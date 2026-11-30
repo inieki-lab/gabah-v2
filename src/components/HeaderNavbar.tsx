@@ -53,33 +53,28 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   const hasEffectivePermission = (permission: string) => isSuperadmin
     || currentUser.permission_keys?.includes('*') === true
     || currentUser.permission_keys?.includes(permission) === true;
-  const hasLegacyRole = (...roles: string[]) => roles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
-  const isHumas = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.documentation.read')
-    : currentUser.role_keys?.includes('humas') === true || hasLegacyRole('Humas');
-  const isIT = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.it_facilities.read')
-    : hasLegacyRole('IT', 'Admin GABAH');
-  const isGA = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject')
-    : hasLegacyRole('GA', 'Admin GABAH');
+  // Notification badges follow effective Dynamic RBAC grants only.
+  const canViewDocumentationQueue = hasEffectivePermission('room_reservations.documentation.read');
+  const canReadItFacilityQueue = hasEffectivePermission('room_reservations.it_facilities.read');
+  const canReadGaFacilityQueue = hasEffectivePermission('room_reservations.approve')
+    || hasEffectivePermission('room_reservations.reject');
 
-  // 1. Photo & documentation request notifications - strictly for Humas capability (and Superadmin)
-  const docReservations = (isHumas || isSuperadmin)
+  // 1. Photo & documentation request notifications - strictly for the documentation permission (and Superadmin)
+  const docReservations = (canViewDocumentationQueue || isSuperadmin)
     ? (roomReservations || []).filter(
         r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)
       )
     : [];
 
   // 2. IT Support facility notifications: reservations requesting IT items (Polycom, Projector, Smart TV, HDMI, etc.)
-  const itFacilityReservations = isIT
+  const itFacilityReservations = canReadItFacilityQueue
     ? (roomReservations || []).filter(
         r => !['cancelled', 'rejected'].includes(r.status) && GabahService.getITFacilities(r).length > 0
       )
     : [];
 
   // 3. GA facility & pantry notifications: reservations requesting GA facilities, pantry consumption, or pending approval
-  const gaReservations = isGA
+  const gaReservations = canReadGaFacilityQueue
     ? (roomReservations || []).filter(
         r => !['cancelled', 'rejected'].includes(r.status) && (
           GabahService.getGAFacilities(r).length > 0 ||
@@ -91,9 +86,9 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
 
   const totalNotifications =
     safeLoans.length +
-    (isHumas || isSuperadmin ? docReservations.length : 0) +
-    (isIT ? itFacilityReservations.length : 0) +
-    (isGA ? gaReservations.length : 0);
+    (canViewDocumentationQueue || isSuperadmin ? docReservations.length : 0) +
+    (canReadItFacilityQueue ? itFacilityReservations.length : 0) +
+    (canReadGaFacilityQueue ? gaReservations.length : 0);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#e1ebe4] text-slate-800 shadow-[0_1px_2px_rgba(20,60,35,0.04)]">
@@ -258,8 +253,8 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                     );
                   })}
 
-                  {/* Photo / Documentation Requests - Strictly for Humas employees only (or Admin GABAH) */}
-                  {(isHumas || isSuperadmin) && docReservations.map(res => (
+                  {/* Photo / Documentation Requests - Strictly for users granted documentation permission (or Admin GABAH) */}
+                  {(canViewDocumentationQueue || isSuperadmin) && docReservations.map(res => (
                     <div 
                       key={`doc-${res.id}`}
                       onClick={() => {
