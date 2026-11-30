@@ -39,3 +39,40 @@
 
 
 CI #184 confirmed the HeaderNavbar ticket wording was gone, then found one more stale tooltip in `ReportsView.tsx` claiming tickets were attributed through assets. The tooltip now describes only the asset-owner division filter. Exact-head CI after this copy cleanup is pending.
+
+
+## Parallel audit follow-up — 1 December 2026
+
+### Repository state inspected
+- Official repository: `inieki-lab/gabah-v2`.
+- Repository default branch is currently `phase1/foundation-sync`, not `main`; keep this as an explicit repository-administration follow-up.
+- Current `main` HEAD observed: `6498199c902deacb2c030154ca7c162079e5e4f5`.
+- Core foundation branch HEAD observed: `33189314b9a961e55cb30e108253727b13ce9323`.
+- Dynamic RBAC/role-retirement PR #4 head observed: `21c9c6104156e0a7ca971cc8a071dcc771635e26`.
+- Production-seed boundary PR #5 head observed: `97191c9a82bf0aa733d9f12f6e9a33cc8de84d52`.
+
+### Blockers found
+1. PR #4 latest inspected CI run #252 failed at **Loan authorization and state transitions**. The runtime verifier terminated during setup with `Verification error: Missing sessions — cannot continue.` Its setup requires admin, IT, GA, and a canonical Karyawan borrower session. The failure needs a deterministic fixture/seed correction and a new exact-head CI run.
+2. PR #4 still preserves meeting-room booking as an optional lifecycle-controlled module. Its branch tree still contains `MeetingRoomsView.tsx`, room-reservation modals, reservation migrations, and a meeting-room verification script. This contradicts the approved V2 boundary: **no ticketing/helpdesk and no meeting-room booking**. Vehicle borrowing remains in scope. Remove active room-booking routes/UI/seeds/tests/docs; retain immutable historical migrations only where required for safe upgrades, with a documented retirement migration.
+3. The branch tree still contains historical ticket-related migrations 036, 044, and 047 alongside the no-ticketing verifier and retirement migration 106. These are migration history, not proof that active ticketing remains; verify active route/service/UI/module registry and production DB state separately. Do not rewrite historical migrations.
+4. PR #5 currently reports `mergeable=false` and `mergeable_state=dirty`; it needs to be rebased onto the corrected, current core branch and rechecked before merge.
+5. Repository default branch still points at `phase1/foundation-sync` rather than `main`. Correct repository settings only after confirming the intended foundation is safely represented in `main`; do not silently change it during this code audit.
+
+### Actions taken
+- Added an evidence-based review comment to PR #4 identifying the failed loan setup, the room-booking scope contradiction, and the dynamic-only Humas/Sekretariat Direksi rule.
+- Added a review comment to PR #5 requiring conflict resolution/rebase and exact-head production-mode PostgreSQL verification.
+- No PR was merged and no production data was touched.
+
+### Verification status
+- CI #252: **FAIL** — loan authorization/state-transition verifier stopped because expected test sessions were missing.
+- All preceding CI steps in run #252 passed, including typecheck, production build/image smoke, PostgreSQL fresh-database integration, user/role normalization checks, no-ticketing product-boundary check, and effective-permission UI regression.
+- Meeting-room exclusion is **NOT IMPLEMENTED** on the inspected PR #4 head.
+- PR #5 is **NOT MERGEABLE** at the inspected snapshot.
+- Browser UAT and a complete exact-head green CI run: **PENDING**.
+
+### Next parallel work
+1. Fix deterministic canonical loan test-user provisioning and rerun loan authorization, mutation atomicity, borrower return, and full CI.
+2. Remove meeting-room booking from active V2 runtime and tests while retaining safe migration history.
+3. Rebase production-seed boundary work after the core branch is stable; rerun clean production PostgreSQL boot and upgrade checks.
+4. Continue full Dynamic RBAC audit: no role-name/department/title authorization fallbacks; all menus and modules permission/lifecycle-driven.
+5. Reconcile documentation against the actual active runtime and remove obsolete role catalogues, ticket/helpdesk, and room-booking guidance.
