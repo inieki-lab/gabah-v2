@@ -1,6 +1,6 @@
 # GABAH — General Asset & Business Administration Hub
 
-> **GABAH** (*General Asset & Business Administration Hub*) — Aplikasi internal terpadu untuk administrasi aset, operasional peminjaman, helpdesk IT, pemeliharaan, dan manajemen bisnis pendukung.
+> **GABAH** (*General Asset & Business Administration Hub*) — Aplikasi internal terpadu untuk tata kelola aset dan administrasi bisnis pendukung.
 
 ---
 
@@ -36,10 +36,9 @@
 4. **Master organisasi dan lokasi** — HO, PIBC, RPC/SC, Pangsub, Kantor Perawatan.
 5. **Manajemen aset** — register, ownership, location, mutation, category, stock opname, history.
 6. **Peminjaman dan pengembalian** — availability validation, approval workflow, BAST.
-7. **Helpdesk / IT ticketing** — ticket lifecycle, status, priority, assignment, notification (IT direct to IT Support).
 8. **Notifikasi** — cron-based attention sweep, emails, telegram.
 9. **Audit trail** — immutable audit log.
-10. **Administration Control Panel** — admin dashboard for superadmin/IT Support.
+10. **Administration Control Panel** — konfigurasi akun, assignment, role, permission, scope, menu, modul, dan master data.
 
 ### B. Modules per assignment and configuration
 
@@ -105,11 +104,8 @@ Role bersifat **dinamis**, bukan statis hard-coded.
 
 ### Jabatan, unit organisasi, lokasi — independent concepts
 
-- Jabatan: function level (e.g., Staf, Kasi, Direktur).
-- Unit organisasi: department unit (e.g., IT, GA).
-- Lokasi: physical office (e.g., HO, PIBC, RPC/SC, Pangsub, Kantor Perawatan).
-- Role: access group created by configuration.
-- These are separate in the database and UI.
+- Jabatan, unit organisasi, lokasi kerja, role, permission, dan data scope adalah dimensi berbeda.
+- Role/permission harus dapat dikonfigurasi dan tidak ditentukan otomatis dari jabatan, unit, atau lokasi.
 
 ### Lokasi aktif
 
@@ -235,8 +231,9 @@ Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing producti
 **Runtime and modules**
 
 - `server.ts` is the **current runtime entry point**.
-- The backend is being migrated to a layered modular monolith, but until the migration is complete, `server.ts` remains authoritative.
-- Modules (RBAC, asset, loan, ticketing, etc.) are implemented as services/coordinators.
+- `server/server.ts` and `server/app/routes.ts` are an incomplete, inactive scaffold. Their login route returns HTTP 501; do not use them as runtime or treat them as production-ready.
+- The active application remains a legacy-shaped Express application being stabilized; a layered scaffold is not proof that the migration is complete.
+- Modules (identity, RBAC, asset, loan, maintenance, contracts, and approved business capabilities) are implemented in the active runtime; implementation maturity must be verified by source and test evidence.
 
 ---
 
@@ -286,7 +283,7 @@ Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing producti
 
 ## 🔒 Security Baseline
 
-- All API endpoints enforce authentication and authorization (UI hiding is not security).
+- Protected API endpoints in the active runtime must enforce authentication and authorization; coverage must be demonstrated by endpoint tests, not assumed from documentation.
 - Password hashing with bcrypt.
 - `HttpOnly`, `Secure`, `SameSite=strict` session cookies.
 - HTTPS and HSTS in production.
