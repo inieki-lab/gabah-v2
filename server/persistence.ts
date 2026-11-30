@@ -656,7 +656,7 @@ function collectLegacyEmployeeCapabilityAssignments(): Array<{ userId: string; r
     GA: 'ga',
     Auditor: 'auditor',
   };
-  const retiredFunctionRoleKeys = new Set(['humas', 'sekretaris_direksi']);
+  const retiredFunctionRoleKeys = new Set(['humas', 'sekretaris_direksi', 'sekretariat_direksi']);
   return (db.users as any[]).flatMap(user => {
     const legacyRoleKey = legacyFunctionRoles[String(user.role || '').trim()];
     const roleKeys = Array.isArray(user.role_keys)
@@ -673,7 +673,7 @@ function normalizeLegacyEmployeeProfileRoles(): void {
     GA: 'General Affairs',
     Auditor: 'Auditor Internal',
   };
-  const retiredFunctionRoleKeys = new Set(['humas', 'sekretaris_direksi']);
+  const retiredFunctionRoleKeys = new Set(['humas', 'sekretaris_direksi', 'sekretariat_direksi']);
   for (const user of db.users as any[]) {
     // Drop retired Humas/Sekretariat Direksi authorization keys from old
     // snapshots before the role mirror is rebuilt. Their departments remain
