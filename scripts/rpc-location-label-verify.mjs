@@ -6,7 +6,7 @@ const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
 const services = fs.readFileSync('server/services.ts', 'utf8');
 const server = fs.readFileSync('server.ts', 'utf8');
 const readme = fs.readFileSync('README.md', 'utf8');
-const prd = fs.readFileSync('PRD.md', 'utf8');
+const projectContext = fs.readFileSync('docs/PROJECT-CONTEXT.md', 'utf8');
 const businessRules = fs.readFileSync('docs/product/BUSINESS-RULES.md', 'utf8');
 const batchQrUi = fs.readFileSync('src/components/modals/BatchQRPrintModal.tsx', 'utf8');
 const gabahServiceUi = fs.readFileSync('src/services/gabahService.ts', 'utf8');
@@ -19,7 +19,7 @@ const checks = [
   ['Legacy Supply Chain user is normalized to Karyawan at RPC without changing account ID', db.includes('Karyawan — Lokasi RPC') && persistence.includes('Karyawan — Lokasi RPC') && persistence.includes("office_location_id = 'OFF-RPC'")],
   ['New assets cannot use SC/PIBC as owner domains', services.includes("['SC', 'PIBC', 'UNASSIGNED']") && server.includes("!['SC', 'PIBC'].includes(owner.code)")],
   ['Migration does not rewrite existing assets or user role assignments', !/UPDATE (assets|users|gabah_user_roles)|DELETE FROM (assets|users|gabah_user_roles)/i.test(migration)],
-  ['README and PRD distinguish RPC/PIBC locations from asset ownership', readme.includes('RPC dan PIBC adalah konteks lokasi, bukan owner aset otomatis.') && prd.includes('RPC dan PIBC dalam konteks pembahasan ini adalah nama kantor/unit lokasi operasional')],
+  ['README and PRD distinguish RPC/PIBC locations from asset ownership', readme.includes('RPC dan PIBC adalah konteks lokasi, bukan owner aset otomatis.') && projectContext.includes('RPC/SC and PIBC are locations/operational contexts, not application roles and not automatic divisions or asset-owner domains.')],
   ['Business rules preserve legacy owner records pending per-asset review', businessRules.includes('owner code') && businessRules.includes('SC/PIBC') && businessRules.includes('ditinjau satu per satu')],
   ['Batch QR owner filters are derived from actual owner domains, not a fixed division list', batchQrUi.includes('ownerOptions = Array.from(new Set(') && batchQrUi.includes('filterOwnerDomain') && !/option value="Supply Chain"|option value="PIBC"/.test(batchQrUi)],
   ['Legacy SC/PIBC values are grouped as review-only labels in QR output', batchQrUi.includes("new Set(['SC', 'SUPPLY CHAIN', 'PIBC', 'RPC'])") && batchQrUi.includes('LEGACY_LOCATION_OWNER') && batchQrUi.includes('Legacy owner code (RPC)') && batchQrUi.includes('Legacy owner code PIBC') && batchQrUi.includes('Lokasi RPC (bukan owner domain)')],
