@@ -2534,8 +2534,8 @@ async function startServer() {
       const contractsCount = (db.contracts || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
       const maintenanceCount = (db.maintenances || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
       const loanCount = (db.loans || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
-      // Tickets retain their routing category as a historical business reference.
-      // A division cannot be deleted while tickets still target that queue.
+      // Historical service records may reference an owner domain. Keep that master
+      // record until legacy references are reviewed and safely archived.
       const ticketsCount = (db.tickets || []).filter(item => String(item.category || '').trim().toUpperCase() === code).length;
       const references = assetsCount + categoriesCount + usersCount + unitsCount + vendorsCount + contractsCount + maintenanceCount + loanCount + ticketsCount;
       if (references > 0) {
@@ -4206,7 +4206,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   });
 
   // ==========================================
-  // CONTRACT MANAGEMENT API (separate domain — NOT helpdesk)
+  // CONTRACT MANAGEMENT API (separate business domain)
   // ==========================================
   app.get('/api/contracts', (req, res) => {
     try {
