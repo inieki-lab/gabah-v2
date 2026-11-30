@@ -13,7 +13,7 @@
 ## Phase 1 — Source and product inventory
 - [ ] Inventory all routes, pages, forms, APIs, services, migrations, tables and background jobs.
 - [ ] Classify each feature as retain, refactor, disable, external integration candidate or archive.
-- [ ] Keep IT helpdesk ticketing as a core service; make GA/PIBC ME queues optional and assignment/location-driven. Preserve the existing meeting-room application as a separate coexistence/integration workstream; vehicle booking remains future scope. Do not delete legacy workflows or records.
+- [ ] Exclude IT Helpdesk and all ticketing from GABAH V2. Classify legacy ticket code/data as out-of-scope legacy material; do not expose it in V2 menus, APIs, permissions, dashboards or workflows. Preserve legacy records until a separately approved retention/migration decision. Preserve the existing meeting-room application as a separate coexistence/integration workstream; vehicle booking remains future scope.
 - [ ] Preserve legacy records; no destructive data cleanup in this phase.
 - [ ] Verify all docs against source and label obsolete documents rather than blindly copying them.
 
@@ -38,7 +38,7 @@
 - [ ] Backup/restore rehearsal and migration rehearsal.
 
 ## Phase 5 — UAT and production
-- [ ] UAT with employee, IT, GA, Finance, PIBC ME, Auditor, Humas, Sekdir, Admin and Superadmin test personas.
+- [ ] UAT with configurable employee assignments and permission/data-scope scenarios; include Superadmin and ordinary employee baselines without treating job titles or example functions as fixed roles.
 - [ ] All critical CI checks pass on exact commit.
 - [ ] No unresolved critical/high security findings.
 - [ ] Data migration reconciliation signed off.
