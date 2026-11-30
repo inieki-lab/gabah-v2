@@ -13,7 +13,7 @@
 ## Phase 1 — Source and product inventory
 - [ ] Inventory all routes, pages, forms, APIs, services, migrations, tables and background jobs.
 - [ ] Classify each feature as retain, refactor, disable, external integration candidate or archive.
-- [ ] Exclude IT Helpdesk and all ticketing from GABAH V2. Classify legacy ticket code/data as out-of-scope legacy material; do not expose it in V2 menus, APIs, permissions, dashboards or workflows. Preserve legacy records until a separately approved retention/migration decision. Preserve the existing meeting-room application as a separate coexistence/integration workstream; vehicle booking remains future scope.
+- [x] Product boundary documented and initial decommissioning implemented: IT Helpdesk/ticketing is excluded from GABAH V2; active navigation/dashboard references are removed, ticket permissions/module are deactivated by migration 106, and legacy records are preserved. Remaining verification: clean/upgrade PostgreSQL migration test, exact-head CI and source-wide API/security scan. Preserve the existing meeting-room application as a separate coexistence/integration workstream; vehicle booking remains future scope.
 - [ ] Preserve legacy records; no destructive data cleanup in this phase.
 - [ ] Verify all docs against source and label obsolete documents rather than blindly copying them.
 
