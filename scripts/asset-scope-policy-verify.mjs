@@ -148,10 +148,10 @@ const checks = [
       const start = services.indexOf(`static async ${name}(`) >= 0 ? services.indexOf(`static async ${name}(`) : services.indexOf(`static ${name}(`);
       const next = services.indexOf('static ', start + 8);
       const body = services.slice(start, next < 0 ? services.length : next);
-      return start >= 0 && body.includes("hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])");
+      return start >= 0 && body.includes("hasRoomPermission(actor, 'meeting_facilities.manage')");
     });
   })()],
-  ['Meeting facility authorization never infers access from legacy role names in either persistence mode', /function hasRoomPermission\(actor: ServerUser, permissionKey: string, _legacyRole\?: string \| string\[\]\): boolean[\s\S]*if \(isPostgresPersistenceActive\(\)\) return hasRbacPermission\(String\(actor\.id\), permissionKey\);[\s\S]*return false;/.test(services)],
+  ['Meeting facility authorization never infers access from legacy role names in either persistence mode', /function hasRoomPermission\(actor: ServerUser, permissionKey: string\): boolean[\s\S]*if \(isPostgresPersistenceActive\(\)\) return hasRbacPermission\(String\(actor\.id\), permissionKey\);[\s\S]*return false;/.test(services)],
   ['Asset create/import controls honor secondary IT/GA capabilities in file-store mode', /const hasAssetPermission = \(permission: string\) => !isReadOnly/.test(assetUi) && /GabahService\.hasLegacyCapability\(currentUser, 'it'\) \|\| GabahService\.hasLegacyCapability\(currentUser, 'ga'\)/.test(assetUi) && !/\['IT', 'GA'\]\.includes\(currentUser\.role\)/.test(assetUi)],
   ['Asset create/import shortcuts enforce Auditor read-only and effective create permissions', /const isReadOnly = GabahService\.isReadOnly\(currentUser\)/.test(assetUi) && /const hasAssetPermission = \(permission: string\) => !isReadOnly/.test(assetUi) && /const canCreateAsset = hasAssetPermission/.test(assetUi)],
   ['Knowledge article create/update/vote shortcuts enforce Auditor read-only and explicit permissions', /const isReadOnly = GabahService\.isReadOnly\(currentUser\)/.test(knowledgeUi) && /const hasKnowledgePermission = \(permission: string\) => !isReadOnly/.test(knowledgeUi) && /knowledge\.create/.test(knowledgeUi) && /knowledge\.update/.test(knowledgeUi) && /const canVote = !isReadOnly && \(isSuperAdmin \|\| \(hasPermissionMetadata/.test(knowledgeUi) && knowledgeUi.includes("'knowledge.vote'") && /\{canVote && \(/.test(knowledgeUi)],
