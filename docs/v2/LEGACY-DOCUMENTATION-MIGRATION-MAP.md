@@ -12,7 +12,7 @@ The legacy documentation is not uniformly obsolete. Several documents already en
 
 ## 2. Product terminology and scope corrections
 
-The legacy PRD title expands GABAH as “General Asset, Business & Automated Helpdesk” and includes ticketing and meeting reservation as native workflows. V2's product definition is **General Asset & Business Administration Hub**. IT helpdesk ticketing remains core; GA/PIBC ME queues are optional and assignment/location-driven. Meeting-room booking/documentation remains a separate coexistence/integration workstream, while vehicle booking is future scope.
+The legacy PRD title expands GABAH as “General Asset, Business & Automated Helpdesk” and includes ticketing and meeting reservation as native workflows. V2's product definition is **General Asset & Business Administration Hub**. IT Helpdesk/ticketing is explicitly excluded from V2; legacy code and records require separate retention review. Meeting-room booking/documentation remains a separate coexistence/integration workstream, while vehicle booking is future scope.
 
 The V2 scope change does not remove all employees from the user base. All employees remain eligible accounts; employee self-service remains in scope.
 
@@ -55,7 +55,7 @@ The repository tree contains:
 - Asset, loan, maintenance, licence, vendor, contract, reports and administration domains.
 - A substantial existing automated verification catalogue, including asset scope, dynamic RBAC, module lifecycle, user administration, loans, contracts, dashboard scope and ticket-specific checks.
 
-This confirms that ticketing and meeting booking are not merely menu links in the legacy code. Their route/service/permission/notification/test dependencies must be inventoried before any scope change. IT ticket routes are retained; meeting-room dependencies are preserved for coexistence/integration. Hiding navigation alone is not adequate authorization.
+This confirms that ticketing and meeting booking are not merely menu links in the legacy code. Their route/service/permission/notification/test dependencies must be inventoried before removal. Ticket route groups are legacy-only and must not be exposed by V2. Meeting-room dependencies are preserved only for the separate coexistence/integration boundary. Hiding navigation alone is not adequate decommissioning.
 
 ## 5. V2 exclusion/removal checklist
 
@@ -69,7 +69,7 @@ Before changing, retiring or externalizing any domain from V2 source:
 - [ ] Identify tests, scripts, fixtures, demo data and documentation references.
 - [ ] Decide data retention/export separately; do not drop tables or delete historical data by default.
 - [ ] Run dependency/build checks after scope changes and test required routes, access controls and module-disabled behavior.
-- [ ] Verify reports and dashboards show authorized IT ticket metrics and do not invent unsupported meeting/vehicle integration data.
+- [ ] Verify V2 reports and dashboards contain no ticket metrics and do not invent unsupported meeting/vehicle integration data.
 
 ## 6. Repository hygiene before copying
 
@@ -89,6 +89,6 @@ This review inspected the source tree and selected documents from the legacy mai
 
 1. Copy reviewed source into the new successor repository when repository creation is available.
 2. Generate exact route/page/service/schema/test inventories from that copy.
-3. Build a dependency graph for IT ticket retention and meeting-room coexistence/integration.
+3. Build a dependency graph for legacy ticket-data retention and meeting-room coexistence/integration.
 4. Rebaseline dynamic RBAC from source and tests, including GA category-level configurable access.
 5. Establish a clean V2 build and Docker/PostgreSQL smoke test before feature changes.
