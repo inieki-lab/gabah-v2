@@ -34,7 +34,8 @@
 - Local execution: **NOT RUN** in this environment.
 - CI #176 on the first branch head failed at the same brittle source-comment assertion (111/112 checks passed). The assertion now tolerates the comment continuation; latest fix commit: `7351fff36ad65fd6d500aa55f92b5d8155884919`.
 - CI #180 then reached PostgreSQL CR-04/CR-05 and failed 54 assertions with HTTP 401 because the integration harness booted with `NODE_ENV=production` but did not explicitly set `GABAH_APP_MODE=uat`; the new production seed boundary correctly withheld synthetic personas. The harness now explicitly uses UAT for persona integration and production for the dead-PostgreSQL fail-fast scenario. The boundary verifier now checks this split.
-- Exact-head CI after the harness correction: **PENDING**.
+- PR #182 confirmed the UAT harness correction: PostgreSQL CR-04/CR-05, shared rate-limit integration, legacy migration preservation, and P0 security all passed. It then failed the no-ticketing boundary because the PR's child branch still carried the old HeaderNavbar copy while the parent PR branch had removed it. The same two copy strings are now removed from this branch as well.
+- Exact-head CI after the inherited UI-copy correction: **PENDING**.
 - Fresh production PostgreSQL boot and upgrade test: **NOT RUN**.
 - UAT persona workflow tests remain available in explicit development/test/UAT modes.
 
