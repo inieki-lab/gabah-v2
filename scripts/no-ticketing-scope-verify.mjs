@@ -30,6 +30,7 @@ const domainServices = read('server/services.ts');
 const numbering = read('server/numbering.ts');
 assert.doesNotMatch(runtimeHardening, /canManageTicket|\/api\/tickets|link_type === 'ticket'/i, 'Security middleware must not authorize or expose ticket routes');
 assert.doesNotMatch(domainServices, /createTicket|sla_breach|sla_warning|tickets\.create/i, 'V2 domain services must not create tickets or generate ticket SLA attention');
+assert.doesNotMatch(domainServices, /link_type\??:\s*'asset'\s*\|\s*'loan'\s*\|\s*'ticket'/i, 'V2 notification creation must not create links to legacy tickets');
 assert.doesNotMatch(numbering, /generateTicketNumber|ticketSeq/i, 'V2 numbering must not generate ticket identifiers');
 assert.doesNotMatch(server, /\/api\/tickets|tickets\.(read|create|update|assign)/i, 'Active backend runtime must not expose ticket routes or permissions');
 
