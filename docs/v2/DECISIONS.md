@@ -14,6 +14,7 @@ Record date, decision, rationale, impact and superseding decision. New decisions
 | V2-008 | 2026-11-30 | V2 uses isolated database, secrets, volumes and deployment namespace; never share legacy production database. | Proposed |
 | V2-009 | 2026-11-30 | No destructive legacy data deletion or migration without backup, retention decision, approval and tested rollback. | Proposed |
 | V2-010 | 2026-11-30 | Production merge requires CI, automated security/RBAC regression and persona UAT evidence. | Proposed |
+| V2-011 | 2026-11-30 | Every operational role is administrator-defined Dynamic RBAC. Humas and Sekretariat Direksi are not roles or built-in capability rules; their legacy templates/assignments are retired by migration 108. Any future access is granted through ordinary configurable roles and explicit permissions. | Approved by product owner |
 
 ## Pending approvals and evidence
 - Confirm the owner and technical boundary of the separate meeting-room/documentation application and any future vehicle-booking system.
