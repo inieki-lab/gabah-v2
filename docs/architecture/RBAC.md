@@ -1,12 +1,12 @@
-> **LEGACY REFERENCE — NOT AUTHORITATIVE FOR GABAH V2.** This document describes historical GABAH-GAS requirements and implementation. Where it conflicts with `docs/PROJECT-CONTEXT.md`, `docs/v2/PRD.md`, or `docs/v2/DECISIONS.md`, the approved V2 documents take precedence. IT Helpdesk/ticketing is outside GABAH V2 scope; do not implement ticket workflows from this document. Revalidate every retained rule against the V2 source and owner-approved requirements.
+> **V2 ALIGNMENT NOTE — 1 December 2026.** This RBAC guide is subordinate to `docs/v2/PRD.md`, `docs/v2/DECISIONS.md`, and the current implementation truth register. GABAH V2 has no IT Helpdesk/ticketing workflow. Room reservation/documentation may remain an optional lifecycle-controlled module. Verify every authorization rule against PostgreSQL policy, migrations, and tests.
 
 # GABAH — Role-Based Access Control (RBAC) Specification
 
 **Dokumen:** `docs/architecture/RBAC.md`  
-**Sistem:** GABAH (*General Asset, Business & Automated Helpdesk*)  
+**Sistem:** GABAH (*General Asset & Business Administration Hub*)  
 **Organisasi:** PT Food Station Tjipinang Jaya (Perseroda)  
 **Status:** Spesifikasi target Dynamic RBAC; implementasi masih dalam audit dan UAT. Matriks role lama di bawah bukan sumber otorisasi aktif.  
-**Terakhir Diperbarui:** 25 November 2026  
+**Terakhir Diperbarui:** 1 Desember 2026  
 
 ---
 
@@ -36,7 +36,7 @@ GABAH tidak menggunakan sembilan label role lama sebagai daftar role permanen. R
 2. Permission dan scope harus diperiksa pada backend untuk list, detail-by-ID, create, update, delete, approval, export, pencarian, dashboard, dan agregasi.
 3. Frontend hanya menyajikan menu dan aksi sesuai permission efektif; menyembunyikan menu bukan kontrol keamanan.
 4. Beberapa role dinamis dapat diberikan ke satu user. Role tambahan bersifat additive sesuai permission/scope yang ditetapkan, dan tidak boleh hilang akibat siklus persistensi normal.
-5. Profil utama hanya `Karyawan` atau `Admin GABAH`. Fungsi IT, GA, Auditor, Humas, Sekretariat Direksi, ME Admin, dan fungsi lain diberikan melalui assignment Dynamic RBAC; jangan membuat union role primer baru di kode.
+5. Profil utama hanya `Karyawan` atau `Admin GABAH`. Semua fungsi operasional diberikan melalui role kustom dan permission Dynamic RBAC. Nama departemen, jabatan, fungsi, atau akun lama tidak boleh menjadi role bawaan maupun fallback otorisasi. Humas dan Sekretariat Direksi bukan role; kebutuhan dokumentasi dan prioritas reservasi diberikan sebagai permission kepada user/role kustom yang ditunjuk.
 6. Role tidak aktif, user nonaktif, scope tidak dikenal, dan role dinamis tanpa scope harus gagal tertutup (deny-by-default).
 7. Jabatan dan lokasi kerja tidak memberikan permission secara implisit.
 8. Auditor hanya memiliki akses baca yang diberikan secara eksplisit; operasi mutasi harus ditolak di backend.
@@ -51,7 +51,7 @@ Owner domain adalah master fleksibel (misalnya IT, GA, dan domain fungsi lain ya
 
 ### 1.5 Status Implementasi dan Bukti Terkini (25 November 2026)
 
-- Model profil utama yang berlaku tetap hanya **Admin GABAH** dan **Karyawan**. IT, GA, Auditor, Humas, Sekretariat Direksi, ME, dan fungsi lain adalah role/capability tambahan yang ditetapkan melalui Dynamic RBAC. Supply Chain/SC dan PIBC adalah unit/lokasi, bukan profil atau role primer.
+- Model profil utama yang berlaku tetap hanya **Admin GABAH** dan **Karyawan**. Semua fungsi operasional merupakan assignment Dynamic RBAC yang dapat dibuat administrator; tidak ada katalog role fungsi tetap. Humas/Sekretariat Direksi tidak memiliki role template aktif sejak migration 108. Supply Chain/SC dan PIBC adalah lokasi/konteks operasional, bukan role.
 - Implementasi backend telah melalui audit endpoint bertahap dan regression CI; worklog aktif: `docs/progress/GABAH-ENDPOINT-AUTHZ-AUDIT-WORKLOG-2026-11-25.md`.
 - Bukti CI untuk perubahan aplikasi terakhir pada baseline dokumen ini: run `45643550850` (118/118) termasuk typecheck, production build, Docker runtime smoke, PostgreSQL 17 integration, P0 live HTTP security, maintenance lifecycle, notification recipient, dan master-data input integrity.
 - Bukti tersebut membuktikan skenario otomatis yang dijalankan saja. Browser UAT per persona, upgrade rehearsal dari database legacy, backup/restore, staging deploy/rollback, dan business-owner sign-off masih merupakan release gate yang belum dipenuhi.
@@ -59,7 +59,7 @@ Owner domain adalah master fleksibel (misalnya IT, GA, dan domain fungsi lain ya
 
 ### 1.4 Legacy role labels
 
-Profil utama yang boleh disimpan di `users.role` hanya `Admin GABAH` dan `Karyawan`. IT, GA, Auditor, Humas, Sekretariat Direksi, ME Admin, dan fungsi lainnya adalah role/capability tambahan dari Dynamic RBAC. RPC/SC dan PIBC adalah lokasi/unit operasional, bukan role. Migration `048_dynamic_employee_profile_normalization.sql` menormalkan label primer lama menjadi Karyawan, mempertahankan assignment fungsi IT/GA/Auditor/Humas/Sekretariat Direksi sebagai role tambahan, dan menonaktifkan template lokasi `supply_chain`/`pibc`. Jangan mengubah akun produksi secara manual di luar migration yang ditinjau, backup, dan rollback.
+Profil utama yang boleh disimpan di `users.role` hanya `Admin GABAH` dan `Karyawan`. Migration `048_dynamic_employee_profile_normalization.sql` menormalkan label primer lama dan memisahkan atribut pegawai dari otorisasi. Migration `108_retire_humas_sekdir_role_templates.sql` kemudian menghapus template dan assignment role Humas/Sekretariat Direksi dari katalog aktif. Kedua nama fungsi tersebut tidak boleh digunakan sebagai role, role key, profile label, atau fallback otorisasi. Bila tugas dokumentasi atau prioritas reservasi dibutuhkan, administrator memberikan permission terkait melalui role kustom netral atau assignment yang didukung model RBAC. RPC/SC dan PIBC adalah lokasi/konteks operasional, bukan role. Jangan mengubah akun produksi secara manual di luar migration yang ditinjau, backup, dan rollback.
 
 Contract Management tetap domain tersendiri; scope kontrak menggunakan owner domain dan PIC. Vendor category tidak boleh dipakai sebagai pengganti owner domain.
 
@@ -72,9 +72,9 @@ Contract Management tetap domain tersendiri; scope kontrak menggunakan owner dom
 | Super Admin | Global administration sesuai permission | Satu-satunya role dengan hak administrasi global; lindungi Super Admin aktif terakhir |
 | Dynamic role IT | Owner IT lintas lokasi | Assignment tambahan pada profil Karyawan; aksi tetap memerlukan permission dan scope |
 | Dynamic role GA | Owner GA lintas lokasi | Assignment tambahan pada profil Karyawan; IT workstation hanya read-only melalui permission khusus |
-| Karyawan | Fungsi dasar pribadi: aset ditugaskan, permintaan pinjaman, tiket sendiri, reservasi | Role tambahan dapat memberi kapabilitas kerja yang disahkan |
-| Capability Sekretariat Direksi | Ditambahkan pada profil pegawai yang ditugaskan; bukan primary role terpisah | Prioritas/override harus permission khusus dan audit |
-| Capability Humas | Ditambahkan pada profil pegawai yang ditugaskan; bukan primary role terpisah | Detail agenda disamarkan untuk pihak tanpa kewenangan |
+| Karyawan | Fungsi dasar pribadi: aset yang ditugaskan dan permintaan pinjaman; reservasi ruang hanya bila modul aktif dan permission diberikan | Permission tambahan diberikan melalui role kustom, bukan nama jabatan/departemen |
+| Permission dokumentasi | Diberikan kepada user/role kustom yang ditugaskan | Gunakan `room_reservations.documentation.read`; tidak ada role Humas |
+| Permission prioritas reservasi | Diberikan kepada user/role kustom yang ditugaskan | Gunakan `room_reservations.override_priority` dengan audit; tidak ada role Sekretariat Direksi |
 | Dynamic role Auditor | Read-only sesuai grant audit | Assignment tambahan pada profil Karyawan; tidak boleh create/update/delete/approve |
 | Unit/fungsi operasional lain | Kapabilitas sesuai owner domain dan scope yang disahkan | Nama unit/lokasi tidak otomatis menjadi role, owner, atau scope |
 
@@ -88,7 +88,7 @@ Sumber implementasi yang harus ditinjau bersama sebelum perubahan RBAC:
 
 - `server.ts`: route API, middleware autentikasi, `requireRbacPermission`, administrasi role, permission, scope, dan assignment user.
 - `server/rbac-policy.ts`: policy loader, kombinasi role, permission, scope, serta default-deny.
-- `server/services.ts`: domain authorization untuk aset, peminjaman, tiket, maintenance, reservasi, dan domain terkait.
+- `server/services.ts`: domain authorization untuk aset, peminjaman, maintenance, reservasi opsional, kontrak, dan domain terkait; tidak ada layanan tiket/helpdesk.
 - `server/runtime-hardening.ts`: pengamanan runtime dan pembatasan akses record.
 - `server/persistence.ts`: migrasi, bootstrap role, sinkronisasi profil primer, dan persistensi PostgreSQL.
 - `src/navigation/roleNavigation.ts`, `src/components/Sidebar.tsx`, dan `src/App.tsx`: navigasi/route frontend. Kode frontend bukan otoritas keamanan.
@@ -97,28 +97,23 @@ Sumber implementasi yang harus ditinjau bersama sebelum perubahan RBAC:
 
 Setiap perubahan harus memeriksa route, domain service, policy, persistence/migration, API client, UI, dan test yang terdampak. Jangan mengandalkan nomor baris dokumentasi karena kode terus berubah.
 
-## 4. Legacy Seed/Test Accounts (Not an HR Roster or Canonical Role List)
+## 4. UAT Fixture Accounts (Not a Role Catalogue or HR Roster)
 
-> **Status:** Tabel berikut adalah fixture akun/alias dari seed lama untuk kompatibilitas dan pengujian. Nama, jabatan, unit, role primer, dan email harus diverifikasi sebelum digunakan dalam UAT; tabel ini bukan roster HR atau sumber assignment produksi.
+> The following identities are deterministic development/UAT fixtures only. They are not production seed users or a role catalogue. Production bootstrap provisions only the Admin GABAH administrator; real employee accounts and their permissions are managed through approved administration workflows.
 >
-> **SECURITY (CR-02):** Tidak ada password default yang ditulis di dokumentasi.
-> Kredensial awal diprovision dari environment secrets saat boot:
-> `GABAH_INITIAL_ADMIN_PASSWORD` (akun Admin GABAH) dan
-> `GABAH_INITIAL_USER_PASSWORD` (akun non-admin), atau di-generate acak CSPRNG
-> per akun pada mode development (disimpan sekali di file yang di-gitignore).
-> Placeholder dalam tabel di bawah hanyalah penanda, bukan nilai nyata.
+> **SECURITY (CR-02):** Passwords are provisioned from environment secrets and are never written in documentation.
 
-| Peran | Nama Pegawai | Email Kanonikal | Password | Divisi & Jabatan |
-|:---|:---|:---|:---|:---|
-| **Admin GABAH** | Budi Santoso | `admin@foodstation.co.id` | `<INITIAL_ADMIN_PASSWORD>` | IT / Super Administrator |
-| **Karyawan + role IT** | Dani Setiawan | `it.support@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | IT / IT Technical Support |
-| **Karyawan + role GA** | Siti Rahmawati | `ga@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / General Affairs & Sarpras |
-| **Karyawan + role Sekretariat Direksi** | Dewi Anggraini, S.Sos | `sekretariat.direksi@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / Staf Sekretariat Direksi |
-| **Karyawan + role Humas** | Rina Kartika, M.I.Kom | `humas@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / Staf Humas & Protokoler |
-| **Karyawan** | Agus Pratama | `sc.warehouse@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Unit Supply Chain / lokasi RPC/SC |
-| **Karyawan** | Bambang Hermawan | `pibc.admin@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Unit PIBC / lokasi PIBC |
-| **Karyawan** | Hendra Wijaya | `hendra.w@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Komersial / Staf Komersial |
-| **Karyawan + role Auditor** | Maya Indriani, SE, Ak, CA | `auditor@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Audit / Auditor Internal (SPI) |
+| UAT fixture profile | Name | Fixture email | Permission/assignment note |
+|:---|:---|:---|:---|
+| **Admin GABAH** | Budi Santoso | `admin@foodstation.co.id` | Bootstrap administrator; Superadmin authority comes from Dynamic RBAC |
+| **Karyawan** | Dani Setiawan | `it.support@foodstation.co.id` | UAT example with IT-related permission assignment |
+| **Karyawan** | Siti Rahmawati | `ga@foodstation.co.id` | UAT example with GA-related permission assignment |
+| **Karyawan** | Agus Pratama | `sc.warehouse@foodstation.co.id` | RPC location fixture; no implied role or permission |
+| **Karyawan** | Bambang Hermawan | `pibc.admin@foodstation.co.id` | PIBC location fixture; no implied role or permission |
+| **Karyawan** | Hendra Wijaya | `hendra.w@foodstation.co.id` | Ordinary employee fixture; grants are assigned per test |
+| **Karyawan** | Maya Indriani, SE, Ak, CA | `auditor@foodstation.co.id` | UAT example with read-only audit permission assignment |
+| **Karyawan** | Anisa Putri, S.Ak | `anisa.putri@foodstation.co.id` | Ordinary employee fixture; grants are assigned per test |
+
 
 ---
 
@@ -186,5 +181,5 @@ Setiap perubahan harus memeriksa route, domain service, policy, persistence/migr
   is handled according to the policy resolver. Role without assignment/scope
   fails closed. File-store development fallback is compatibility-only and is
   not evidence of production PostgreSQL authorization.
-- Migration `016` adalah seed kompatibilitas historis, bukan katalog role primer. `users.role` hanya berisi Admin GABAH atau Karyawan; role fungsi IT/GA/Auditor/Humas/Sekretariat Direksi ditetapkan sebagai assignment tambahan. Migration `048` menonaktifkan role lokasi `supply_chain` dan `pibc`. Jangan membuat primary role baru berdasarkan nama unit, lokasi, atau jabatan.
+- Migration `016` adalah seed kompatibilitas historis, bukan katalog role primer. `users.role` hanya berisi Admin GABAH atau Karyawan. Migration `048` menormalkan profil dan menonaktifkan role lokasi `supply_chain`/`pibc`; migration `108` menghapus template serta assignment Humas/Sekretariat Direksi. Semua akses operasional berikutnya harus melalui role kustom dan permission eksplisit. Jangan membuat primary role baru berdasarkan nama unit, lokasi, departemen, atau jabatan.
 
