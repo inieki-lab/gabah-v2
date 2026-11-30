@@ -8,7 +8,7 @@ assert.ok(allowed.includes("loan.borrower_id === actor.id"), 'borrower must see 
 assert.ok(allowed.includes("GabahDomainService.canOperateLoan(loan, actor, 'loans.return')"), 'custodian remains permission+scope checked');
 assert.ok(!allowed.includes("hasRbacPermission(String(actor.id), 'loans.return')"), 'borrower action not gated by custodian permission');
 const routeStart = source.indexOf("app.post('/api/loans/:id/return'");
-const routeEnd = source.indexOf('// Helpdesk Tickets', routeStart);
+const routeEnd = source.indexOf('\n  app.', routeStart + 10);
 assert.ok(routeStart >= 0 && routeEnd > routeStart);
 const route = source.slice(routeStart, routeEnd);
 assert.ok(route.includes('requestedLoan.borrower_id === actor.id'));
