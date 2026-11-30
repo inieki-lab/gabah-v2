@@ -238,6 +238,19 @@ function hydrateDbFromState(state: any): void {
   );
   if (Array.isArray(state.locations) && state.locations.length > 0) db.locations = state.locations;
   if (Array.isArray(state.divisions) && state.divisions.length > 0) db.divisions = state.divisions;
+  // SC and PIBC remain as legacy FK references only; office locations are
+  // stored independently in officeLocations and must never be active divisions.
+  const LOCATION_ONLY_DIVISION_LABELS: Record<string, string> = {
+    SC: 'RPC/SC (legacy location reference)',
+    PIBC: 'PIBC (legacy location reference)',
+  };
+  for (const division of db.divisions || []) {
+    const code = String(division.code || '').trim().toUpperCase();
+    if (LOCATION_ONLY_DIVISION_LABELS[code]) {
+      division.name = LOCATION_ONLY_DIVISION_LABELS[code];
+      division.is_active = false;
+    }
+  }
 
   // =========================
   // ORG-MODEL migration (aman, idempoten):
@@ -267,10 +280,10 @@ function hydrateDbFromState(state: any): void {
     { id: 'UNIT-IT-MIS', name: 'IT & MIS', division_code: 'IT', is_active: true },
     { id: 'UNIT-GA-SARPRAS', name: 'GA / Sarpras', division_code: 'GA', is_active: true },
     { id: 'UNIT-GA-UMUM', name: 'GA / Urus Rumah Tangga', division_code: 'GA', is_active: true },
-    { id: 'UNIT-SC', name: 'RPC', division_code: 'SC', is_active: true },
-    { id: 'UNIT-PIBC', name: 'PIBC', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME)', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PANGSUB', name: 'Pangsub', division_code: 'SC', is_active: true },
+    { id: 'UNIT-SC', name: 'RPC (legacy location reference)', division_code: 'SC', is_active: false },
+    { id: 'UNIT-PIBC', name: 'PIBC (legacy location reference)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME) (legacy mapping required)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PANGSUB', name: 'Pangsub (legacy location reference)', division_code: 'SC', is_active: false },
     { id: 'UNIT-AUDIT', name: 'Satuan Pengawas Internal', division_code: 'Audit', is_active: true },
   ];
   const stateOrgUnits = Array.isArray(state.orgUnits) ? state.orgUnits : [];
@@ -278,6 +291,15 @@ function hydrateDbFromState(state: any): void {
     const existing = stateOrgUnits.find((u: any) => u && u.id === def.id);
     return existing ? { ...def, ...existing } : { ...def };
   }).concat(stateOrgUnits.filter((u: any) => u && !DEFAULT_ORG_UNITS.some(d => d.id === u.id)) as any[]);
+  // Existing file-store snapshots may still carry these location placeholders
+  // as active units. Preserve IDs and user references, but retire them from
+  // new assignment until a real organizational-unit mapping is approved.
+  const LOCATION_ONLY_LEGACY_UNIT_IDS = new Set(['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB']);
+  for (const unit of db.orgUnits || []) {
+    if (LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase())) {
+      unit.is_active = false;
+    }
+  }
 
   const DEFAULT_OFFICE_LOCATIONS = [
     { id: 'OFF-KP', name: 'HO', is_active: true },
