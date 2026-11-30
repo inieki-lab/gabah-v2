@@ -57,12 +57,9 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const hasKnowledgePermission = (permission: string) => !isReadOnly && (isSuperAdmin
     || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : GabahService.hasLegacyCapability(currentUser, 'it') || GabahService.hasLegacyCapability(currentUser, 'ga')));
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission))));
   const canCreate = hasKnowledgePermission('knowledge.create');
-  const canVote = !isReadOnly && (isSuperAdmin || (hasPermissionMetadata
-    ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes('knowledge.vote')
-    : true));
+  const canVote = hasKnowledgePermission('knowledge.vote');
   const canUpdate = hasKnowledgePermission('knowledge.update');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);

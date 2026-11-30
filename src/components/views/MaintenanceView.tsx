@@ -62,12 +62,13 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   });
 
   const hasPermissionMetadata = Array.isArray(currentUser?.permission_keys);
-  const canManage = currentUser?.is_superadmin === true
+  const isReadOnly = GabahService.isReadOnly(currentUser);
+  const isSuperAdmin = currentUser?.is_superadmin === true
     || currentUser?.role_keys?.includes('superadmin') === true
-    || currentUser?.permission_keys?.includes('*') === true
-    || (hasPermissionMetadata
-      ? currentUser!.permission_keys!.some(key => ['maintenances.create', 'maintenances.update'].includes(key))
-      : currentUser?.role === 'Admin GABAH' || ['IT', 'GA'].includes(currentUser?.role || '') || ['it', 'ga'].some(key => currentUser?.role_keys?.includes(key) === true));
+    || (!hasPermissionMetadata && currentUser?.role === 'Admin GABAH');
+  const canManage = !!currentUser && !isReadOnly && (isSuperAdmin
+    || (hasPermissionMetadata && (currentUser!.permission_keys!.includes('*')
+      || currentUser!.permission_keys!.some(key => ['maintenances.create', 'maintenances.update'].includes(key)))));
 
   // Filtered schedules
   const filteredSchedules = schedules.filter((sch) => {
