@@ -36,7 +36,13 @@ Issue [#6](https://github.com/inieki-lab/gabah-v2/issues/6) tracks decommissioni
 
 ## Repository / branch governance observation
 
-The repository default branch currently reports as `phase1/foundation-sync`; `main` points to the same initial foundation commit. Several open PRs are stacked on different base branches (#2 on `main`, #3 on `sync-All-into-foundation`, #4 on #3's branch, and #5 on #4's branch). Do not merge or retarget these blindly; first reconcile their ancestry and runtime dependencies.
+The repository default branch currently reports as `phase1/foundation-sync`; `main` points to the same initial foundation commit (`4e8159b26832`). GitHub compare evidence confirms:
+- `fix/runtime-entrypoint-recovery` (PR #2 head `2423bdeb80ba`) is an ancestor of `sync-All-into-foundation` (17 commits ahead, 0 behind), so the runtime recovery is included in the foundation line.
+- `fix/core-foundation-no-ticketing` (PR #3 head `33189314b9a9`) descends from the runtime-recovery commit (207 commits ahead, 0 behind).
+- PR #3 targets `sync-All-into-foundation`; PR #4 targets PR #3's branch; PR #5 targets PR #4's branch. These are intentionally stacked changes, not independent release-ready branches.
+- The initial `main` and `phase1/foundation-sync` refs currently point to the same foundation commit. The repository default is still `phase1/foundation-sync`.
+
+Do not merge or retarget the stack blindly. Preserve the dependency order, verify each exact head, and obtain product-owner approval before moving changes into the production branch.
 
 ## Next work
 
