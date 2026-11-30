@@ -33,7 +33,9 @@ assert.match(migration, /UPDATE gabah_permissions[\s\S]*permission_key LIKE 'tic
 assert.doesNotMatch(migration, /DELETE FROM\s+(tickets|gabah_permissions|gabah_modules)/i, 'Decommissioning must preserve legacy records and catalog history');
 
 const persistence = read('server/persistence.ts');
-assert.match(persistence, /INSERT INTO tickets/i, 'Legacy ticket records must remain preservable during database compatibility/migration');
+assert.match(persistence, /tickets:\s*db\.tickets/, 'Legacy ticket records remain in compatibility snapshots');
+assert.doesNotMatch(persistence, /INSERT INTO tickets|UPDATE tickets/i, 'V2 persistence must not mutate legacy ticket records');
+assert.doesNotMatch(persistence, /Ticket category normalization/i, 'V2 boot must not rewrite legacy ticket records');
 const seed = read('server/db.ts');
 assert.doesNotMatch(seed, /Seed Tickets|TKT-2026-000[0-9]/i, 'V2 must not create fake ticket records at bootstrap');
 
