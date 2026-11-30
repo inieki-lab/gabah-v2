@@ -20,7 +20,7 @@ export type AppNavTab =
  * permission contract returned by the backend.
  */
 export const CORE_NAVIGATION_TABS: readonly AppNavTab[] = [
-  'dashboard', 'my_assets', 'loans', 'tickets', 'knowledge',
+  'dashboard', 'my_assets', 'loans', 'knowledge',
 ];
 
 export function isCoreNavigationTab(tab: AppNavTab): boolean {
@@ -63,7 +63,6 @@ export function isSuperadminNavigationAllowed(
 const OPERATIONAL_NAVIGATION_PERMISSIONS: readonly string[] = [
   'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign', 'assets.move', 'assets.lifecycle',
   'loans.approve', 'loans.reject', 'loans.handover', 'loans.return',
-  'tickets.assign', 'tickets.update',
   'maintenances.create', 'maintenances.update',
   'room_reservations.approve', 'room_reservations.reject',
   'meeting_rooms.update', 'meeting_types.manage', 'meeting_facilities.manage',
@@ -90,7 +89,7 @@ export function isStaffNavigationPersona(
 }
 
 const DEFAULT_NAV_TAB_ORDER: readonly AppNavTab[] = [
-  'dashboard', 'my_assets', 'tickets', 'loans', 'meeting_rooms', 'assets',
+  'dashboard', 'my_assets', 'loans', 'meeting_rooms', 'assets',
   'maintenance', 'contracts', 'vendors', 'licenses', 'knowledge', 'reports',
 ];
 
@@ -117,7 +116,7 @@ export function isNavTabAllowedForRole(
   tab: AppNavTab,
   permissionKeys?: readonly string[],
 ): boolean {
-  if (!role) return false;
+  if (!role || tab === 'tickets') return false;
   if (permissionKeys !== undefined) {
     if (permissionKeys.includes('*')) return true;
     const required = NAV_TAB_PERMISSIONS[tab];
@@ -127,7 +126,7 @@ export function isNavTabAllowedForRole(
     }
     if (tab === 'licenses') return required.every(key => permissionKeys.includes(key));
     if (tab === 'reports') return permissionKeys.includes('reports.read')
-      && ['assets.read', 'loans.read', 'tickets.read', 'maintenances.read'].some(key => permissionKeys.includes(key));
+      && ['assets.read', 'loans.read', 'maintenances.read'].some(key => permissionKeys.includes(key));
     if (tab === 'assets') {
       return permissionKeys.includes('assets.read')
         && (permissionKeys.includes('assets.catalog.read') || permissionKeys.includes('assets.audit.read'));
