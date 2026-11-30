@@ -171,7 +171,7 @@ jobs:
         run: npm run build
 
       - name: Build production Docker image
-        run: docker build --tag gabah-gas:ci .
+        run: docker build --tag gabah-v2:ci .
 
       - name: Validate Docker runtime smoke script
         run: bash -n scripts/docker-runtime-smoke.sh
