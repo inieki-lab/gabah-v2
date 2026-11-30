@@ -34,3 +34,6 @@
 1. Run exact-head CI for this branch and confirm the corrected asset-scope assertion passes.
 2. Continue through remaining CI checks; fix actual failures only after inspecting source and logs.
 3. Keep PR #3 draft until exact-head CI, clean/upgrade PostgreSQL verification, and persona UAT are evidenced.
+
+
+CI #184 confirmed the HeaderNavbar ticket wording was gone, then found one more stale tooltip in `ReportsView.tsx` claiming tickets were attributed through assets. The tooltip now describes only the asset-owner division filter. Exact-head CI after this copy cleanup is pending.
