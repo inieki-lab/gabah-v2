@@ -46,7 +46,7 @@ const handoverStart = server.indexOf('static handoverLoan(');
 const returnStart = server.indexOf('static returnLoan(', handoverStart);
 const handoverService = server.slice(handoverStart, returnStart);
 assert.ok(handoverService.includes("handoverNotes.includes('\\u0000')") && handoverService.includes('handoverNotes.length > 2000'), 'handover notes are bounded and reject NUL');
-const ticketStart = server.indexOf('static createTicket(', returnStart);
+const ticketStart = server.indexOf('\n  /**', returnStart + 10);
 const returnService = server.slice(returnStart, ticketStart);
 assert.ok(returnService.includes("returnNotes.includes('\\u0000')") && returnService.includes('returnNotes.length > 2000'), 'return notes are bounded and reject NUL');
 
