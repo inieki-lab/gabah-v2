@@ -25,6 +25,12 @@ assert.doesNotMatch(navigation, /\| 'tickets'|tickets:\s*\['tickets\.read'\]/, '
 assert.doesNotMatch(navigation, /'tickets',\s*'knowledge'/, 'Ticket page must not be part of core navigation');
 
 const server = read('server.ts');
+const runtimeHardening = read('server/runtime-hardening.ts');
+const domainServices = read('server/services.ts');
+const numbering = read('server/numbering.ts');
+assert.doesNotMatch(runtimeHardening, /canManageTicket|\/api\/tickets|link_type === 'ticket'/i, 'Security middleware must not authorize or expose ticket routes');
+assert.doesNotMatch(domainServices, /createTicket|sla_breach|sla_warning|tickets\.create/i, 'V2 domain services must not create tickets or generate ticket SLA attention');
+assert.doesNotMatch(numbering, /generateTicketNumber|ticketSeq/i, 'V2 numbering must not generate ticket identifiers');
 assert.doesNotMatch(server, /\/api\/tickets|tickets\.(read|create|update|assign)/i, 'Active backend runtime must not expose ticket routes or permissions');
 
 const app = read('src/App.tsx');
