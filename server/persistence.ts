@@ -26,12 +26,11 @@ function canonicalUsersForCurrentMode() {
 
 /**
  * SECURITY (CR-02): initial canonical-account passwords are provisioned from
- * environment secrets — never hardcoded. The Admin GABAH bootstrap account
- * requires GABAH_INITIAL_ADMIN_PASSWORD; all other canonical accounts use
- * GABAH_INITIAL_USER_PASSWORD. When neither is set (development only), each
- * account receives a unique, CSPRNG-generated random password that is written
- * once to a Git-ignored file so the first interactive login remains possible.
- * The generated values are NEVER embedded in source code or committed files.
+ * environment secrets — never hardcoded. Production provisions only the Admin
+ * GABAH bootstrap account from GABAH_INITIAL_ADMIN_PASSWORD. Development/test/
+ * UAT may also provision synthetic persona fixtures; when no explicit password
+ * is configured in development, each fixture receives a unique CSPRNG password
+ * written once to a Git-ignored file. Generated values are never committed.
  */
 export function provisionCanonicalUserPasswords(): void {
   const adminPass = process.env.GABAH_INITIAL_ADMIN_PASSWORD;
