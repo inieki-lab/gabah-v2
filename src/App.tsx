@@ -454,65 +454,12 @@ export default function App() {
     setSelectedAssetForBast(ast);
   };
 
-  // 8. Create Ticket (SLA Engine Server-Side)
-  const handleCreateTicket = async (data: {
-    title: string;
-    description: string;
-    category: AssetCategoryType;
-    priority: TicketPriority;
-    related_asset_id?: string;
-  }) => {
-    try {
-      const newTicket = await gabahApi.createTicket({
-        title: data.title,
-        description: data.description,
-        category: data.category,
-        priority: data.priority,
-        related_asset_id: data.related_asset_id,
-        contract_id: linkedTicketContractId,
-      });
-
-      showToast(`Tiket ${newTicket.ticket_number} berhasil dibuat! Target SLA: ${newTicket.sla_hours} jam.`);
-      setIsCreateTicketModalOpen(false);
-      setPreselectedTicketAssetId(undefined);
-      await refreshData();
-    } catch (err: any) {
-      showToast(err.message || 'Gagal membuat tiket', 'warning');
-    }
-  };
-
-  // 9. Update Ticket Status
-  const handleUpdateTicketStatus = async (ticketId: string, status: TicketStatus, notes?: string) => {
-    try {
-      const updated = await gabahApi.updateTicketStatus(ticketId, status, notes);
-      showToast(`Tiket ${updated.ticket_number} diperbarui ke status: ${status}.`);
-      await refreshData();
-    } catch (err: any) {
-      showToast(err.message || 'Gagal memperbarui status tiket', 'warning');
-    }
-  };
-
-  const handleUpdateTicketAssignment = async (ticketId: string, assignedAgentId: string | null) => {
-    const updated = await gabahApi.updateTicketAssignment(ticketId, assignedAgentId);
-    showToast(assignedAgentId
-      ? `Tiket ${updated.ticket_number} berhasil ditugaskan kepada ${updated.assigned_agent_name}.`
-      : `Penugasan tiket ${updated.ticket_number} dilepas.`);
-    await refreshData();
-  };
-
   // 10b. Contract Management (separate domain)
   const handleCreateContract = async (payload: any) => {
     const created = await gabahApi.createContract(payload);
     showToast(`Kontrak ${created.contract_number} berhasil didaftarkan.`);
     await refreshData();
     return created;
-  };
-
-  const handleCreateLinkedTicket = (contract: Contract) => {
-    setContractForLinkedTicket(contract);
-    setLinkedTicketContractId(contract.id);
-    setPreselectedTicketAssetId(undefined);
-    setIsCreateTicketModalOpen(true);
   };
 
   // 10. Meeting Rooms Operations
@@ -604,13 +551,10 @@ export default function App() {
   // permission + module-specific data scope. Do not apply a second, stale
   // role-name filter in the browser: a Karyawan may hold additional job roles.
   const pendingLoans = loans.filter(l => l.status === 'pending');
-  const visibleTickets = currentUser ? tickets : [];
   const visibleAssets = currentUser ? assets : [];
   const visibleLoans = currentUser ? loans : [];
   const visibleMaintenanceSchedules = currentUser ? maintenanceSchedules : [];
   const visibleContracts = currentUser ? contracts : [];
-  const urgentTickets = visibleTickets.filter(t => t.priority === 'urgent' && t.status !== 'resolved' && t.status !== 'closed');
-  const openTickets = visibleTickets.filter(t => t.status === 'open' || t.status === 'in_progress');
   const pendingReservations = roomReservations.filter(r => r.status === 'pending_approval');
 
   if (viewMode === 'landing') {
