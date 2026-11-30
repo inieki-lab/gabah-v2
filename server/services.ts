@@ -34,7 +34,7 @@ export function isNonLoanableInfrastructureAsset(asset: Partial<ServerAsset> & R
 
 interface AssetScopeSpec { type: string; value: string | null }
 
-function hasRoomPermission(actor: ServerUser, permissionKey: string, _legacyRole?: string | string[]): boolean {
+function hasRoomPermission(actor: ServerUser, permissionKey: string): boolean {
   if (isReadOnlyActor(actor)) return false;
   if (isSuperadminActor(actor)) return true;
   if (isPostgresPersistenceActive()) return hasRbacPermission(String(actor.id), permissionKey);
@@ -1772,7 +1772,7 @@ export class GabahDomainService {
   }
 
   static async approveRoomReservation(reservationId: string, actor: ServerUser): Promise<ServerRoomReservation> {
-    if (!hasRoomPermission(actor, 'room_reservations.approve', 'GA')) {
+    if (!hasRoomPermission(actor, 'room_reservations.approve')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission room_reservations.approve.'), { statusCode: 403 });
     }
 
@@ -1844,7 +1844,7 @@ export class GabahDomainService {
   }
 
   static async rejectRoomReservation(reservationId: string, reason: string, actor: ServerUser): Promise<ServerRoomReservation> {
-    if (!hasRoomPermission(actor, 'room_reservations.reject', 'GA')) {
+    if (!hasRoomPermission(actor, 'room_reservations.reject')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission room_reservations.reject.'), { statusCode: 403 });
     }
 
@@ -1879,7 +1879,7 @@ export class GabahDomainService {
     const reservation = (db.roomReservations || []).find(r => r.id === reservationId);
     if (!reservation) throw new Error('Reservasi tidak ditemukan.');
 
-    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkin', 'GA')) {
+    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkin')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission check-in untuk reservasi ini.'), { statusCode: 403 });
     }
     if (reservation.status !== 'approved') {
@@ -1905,7 +1905,7 @@ export class GabahDomainService {
     const reservation = (db.roomReservations || []).find(r => r.id === reservationId);
     if (!reservation) throw new Error('Reservasi tidak ditemukan.');
 
-    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkout', 'GA')) {
+    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.checkout')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission check-out untuk reservasi ini.'), { statusCode: 403 });
     }
     if (reservation.status !== 'in_use') {
@@ -1931,7 +1931,7 @@ export class GabahDomainService {
     const reservation = (db.roomReservations || []).find(r => r.id === reservationId);
     if (!reservation) throw new Error('Reservasi tidak ditemukan.');
 
-    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.cancel', 'GA')) {
+    if (reservation.organizer_id !== actor.id && !hasRoomPermission(actor, 'room_reservations.cancel')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission membatalkan reservasi ini.'), { statusCode: 403 });
     }
     if (!['pending_approval', 'approved'].includes(reservation.status)) {
@@ -1952,7 +1952,7 @@ export class GabahDomainService {
   }
 
   static async updateMeetingRoom(roomId: string, updates: Partial<ServerMeetingRoom>, actor: ServerUser): Promise<ServerMeetingRoom> {
-    if (!hasRoomPermission(actor, 'meeting_rooms.update', 'GA')) {
+    if (!hasRoomPermission(actor, 'meeting_rooms.update')) {
       throw Object.assign(new Error('Akses ditolak: tidak memiliki permission meeting_rooms.update.'), { statusCode: 403 });
     }
 
@@ -1982,7 +1982,7 @@ export class GabahDomainService {
   }
 
   static async createMeetingType(payload: Partial<ServerMeetingType>, actor: ServerUser): Promise<ServerMeetingType> {
-    if (!hasRoomPermission(actor, 'meeting_types.manage', ['GA'])) {
+    if (!hasRoomPermission(actor, 'meeting_types.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_types.manage tidak diberikan.'), { statusCode: 403 });
     }
     if (!payload.name || !payload.name.trim()) throw new Error('Nama tipe rapat wajib diisi.');
@@ -2004,7 +2004,7 @@ export class GabahDomainService {
   }
 
   static async updateMeetingType(id: string, payload: Partial<ServerMeetingType>, actor: ServerUser): Promise<ServerMeetingType> {
-    if (!hasRoomPermission(actor, 'meeting_types.manage', ['GA'])) {
+    if (!hasRoomPermission(actor, 'meeting_types.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_types.manage tidak diberikan.'), { statusCode: 403 });
     }
     const item = (db.meetingTypes || []).find(m => m.id === id);
@@ -2021,7 +2021,7 @@ export class GabahDomainService {
   }
 
   static async deleteMeetingType(id: string, actor: ServerUser): Promise<{ success: boolean }> {
-    if (!hasRoomPermission(actor, 'meeting_types.manage', ['GA'])) {
+    if (!hasRoomPermission(actor, 'meeting_types.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_types.manage tidak diberikan.'), { statusCode: 403 });
     }
     const idx = (db.meetingTypes || []).findIndex(m => m.id === id);
@@ -2040,7 +2040,7 @@ export class GabahDomainService {
   }
 
   static async createMeetingFacility(payload: Partial<ServerMeetingFacility>, actor: ServerUser): Promise<ServerMeetingFacility> {
-    if (!hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])) {
+    if (!hasRoomPermission(actor, 'meeting_facilities.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_facilities.manage tidak diberikan.'), { statusCode: 403 });
     }
     if (!payload.name || !payload.name.trim()) throw new Error('Nama fasilitas wajib diisi.');
@@ -2061,7 +2061,7 @@ export class GabahDomainService {
   }
 
   static async updateMeetingFacility(id: string, payload: Partial<ServerMeetingFacility>, actor: ServerUser): Promise<ServerMeetingFacility> {
-    if (!hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])) {
+    if (!hasRoomPermission(actor, 'meeting_facilities.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_facilities.manage tidak diberikan.'), { statusCode: 403 });
     }
     const item = (db.meetingFacilities || []).find(f => f.id === id);
@@ -2077,7 +2077,7 @@ export class GabahDomainService {
   }
 
   static async deleteMeetingFacility(id: string, actor: ServerUser): Promise<{ success: boolean }> {
-    if (!hasRoomPermission(actor, 'meeting_facilities.manage', ['GA', 'IT'])) {
+    if (!hasRoomPermission(actor, 'meeting_facilities.manage')) {
       throw Object.assign(new Error('Akses ditolak: permission meeting_facilities.manage tidak diberikan.'), { statusCode: 403 });
     }
     const idx = (db.meetingFacilities || []).findIndex(f => f.id === id);
