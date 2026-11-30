@@ -476,11 +476,17 @@ async function ensureNormalizedSchema(): Promise<void> {
  * paths still explicitly recognize Admin GABAH.
  */
 function ensureCanonicalAdministrator(): void {
-  const legacy = db.users.find(u => u.id === 'USR-01');
-  if (legacy) {
-    (legacy as any).role = 'Admin GABAH';
-    (legacy as any).role_label = 'Admin GABAH';
+  const canonicalAdmin = CANONICAL_USERS.find(user => user.role === 'Admin GABAH');
+  if (!canonicalAdmin) throw new Error('Canonical Admin GABAH bootstrap profile is missing.');
+  let administrator = db.users.find(user =>
+    user.id === canonicalAdmin.id || user.email?.toLowerCase() === canonicalAdmin.email.toLowerCase()
+  ) || db.users.find(user => user.role === 'Admin GABAH');
+  if (!administrator) {
+    administrator = { ...canonicalAdmin, authVersion: 1 } as any;
+    db.users.push(administrator);
   }
+  administrator.role = 'Admin GABAH';
+  administrator.role_label = 'Admin GABAH';
 }
 
 async function backfillNormalizedTables(existingClient?: PoolClient): Promise<void> {
