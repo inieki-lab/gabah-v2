@@ -1122,6 +1122,11 @@ async function startServer() {
         return res.status(403).json({ success: false, message: 'Hanya Admin GABAH yang berwenang mengimpor data pegawai.' });
       }
 
+      await withLastSuperadminGuard(async () => {
+      if (isPostgresPersistenceActive() && !(await isActiveSuperadminInDatabase(actor.id))) {
+        return res.status(403).json({ success: false, message: 'Assignment Superadmin Anda sudah tidak aktif.' });
+      }
+
       const rows: any[] = Array.isArray(req.body?.users) ? req.body.users : [];
       if (rows.length === 0) {
         return res.status(400).json({ success: false, message: 'Tidak ada baris data pegawai untuk diimpor.' });
@@ -1129,6 +1134,13 @@ async function startServer() {
       if (rows.length > 500) {
         return res.status(400).json({ success: false, message: 'Maksimal 500 baris per impor. Pisahkan menjadi beberapa berkas.' });
       }
+
+      // Snapshot allows a safe rollback if this batch would remove the final
+      // effective Superadmin. Session revocation is deferred until after the guard.
+      const usersBeforeImport = db.users.map(user => ({ ...user }));
+      const auditLogsBeforeImport = db.auditLogs.slice();
+      const superadminDemotionCandidates = new Set<string>();
+      const usersToRevokeSessions = new Set<string>();
 
       const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];
       const roleLabels: Record<string, string> = {
@@ -1197,10 +1209,13 @@ async function startServer() {
           // UPDATE profil; perubahan role utama adalah perubahan privilege dan
           // harus membatalkan seluruh sesi lama.
           const previousPrimaryRole = existing.role;
+          if (existing.is_active && previousPrimaryRole === 'Admin GABAH' && role !== 'Admin GABAH') {
+            superadminDemotionCandidates.add(existing.id);
+          }
           existing.name = name;
           existing.role = role as ServerUser['role'];
           if (previousPrimaryRole !== existing.role) {
-            revokeUserSessions(existing.id);
+            usersToRevokeSessions.add(existing.id);
           }
           const existingFunctionLabel = String(existing.role_label || '').trim();
           (existing as any).role_label = existingFunctionLabel
@@ -1259,6 +1274,35 @@ async function startServer() {
         }
       }
 
+      if (superadminDemotionCandidates.size > 0) {
+        let effectiveDemotions = 0;
+        if (isPostgresPersistenceActive()) {
+          const activeCount = await countActiveSuperadminsInDatabase();
+          for (const userId of superadminDemotionCandidates) {
+            if (await isActiveSuperadminInDatabase(userId)) effectiveDemotions++;
+          }
+          if (effectiveDemotions > 0 && activeCount - effectiveDemotions < 1) {
+            db.users.splice(0, db.users.length, ...usersBeforeImport);
+            db.auditLogs.splice(0, db.auditLogs.length, ...auditLogsBeforeImport);
+            return res.status(409).json({ success: false, message: 'Impor dibatalkan: perubahan profil akan menghilangkan Superadmin aktif terakhir. Tetapkan Superadmin pengganti terlebih dahulu.' });
+          }
+        } else {
+          const originalUsersById = new Map(usersBeforeImport.map(user => [user.id, user]));
+          for (const userId of superadminDemotionCandidates) {
+            const originalUser = originalUsersById.get(userId);
+            if (originalUser?.is_active && isSuperadminActor(originalUser)) effectiveDemotions++;
+          }
+          const activeCountAfterImport = db.users.filter(user => user.is_active && isSuperadminActor(user)).length;
+          if (effectiveDemotions > 0 && activeCountAfterImport < 1) {
+            db.users.splice(0, db.users.length, ...usersBeforeImport);
+            db.auditLogs.splice(0, db.auditLogs.length, ...auditLogsBeforeImport);
+            return res.status(409).json({ success: false, message: 'Impor dibatalkan: perubahan profil akan menghilangkan Superadmin aktif terakhir. Tetapkan Superadmin pengganti terlebih dahulu.' });
+          }
+        }
+      }
+
+      for (const userId of usersToRevokeSessions) revokeUserSessions(userId);
+
       if (created > 0 || updated > 0) {
         if (!(await persistBeforeSuccess(req, res))) return;
         await syncPrimaryRbacRoles(importedUsers.map(user => ({ id: user.id, role: user.role })));
@@ -1275,6 +1319,7 @@ async function startServer() {
           warnings: warnings.slice(0, 50),
           users: importedUsers.map(u => sanitizeUser(u, { includeTelegramChatId: true })),
         },
+      });
       });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
