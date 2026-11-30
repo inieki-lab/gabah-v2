@@ -86,16 +86,14 @@ assert.equal(filterContractsForRole(contracts, { ...user, role: 'Auditor' } as U
 
 console.log('Role dashboard scope: PASS (division, personal, maintenance, contract, and exact identity scopes)');
 
-// A Superadmin's wildcard permissions must not turn the dashboard into a Humas/Sekdir persona.
+// Dashboard behavior is permission-driven; department/function labels never create personas.
 const dashboardSource = readFileSync('src/components/views/DashboardView.tsx', 'utf8');
-assert.match(dashboardSource, /const isHumas = !isSuperAdmin && hasEffectivePermission/);
-assert.match(dashboardSource, /const isSekdir = !isSuperAdmin && hasEffectivePermission/);
-// A Superadmin's wildcard permissions must not turn the dashboard into a
-// Humas/Sekdir persona, and the role description must be the admin role
-// description (the roleDescriptions lookup is no longer carried through
-// DashboardView).
+assert.match(dashboardSource, /const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission\('room_reservations\.documentation\.read'\)/);
+assert.doesNotMatch(dashboardSource, /const isHumas|const isSekdir|\['Humas'\]|\['Sekretaris Direksi'\]/);
+// A Superadmin's wildcard permissions must not override the system-wide admin
+// dashboard description (the roleDescriptions lookup is not used).
 assert.match(dashboardSource, /: isSuperAdmin\s*\? adminDescription/);
-console.log('Superadmin dashboard persona: PASS (global dashboard is not overridden by Humas/Sekdir wildcard permissions)');
+console.log('Dashboard persona: PASS (dynamic permissions do not create department-specific roles)');
 
 // Employee dashboard empty states must not expose create actions without effective permissions.
 assert.match(dashboardSource, /\{canCreateLoan && \([\s\S]*?Ajukan Peminjaman Sekarang[\s\S]*?\)\}/);
