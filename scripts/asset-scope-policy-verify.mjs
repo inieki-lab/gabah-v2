@@ -6,6 +6,7 @@ const hardening = read('server/runtime-hardening.ts');
 const policy = read('server/rbac-policy.ts');
 const migration = read('server/migrations/021_dynamic_rbac_ga_it_workstation_read.sql');
 const branchMigration = read('server/migrations/026_map_branch_accounts_to_employee_location.sql');
+const locationDivisionMigration = read('server/migrations/107_retire_location_only_division_codes.sql');
 const server = read('server.ts');
 const hardeningSource = read('server/runtime-hardening.ts');
 const persistence = read('server/persistence.ts');
@@ -36,6 +37,12 @@ const checks = [
 
 
   ['Assignment BAST action is hidden when asset edit authority is absent', /onOpenBastModal && canEditThisAsset && \(asset\.assigned_to \|\| selectedUserId\)/.test(assetEditUi)],
+  ['Legacy SC/PIBC division rows are retained but inactive', /code: 'SC', name: 'RPC\/SC \(legacy location reference\)', is_active: false/.test(dbSeed) && /code: 'PIBC', name: 'PIBC \(legacy location reference\)', is_active: false/.test(dbSeed)],
+  ['V2 division registry exposes only active non-location divisions', /const activeDivisions = \(db\.divisions \|\| \[\]\)\.filter\(d => d\.is_active !== false[\s\S]*LOCATION_ONLY_LEGACY_DIVISION_CODES\.has/.test(server)],
+  ['SC/PIBC legacy division codes cannot be created, edited or deleted', /LOCATION_ONLY_LEGACY_DIVISION_CODES\.has\(normCode\)/.test(server) && (server.match(/LOCATION_ONLY_LEGACY_DIVISION_CODES\.has\(code\)/g) || []).length >= 2],
+  ['New user profiles cannot assign location-only codes as divisions', /LOCATION_ONLY_LEGACY_DIVISION_CODES\.has\(String\(normalizedDivision\)\.trim\(\)\.toUpperCase\(\)\)/.test(server)],
+  ['Bulk import preserves legacy division history only for existing users and maps location separately', /const existingUser = db\.users\.find[\s\S]*divisionInput[\s\S]*LOCATION_ONLY_LEGACY_DIVISION_CODES\.has\(normalizedDivisionCode\)[\s\S]*existingUser\.division/.test(server) && /legacyDivisionLocation/.test(server)],
+  ['Location-only division migration deactivates legacy rows without deleting or remapping history', /UPDATE divisions[\s\S]*is_active = FALSE[\s\S]*WHERE code IN \('SC', 'PIBC'\)/.test(locationDivisionMigration) && !/DELETE FROM|UPDATE users|UPDATE assets/i.test(locationDivisionMigration)],
   ['Current office master keeps HO, PIBC, RPC/SC, Pangsub and Kantor Perawatan active', /id: 'OFF-KP', name: 'HO', is_active: true/.test(dbSeed) && /id: 'OFF-PIBC', name: 'PIBC', is_active: true/.test(dbSeed) && /id: 'OFF-RPC', name: 'RPC', is_active: true/.test(dbSeed) && /id: 'OFF-PANGSUB', name: 'Pangsub', is_active: true/.test(dbSeed) && /id: 'OFF-PERAWATAN', name: 'Kantor Perawatan', is_active: true/.test(dbSeed)],
   ['Persistence fallback keeps all five approved office locations active', /id: 'OFF-KP', name: 'HO', is_active: true/.test(persistence) && /id: 'OFF-PIBC', name: 'PIBC', is_active: true/.test(persistence) && /id: 'OFF-RPC', name: 'RPC', is_active: true/.test(persistence) && /id: 'OFF-PANGSUB', name: 'Pangsub', is_active: true/.test(persistence) && /id: 'OFF-PERAWATAN', name: 'Kantor Perawatan', is_active: true/.test(persistence)],
   ['Office migration keeps Kantor Perawatan active and retires closed Subang without deleting office history', /SET name = 'Kantor Perawatan', is_active = TRUE/.test(read('server/migrations/033_current_office_location_master.sql')) && /SET is_active = FALSE\s+WHERE LOWER\(BTRIM\(name\)\) = 'subang'/.test(read('server/migrations/033_current_office_location_master.sql')) && !/DELETE\s+FROM\s+org_office_locations/i.test(read('server/migrations/033_current_office_location_master.sql')) && !/UPDATE\s+asset_locations/i.test(read('server/migrations/033_current_office_location_master.sql'))],
@@ -82,7 +89,7 @@ const checks = [
   ['Permission khusus tidak memberi permission mutasi', !/assets\.(create|update|delete|assign|move|lifecycle)/.test(migration)],
   ['RBAC policy mengevaluasi permission efektif per user', /export function hasRbacPermission/.test(policy)],
   ['Branch migration does not rewrite user role or work-unit assignments', !/\b(UPDATE|DELETE|INSERT|MERGE)\b/i.test(branchMigration.replace(/--[^\n]*/g, ''))],
-  ['Branch migration preserves role templates and operational units', /RPC\/SC may also be an operational asset-owning function/i.test(branchMigration) && !/UPDATE gabah_roles|UPDATE org_units/i.test(branchMigration)],
+  ['Branch migration treats RPC/SC and PIBC as locations, not divisions or owner domains', /RPC\/SC and PIBC are office\/operational locations only, not divisions,/.test(branchMigration) && !/RPC\/SC may also be an operational asset-owning function/i.test(branchMigration)],
   ['Branch role migration does not rewrite historical asset ownership', !/UPDATE assets|UPDATE gabah_assets|owner_division\s*=/.test(branchMigration)],
   ['Movement history is restricted to the same visible asset scope', /visibleAssetIds[\s\S]*db\.movements\.filter\(m => visibleAssetIds\.has\(m\.asset_id\)\)/.test(server)],
   ['Maintenance schedules follow visible asset scope and exclude branch-wide fallback', /visibleAssetIds[\s\S]*db\.maintenances\.filter\(item => visibleAssetIds\.has\(item\.asset_id\)\)/.test(server)],
