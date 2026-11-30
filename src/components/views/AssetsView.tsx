@@ -26,7 +26,6 @@ import {
   UserCheck,
   UserPlus,
   User,
-  LifeBuoy
 } from 'lucide-react';
 import { Asset, AssetCategoryType, AssetStatus, UserProfile } from '../../types';
 import { matchesAssetCategoryFilter } from '../../utils/assetCategoryFilter';
@@ -43,7 +42,6 @@ interface AssetsViewProps {
   onOpenQrModal: (asset: Asset) => void;
   onOpenScannerModal?: () => void;
   onLoanAsset?: (asset: Asset) => void;
-  onReportAsset?: (asset: Asset) => void;
   onOpenImportModal?: () => void;
 }
 
@@ -57,7 +55,6 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
   onOpenQrModal,
   onOpenScannerModal = () => {},
   onLoanAsset,
-  onReportAsset,
   onOpenImportModal,
 }) => {
   const handleOpenCreate = onOpenCreateModal || onOpenNewAssetModal || (() => {});
@@ -126,10 +123,6 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
       : GabahService.hasLegacyCapability(currentUser, 'it') || GabahService.hasLegacyCapability(currentUser, 'ga')));
   const canCreateAsset = hasAssetPermission('assets.create');
   const canImportAssets = hasAssetPermission('assets.bulk_import');
-  const canCreateTicket = !isReadOnly && (isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes('tickets.create')
-      : ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi'].includes(currentUser.role)));
 
   return (
     <div className="space-y-6">
@@ -458,15 +451,6 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
                         >
                           <QrCode className="w-4 h-4" />
                         </button>
-                        {onReportAsset && canCreateTicket && (
-                          <button
-                            onClick={() => onReportAsset(asset)}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition-colors"
-                            title="Laporkan Kendala Aset Ini"
-                          >
-                            <LifeBuoy className="w-4 h-4" />
-                          </button>
-                        )}
                         <button
                           onClick={() => onSelectAsset(asset)}
                           className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
