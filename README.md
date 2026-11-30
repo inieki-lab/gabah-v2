@@ -48,7 +48,7 @@ docker compose ps
 docker compose logs -f --tail=200 app
 ```
 
-Buka `http://localhost` (host port default 80).
+Buka `http://localhost:8080` (host port default V2 8080).
 
 Kontrak koneksi internal:
 - Browser → host port `GABAH_WEB_PORT` (default 80) → app container port 3000.
@@ -59,7 +59,7 @@ Kontrak koneksi internal:
 - PostgreSQL host port `127.0.0.1:GABAH_DB_PORT` (default 5432) hanya untuk administrasi; app tidak menggunakannya.
 - App menunggu healthcheck PostgreSQL dan berjalan fail-fast jika database/migrasi gagal. Tidak ada file-store fallback pada runtime Compose.
 - Container aplikasi berjalan sebagai user non-root, root filesystem read-only, seluruh Linux capabilities dibuang, `no-new-privileges` aktif, PID dibatasi, dan hanya `/tmp` serta volume upload yang writable.
-- Jika port host bentrok, ubah `GABAH_WEB_PORT` atau `GABAH_DB_PORT`; jangan ubah `PGHOST=database` / `PGPORT=5432` internal.
+- Project Compose V2 memakai nama project `gabah-v2`, image `gabah-v2`, network/volume terpisah, serta tanpa `container_name` tetap agar tidak bertabrakan dengan GABAH-GAS. Jika port host bentrok, ubah `GABAH_WEB_PORT` atau `GABAH_DB_PORT`; jangan ubah `PGHOST=database` / `PGPORT=5432` internal.
 
 ### 3. Operasional Harian
 ```bash
