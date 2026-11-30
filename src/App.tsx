@@ -1013,7 +1013,7 @@ export default function App() {
         auditLogs={auditLogs}
         assets={assets}
         loans={loans}
-        tickets={tickets}
+        tickets={[]}
         currentUser={currentUser}
         activeRole={currentUser.role}
         onUpdateUser={(updated) => {
