@@ -8,7 +8,6 @@ import {
   ShieldAlert,
   Building,
   RefreshCw,
-  Link2,
   History,
   CheckCircle2,
   XCircle,
@@ -27,7 +26,6 @@ interface ContractsViewProps {
   onRefresh: () => void;
   showToast: (msg: string, type?: 'success' | 'warning' | 'info') => void;
   onCreateContract: () => void;
-  onCreateLinkedTicket: (contract: Contract) => void;
 }
 
 const STATUS_META: Record<ContractStatus, { label: string; className: string }> = {
@@ -61,7 +59,6 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
   onRefresh,
   showToast,
   onCreateContract,
-  onCreateLinkedTicket,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
@@ -88,7 +85,6 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
   // Legacy file-store compatibility is restricted to actual IT/GA roles.
   // Supply Chain and PIBC are office/location labels, not application roles.
   const canManage = !isReadOnly && hasPermission('contracts.create', ['IT', 'GA']);
-  const canCreateLinkedTicket = !isReadOnly && hasPermission('tickets.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
   const canUploadDocuments = !isReadOnly && hasPermission('contracts.documents.upload', ['IT', 'GA']);
 
   const vendors = useMemo(() => Array.from(new Set(contracts.map(c => c.vendor_name))).sort(), [contracts]);
@@ -202,7 +198,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
             Contract Management
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Register kontrak lintas divisi — domain tersendiri, bukan kategori helpdesk. Ticket dapat ditautkan untuk tindak lanjut.
+            Register kontrak lintas divisi sebagai domain administrasi bisnis tersendiri.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -333,15 +329,6 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
                   >
                     <History className="w-3.5 h-3.5" /> Log Notifikasi ({contract.id in notifLogs ? notifLogs[contract.id].length : '…'})
                   </button>
-                  {canCreateLinkedTicket && (
-                    <button
-                      onClick={() => onCreateLinkedTicket(contract)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-[11px] font-semibold text-slate-700"
-                      title="Buat tiket tindak lanjut yang tertaut ke kontrak ini"
-                    >
-                      <Link2 className="w-3.5 h-3.5" /> Buat Tiket Terkait
-                    </button>
-                  )}
                   {canDecide && ['active', 'expiring', 'renewal_in_progress'].includes(contract.status) && (
                     <>
                       <button
