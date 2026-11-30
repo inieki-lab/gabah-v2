@@ -822,13 +822,11 @@ export default function App() {
             <DashboardView
               assets={visibleAssets}
               loans={visibleLoans}
-              tickets={visibleTickets}
               currentUser={currentUser}
               auditLogs={auditLogs}
               roomReservations={roomReservations}
               onNavigate={navigateToTab}
               onOpenNewLoanModal={() => setIsCreateLoanModalOpen(true)}
-              onOpenNewTicketModal={handleOpenNewTicketModal}
               onOpenNewAssetModal={() => setIsCreateAssetModalOpen(true)}
             />
           )}
