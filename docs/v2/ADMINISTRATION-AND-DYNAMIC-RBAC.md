@@ -22,7 +22,7 @@ Administrators can create roles with unique stable keys and editable names; edit
 
 Role deletion is a controlled archival operation. A role referenced by historical audit events must not be physically erased. Role names are labels, not authorization logic. Never implement conditions such as checking whether a role display name equals GA as the sole access control.
 
-There are no built-in Humas or Sekretariat Direksi roles, profiles, capability shortcuts, or name-based authorization rules. Their legacy role templates and user assignments are retired by migration 108. If a future business process needs a specific capability, an administrator must create an ordinary configurable role and grant explicit permissions; do not encode the department/function name in application logic. The same rule applies to every other operational function.
+There are no built-in Humas or Sekretariat Direksi roles, profiles, capability shortcuts, or name-based authorization rules. Their legacy role templates and user assignments are removed from the active role catalogue by migration 108. If a future business process needs a specific capability, an administrator must create an ordinary configurable role and grant explicit permissions; do not encode the department/function name in application logic. The same rule applies to every other operational function.
 
 ## 3. Permission model
 A permission grant is conceptually subject assignment + resource + action + scope + conditions.
