@@ -33,15 +33,15 @@
 |:---|:---|:---|
 | Admin GABAH (Superadmin) | Profil utama Admin GABAH dengan grant administrasi global | Administration, user/role, permission, scope, master, konfigurasi, audit |
 | Karyawan + assignment pengelolaan aset IT | Permission aset dan owner scope IT yang diberikan secara eksplisit | Aset owner IT lintas lokasi dan operasi lifecycle sesuai grant |
-| Karyawan + role tambahan GA asset operator | Permission operasional GA dan owner scope GA | Aset GA, sarpras, peminjaman/approval sesuai kewenangan |
-| Karyawan + role tambahan GA (read-only workstation) | Grant khusus `assets.read.it_workstations` tanpa permission mutasi IT | Hanya baca Laptop/PC owner IT; direct API mutation harus ditolak |
+| Karyawan + assignment pengelolaan aset GA | Permission operasional GA dan owner scope GA | Aset GA, sarpras, peminjaman/approval sesuai kewenangan |
+| Karyawan + grant read-only workstation IT | Grant khusus `assets.read.it_workstations` tanpa permission mutasi IT | Hanya baca Laptop/PC owner IT; direct API mutation harus ditolak |
 | Karyawan HO | Profil pegawai dan office location HO | Aset pribadi/pool, permohonan pinjaman, dan layanan mandiri yang diaktifkan |
 | Karyawan RPC | Fungsi dasar karyawan dan office location RPC/SC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | Karyawan PIBC | Fungsi dasar karyawan dan office location PIBC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | ME / Perawatan | Permission maintenance yang disetujui dan scope unit terkait | Register, jadwal, dan riwayat pemeliharaan aset ME PIBC |
 | Humas capability | Akun karyawan dengan capability/permission Humas yang eksplisit | Antrean dokumentasi dan notifikasi yang memang ditugaskan |
 | Sekretariat Direksi capability | Akun karyawan dengan capability/permission sekretariat yang eksplisit | Reservasi VIP dan fungsi sekretariat sesuai grant |
-| Karyawan + role tambahan Auditor | Grant baca audit yang eksplisit; tidak ada grant mutasi | Baca sesuai scope; semua operasi mutasi ditolak |
+| Karyawan + grant audit read-only | Grant baca audit yang eksplisit; tidak ada grant mutasi | Baca sesuai scope; semua operasi mutasi ditolak |
 | Custom role | Role buatan Superadmin dengan permission/scope minimal | Verifikasi granularitas, persistensi, revoke, dan default-deny |
 
 ---
