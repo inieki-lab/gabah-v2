@@ -651,7 +651,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                     Timeline Riwayat Aset ({entries.length} peristiwa)
                   </h4>
                   <p className="text-[10px] text-slate-500 mt-0.5">
-                    Rekap kronologis: pendaftaran, mutasi (server-tracked), peminjaman, dan tiket gangguan yang terkait aset ini.
+                    Rekap kronologis: pendaftaran, mutasi (server-tracked), dan peminjaman yang terkait aset ini.
                   </p>
                 </div>
 
