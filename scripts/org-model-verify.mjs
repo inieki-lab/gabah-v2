@@ -72,18 +72,20 @@ async function main() {
     const activeOfficeNames = offices.filter(l => l.is_active !== false).map(l => l.name).sort();
     const expectedActiveOfficeNames = ['HO', 'Kantor Perawatan', 'PIBC', 'Pangsub', 'RPC'].sort();
     rec('13: lima lokasi kantor aktif sesuai keputusan bisnis; Subang tidak aktif', expectedActiveOfficeNames.join('|') + ' (+future sites allowed)', activeOfficeNames.join('|'), expectedActiveOfficeNames.every(name => activeOfficeNames.includes(name)) && !activeOfficeNames.includes('Subang'));
-    const unitPIBC = units.find(u => u.name === 'PIBC');
-    const unitSC = units.find(u => u.name === 'Supply Chain');
+    const legacyLocationUnitIds = ['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB'];
+    const visibleLegacyLocationUnits = units.filter(u => legacyLocationUnitIds.includes(u.id));
+    rec('13a: lokasi legacy tidak lagi menjadi unit organisasi aktif', 'tidak ada unit lokasi legacy', visibleLegacyLocationUnits.map(u => u.id).join(',') || 'none', visibleLegacyLocationUnits.length === 0);
     const offPIBC = offices.find(l => l.name === 'PIBC');
-    const offKP = offices.find(l => l.name === 'HO');
     const itUser = users.find(u => u.email === 'it.support@foodstation.co.id');
-    // Staf + IT capability + PIBC unit/location: primary profile remains Karyawan
-    const u1 = await req(b, 'PATCH', `/api/users/${itUser.id}`, { token: admin, body: { job_level_code: 'STAF', unit_id: unitPIBC?.id, office_location_id: offPIBC?.id } });
+    const employeeUnitResponse = await req(b, 'POST', '/api/master/org-units', { token: admin, body: { name: 'Unit IT Uji Lokasi', division_code: 'IT' } });
+    const employeeUnit = employeeUnitResponse.json?.data;
+    // IT capability + an actual IT organizational unit + PIBC office location are independent.
+    const u1 = await req(b, 'PATCH', `/api/users/${itUser.id}`, { token: admin, body: { job_level_code: 'STAF', unit_id: employeeUnit?.id, office_location_id: offPIBC?.id } });
     const me1 = (await req(b, 'GET', '/api/auth/me', { token: it })).json?.data || {};
-    rec('1: role+jabatan+unit+lokasi independen (IT+Staf+PIBC+PIBC)',
-      'profil Karyawan + capability IT + STAF + PIBC + PIBC',
-      `${me1.role}+${me1.job_level_code}+${me1.unit_id === unitPIBC?.id ? 'PIBC-unit' : me1.unit_id}+${me1.office_location_id === offPIBC?.id ? 'PIBC-off' : me1.office_location_id}`,
-      u1.status === 200 && me1.role === 'Karyawan' && (me1.role_keys || []).includes('it') && me1.job_level_code === 'STAF' && me1.unit_id === unitPIBC?.id && me1.office_location_id === offPIBC?.id);
+    rec('1: role+jabatan+unit+lokasi independen (IT+Staf+Unit IT+PIBC)',
+      'profil Karyawan + capability IT + STAF + Unit IT + lokasi PIBC',
+      `${me1.role}+${me1.job_level_code}+${me1.unit_id === employeeUnit?.id ? 'Unit-IT' : me1.unit_id}+${me1.office_location_id === offPIBC?.id ? 'PIBC-off' : me1.office_location_id}`,
+      employeeUnitResponse.status === 201 && u1.status === 200 && me1.role === 'Karyawan' && (me1.role_keys || []).includes('it') && me1.job_level_code === 'STAF' && me1.unit_id === employeeUnit?.id && me1.office_location_id === offPIBC?.id);
 
     // Case 2: Admin CRUD/disable master Jabatan
     const j1 = await req(b, 'POST', '/api/master/job-levels', { token: admin, body: { code: 'MANAGER', label: 'Manajer Senior', order: 3 } });
