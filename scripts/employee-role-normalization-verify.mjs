@@ -35,7 +35,7 @@ assert.ok(header.includes("hasEffectivePermission('room_reservations.documentati
 assert.ok(!header.includes("role_keys?.includes('humas')"));
 assert.ok(retirement.includes("DELETE FROM gabah_user_roles"));
 assert.ok(retirement.includes("role_key IN ('humas', 'sekretaris_direksi')"));
-assert.ok(retirement.includes('SET is_active = FALSE'));
+assert.ok(retirement.includes('DELETE FROM gabah_roles'));
 assert.ok(dashboard.includes('const isEmployee = !isAuditor && !hasOperationalManagementAccess'));
 assert.ok(dashboard.includes('const employeeDescription ='));
 assert.ok(dashboard.includes('const roleDescription = isAuditor'));
