@@ -34,4 +34,11 @@ SET is_active = FALSE
 WHERE role_key IN ('admin_tiket_me', 'pemohon_tiket_me')
   AND is_active = TRUE;
 
+UPDATE gabah_notification_rule_settings
+SET is_active = FALSE,
+    updated_at = NOW(),
+    updated_by_user_id = 'SYSTEM-MIGRATION-106'
+WHERE rule_id = 'rule-sla'
+  AND is_active = TRUE;
+
 COMMIT;
