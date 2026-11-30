@@ -5,10 +5,17 @@ const routeStart = source.indexOf("app.patch('/api/users/:id'");
 const routeEnd = source.indexOf("app.delete('/api/users/:id'", routeStart);
 if (routeStart < 0 || routeEnd < 0) throw new Error('User PATCH route not found');
 const route = source.slice(routeStart, routeEnd);
+const createStart = source.indexOf("app.post('/api/users'");
+const createEnd = source.indexOf("app.post('/api/users/bulk-import'", createStart);
+const bulkStart = createEnd;
+const bulkEnd = source.indexOf("app.patch('/api/users/:id'", bulkStart);
+if (createStart < 0 || createEnd < 0 || bulkStart < 0 || bulkEnd < 0) throw new Error('User create/bulk-import routes not found');
+const createRoute = source.slice(createStart, createEnd);
+const bulkRoute = source.slice(bulkStart, bulkEnd);
 const checks = [
   ['Single and bulk user creation use CSPRNG UUIDs', (source.match(/id: `USR-\$\{crypto\.randomUUID\(\)\}`/g) || []).length === 2],
   ['User creation no longer derives IDs from timestamps or Math.random', !/id: `USR-\$\{Date\.now\(\)/.test(source) && !/id: `USR-\$\{Date\.now\(\)[^`]*Math\.random/.test(source)],
-  ['POST user creation rechecks the active Superadmin assignment in PostgreSQL', /app\.post\('\/api\/users'[\s\S]*isActiveSuperadminInDatabase\(actor\.id\)/.test(source)],
+  ['POST user creation rechecks the active Superadmin assignment in PostgreSQL', /isActiveSuperadminInDatabase\(actor\.id\)/.test(createRoute)],
   ['PATCH validates string types and length limits', /stringFields: Array<\[string, unknown, number\]>/.test(route)],
   ['PATCH validates email syntax', /Format email tidak valid/.test(route)],
   ['PATCH validates built-in primary role labels', /const validRoles = \['Admin GABAH'/.test(route)],
@@ -17,9 +24,9 @@ const checks = [
   ['PATCH checks duplicate email before mutating target user', route.indexOf('db.users.some') < route.indexOf('targetUser.name = normalizedName')],
   ['PATCH checks offboarding custody before mutating target user', route.indexOf('if (accountDeactivated)') < route.indexOf('targetUser.name = normalizedName')],
   ['PATCH does not Boolean-coerce is_active', !/targetUser\.is_active = Boolean\(is_active\)/.test(route)],
-  ['bulk import revokes sessions after primary-role change only after Superadmin guard', /usersToRevokeSessions\.add\(existing\.id\)[\s\S]*for \(const userId of usersToRevokeSessions\) revokeUserSessions\(userId\)/.test(source)],
-  ['bulk import runs under the shared last-Superadmin advisory lock', /app\.post\('\/api\/users\/bulk-import'[\s\S]*withLastSuperadminGuard\(async \(\) =>[\s\S]*isActiveSuperadminInDatabase\(actor\.id\)/.test(source)],
-  ['bulk import rolls back staged users and audit entries if it would remove the last active Superadmin', /superadminDemotionCandidates[\s\S]*activeCount - effectiveDemotions < 1[\s\S]*db\.users\.splice\(0, db\.users\.length, \.\.\.usersBeforeImport\)[\s\S]*db\.auditLogs\.splice\(0, db\.auditLogs\.length, \.\.\.auditLogsBeforeImport\)/.test(source)],
+  ['bulk import revokes sessions after primary-role change only after Superadmin guard', /usersToRevokeSessions\.add\(existing\.id\)[\s\S]*for \(const userId of usersToRevokeSessions\) revokeUserSessions\(userId\)/.test(bulkRoute)],
+  ['bulk import runs under the shared last-Superadmin advisory lock', /withLastSuperadminGuard\(async \(\) =>[\s\S]*isActiveSuperadminInDatabase\(actor\.id\)/.test(bulkRoute)],
+  ['bulk import rolls back staged users and audit entries if it would remove the last active Superadmin', /superadminDemotionCandidates[\s\S]*activeCount - effectiveDemotions < 1[\s\S]*db\.users\.splice\(0, db\.users\.length, \.\.\.usersBeforeImport\)[\s\S]*db\.auditLogs\.splice\(0, db\.auditLogs\.length, \.\.\.auditLogsBeforeImport\)/.test(bulkRoute)],
   ['single-user role/password/deactivation path revokes sessions', /if \(passwordChanged \|\| privilegeChanged \|\| accountDeactivated\) \{\s*revokeUserSessions\(targetUser\.id\);/.test(route)],
 ];
 
