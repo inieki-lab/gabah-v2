@@ -14,7 +14,7 @@ import { ContractDomainService, canSeeContract, canEditContract } from './server
 import { isEmailConfigured } from './server/notifications/emailProvider';
 import { isTelegramConfigured } from './server/notifications/telegramProvider';
 import { initializePersistence, persistDataStore, isPostgresPersistenceActive, isPostgresFailureLatched, queryRbac, withRbacTransaction, withLastSuperadminGuard } from './server/persistence';
-import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, countRbacSuperadmins, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey } from './server/rbac-policy';
+import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey } from './server/rbac-policy';
 import { startReminderScheduler, runManualOnce as runReminderManualOnce, getSchedulerStatus } from './server/notifications/reminderScheduler';
 import { gabahSecurityMiddleware, actorFor } from './server/runtime-hardening';
 import { requestContext, extractClientIp } from './server/requestContext';
@@ -1338,12 +1338,12 @@ async function startServer() {
       const primaryRole = role === 'Superadmin' ? 'Admin GABAH' : role;
       const targetIsSuperadmin = isPostgresPersistenceActive()
         ? await isActiveSuperadminInDatabase(targetUser.id)
-        : targetUser.is_active && isRbacSuperadmin(targetUser.id);
+        : targetUser.is_active && isSuperadminActor(targetUser);
       const wouldDemoteSuperadmin = role !== undefined && primaryRole !== 'Admin GABAH';
       const wouldDeactivateSuperadmin = is_active === false;
       const activeSuperadminCount = isPostgresPersistenceActive()
         ? await countActiveSuperadminsInDatabase()
-        : countRbacSuperadmins(db.users.filter(u => u.is_active).map(u => u.id));
+        : db.users.filter(u => u.is_active && isSuperadminActor(u)).length;
       if (targetIsSuperadmin && (wouldDemoteSuperadmin || wouldDeactivateSuperadmin)
         && activeSuperadminCount <= 1) {
         return res.status(409).json({ success: false, message: 'Superadmin aktif terakhir tidak boleh diturunkan atau dinonaktifkan.' });
@@ -1514,10 +1514,10 @@ async function startServer() {
 
       const targetIsSuperadmin = isPostgresPersistenceActive()
         ? await isActiveSuperadminInDatabase(targetId)
-        : targetUser.is_active && isRbacSuperadmin(targetUser.id);
+        : targetUser.is_active && isSuperadminActor(targetUser);
       const activeSuperadminCount = isPostgresPersistenceActive()
         ? await countActiveSuperadminsInDatabase()
-        : countRbacSuperadmins(db.users.filter(u => u.is_active).map(u => u.id));
+        : db.users.filter(u => u.is_active && isSuperadminActor(u)).length;
       if (targetIsSuperadmin && activeSuperadminCount <= 1) {
         return res.status(409).json({ success: false, message: 'Superadmin aktif terakhir tidak boleh dihapus.' });
       }
