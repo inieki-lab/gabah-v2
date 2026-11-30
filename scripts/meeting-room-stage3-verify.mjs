@@ -66,7 +66,7 @@ async function main(){
     name:'QA Room Organizer and Documentation Access',
     role_key:`qa_room_docs_${Date.now()}`,
     description:'Temporary CI role for an explicitly granted documentation queue.',
-    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read','room_reservations.checkin','room_reservations.checkout']
+    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read']
   }});
   const overrideRole=await req(b,'POST','/api/admin/rbac/roles',{token:admin,body:{
     name:'QA Room Priority Override',
