@@ -36,16 +36,16 @@
 4. **Master organisasi dan lokasi** — HO, PIBC, RPC/SC, Pangsub, Kantor Perawatan.
 5. **Manajemen aset** — register, ownership, location, mutation, category, stock opname, history.
 6. **Peminjaman dan pengembalian** — availability validation, approval workflow, BAST.
-8. **Notifikasi** — cron-based attention sweep, emails, telegram.
-9. **Audit trail** — immutable audit log.
-10. **Administration Control Panel** — konfigurasi akun, assignment, role, permission, scope, menu, modul, dan master data.
+7. **Notifikasi** — pemberitahuan operasional sesuai aturan aktif dan kanal yang benar-benar dikonfigurasi.
+8. **Audit trail** — immutable audit log.
+9. **Administration Control Panel** — konfigurasi akun, assignment, role, permission, scope, menu, modul, dan master data.
 
 ### B. Modules per assignment and configuration
 
 1. **Pemeliharaan aset** — maintenance schedule, work order, service history.
-2. **GA** — configurable read-only visibility of selected IT asset categories (IS, NOT IT asset management rights).
-3. **PIBC ME** — meeting room booking (separate app, may integrate).
-4. **Manipulasi kontrak** — vendor management, contract lifecycle.
+2. **Akses lintas owner** — GA dapat diberi akses baca terbatas ke kategori aset IT tertentu; hak baca tidak memberikan hak mutasi atau pengelolaan aset IT.
+3. **ME / Perawatan** — pengelolaan pemeliharaan aset sesuai penugasan dan lokasi; ini bukan helpdesk atau antrean tiket.
+4. **Administrasi vendor & kontrak** — vendor management dan contract lifecycle.
 
 ### C. Pengembangan mendatang (scope forthcoming)
 
@@ -61,6 +61,12 @@
 ## 🔐 Model Pengguna dan RBAC
 
 Role bersifat **dinamis**, bukan statis hard-coded.
+
+- **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
+- `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
+- IT, GA, Finance, Auditor, Humas, Sekretariat Direksi, dan fungsi ME adalah contoh assignment/capability yang dapat dibuat dan diatur; daftar ini bukan katalog role tetap.
+- HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
+- GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
 
 ### 1. Role
 
