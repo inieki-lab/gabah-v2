@@ -38,9 +38,9 @@ function hasRoomPermission(actor: ServerUser, permissionKey: string): boolean {
   if (isReadOnlyActor(actor)) return false;
   if (isSuperadminActor(actor)) return true;
   if (isPostgresPersistenceActive()) return hasRbacPermission(String(actor.id), permissionKey);
-  // Development/file-store mode may honor only explicit permission grants;
-  // display labels, job titles and legacy role names never imply access.
-  return Array.isArray(actor.permission_keys) && actor.permission_keys.includes(permissionKey);
+  // File-store mode has no authoritative permission catalogue; fail closed.
+  // It must never infer a grant from a profile, label or function name.
+  return false;
 }
 
 /**
