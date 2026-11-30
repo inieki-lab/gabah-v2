@@ -49,20 +49,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentRoleKeys.includes('superadmin')
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[] = []): boolean => {
+  const hasEffectivePermission = (permission: string): boolean => {
     if (isReadOnly) return false;
     if (isSuperAdmin) return true;
     if (hasPermissionMetadata) {
       return currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission);
     }
-    return legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
+    return false;
   };
-  // Superadmin is a system-wide persona, not a Humas/Sekdir persona merely because
-  // its wildcard permission set includes their module-specific capabilities.
-  const isHumas = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read', ['Humas']);
-  const isSekdir = !isSuperAdmin && hasEffectivePermission('room_reservations.override_priority', ['Sekretaris Direksi']);
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
-  const canCreateAsset = hasEffectivePermission('assets.create', ['Admin GABAH', 'IT', 'GA']);
+  const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read');
+  const canOverrideRoomPriority = !isSuperAdmin && hasEffectivePermission('room_reservations.override_priority');
+  const canCreateLoan = hasEffectivePermission('loans.create');
+  const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
     'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign',
     'assets.move', 'assets.lifecycle', 'loans.approve', 'loans.reject',
@@ -74,7 +72,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     'vendors.create', 'vendors.update', 'organization.manage', 'master_data.manage',
   ];
   const hasOperationalManagementAccess = operationalManagementPermissions.some(permission =>
-    hasEffectivePermission(permission, ['Admin GABAH', 'IT', 'GA'])
+    hasEffectivePermission(permission)
   );
   // A non-auditor without operational-management capabilities gets the self-service dashboard.
   // Do not infer staff status from legacy role labels: departments and job titles are configurable.
@@ -101,16 +99,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const attentionAssets = dashboardAssets.filter(a =>
     ['in_repair', 'damaged', 'maintenance', 'lost'].includes(a.status)
   );
-  const isLicenseDashboard = isGlobalDashboard || hasEffectivePermission('licenses.read', ['IT']);
+  const isLicenseDashboard = isGlobalDashboard || hasEffectivePermission('licenses.read');
   const roleDescription = isAuditor
     ? auditorDescription
     : isSuperAdmin
       ? adminDescription
-      : isHumas
-        ? 'Pantau permintaan dokumentasi kegiatan dan agenda ruang rapat sesuai permission Humas.'
-        : isSekdir
-          ? 'Ajukan dan pantau reservasi ruang rapat serta kebutuhan agenda Direksi sesuai permission.'
-          : employeeDescription;
+      : employeeDescription;
   const expiringLicenses = dashboardAssets.filter(asset => {
     const expiry = asset.license_detail?.expiration_date;
     if (!expiry) return false;
@@ -214,7 +208,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* Employee KPI Stats (4 Cards) */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: If Humas -> Request Foto Dokumentasi; If other staff -> Aset Saya */}
-          {isHumas ? (
+          {canReadDocumentationQueue ? (
             <div 
               onClick={() => onNavigate('meeting_rooms')}
               className="p-5 rounded-2xl bg-white border border-sky-200 hover:border-sky-400 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
