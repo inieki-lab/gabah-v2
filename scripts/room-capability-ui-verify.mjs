@@ -75,6 +75,8 @@ console.log('Room and meeting additional-role UI contract: passed');
 
 // Sidebar queue badges and contextual labels must use effective capability grants.
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
+const dashboard = fs.readFileSync('src/components/views/DashboardView.tsx', 'utf8');
+const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
 assert.match(sidebar, /const hasPermissionMetadata = Array\.isArray\(currentUserPermissions\)/);
 assert.match(sidebar, /hasPermission\('room_reservations\.documentation\.read'\)/);
 assert.match(sidebar, /hasPermission\('room_reservations\.override_priority'\)/);
@@ -111,3 +113,18 @@ assert.match(rooms, /const canViewDocumentationQueue = hasPermission\('room_rese
 assert.match(rooms, /const canRequestPriorityOverride = hasPermission\('room_reservations\.override_priority'\)/);
 assert.match(sidebar, /const canViewDocumentationQueue = !isSuperAdmin && hasPermission\('room_reservations\.documentation\.read'\)/);
 assert.match(sidebar, /const canOverrideReservationPriority = !isSuperAdmin && hasPermission\('room_reservations\.override_priority'\)/);
+
+
+for (const [label, source] of [['DashboardView', dashboard], ['HeaderNavbar', header]]) {
+  assert.doesNotMatch(source, /currentUser\.role\s*===\s*['"](?:Humas|Sekretaris Direksi)['"]/,
+    `${label} must not authorize by Humas/Sekretariat Direksi profile labels`);
+  assert.doesNotMatch(source, /role_keys\?\.includes\(['"](?:humas|sekretaris_direksi)['"]\)/,
+    `${label} must not authorize by retired Humas/Sekretariat Direksi role keys`);
+  assert.doesNotMatch(source, /\[['"]Humas['"]\]|\[['"]Sekretaris Direksi['"]\]/,
+    `${label} must not use retired function labels as fallback roles`);
+}
+assert.match(dashboard, /const canViewDocumentationQueue = !isSuperAdmin && hasEffectivePermission\('room_reservations\.documentation\.read'\)/);
+assert.match(dashboard, /const canRequestPriorityOverride = !isSuperAdmin && hasEffectivePermission\('room_reservations\.override_priority'\)/);
+assert.match(header, /const canViewDocumentationQueue = hasEffectivePermission\('room_reservations\.documentation\.read'\)/);
+assert.match(header, /const canReadItFacilityQueue = hasEffectivePermission\('room_reservations\.it_facilities\.read'\)/);
+assert.match(header, /const canReadGaFacilityQueue = hasEffectivePermission\('room_reservations\.approve'\)/);
