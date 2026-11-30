@@ -944,7 +944,7 @@ export const CreateRoomReservationModal: React.FC<CreateRoomReservationModalProp
             )}
           </div>
 
-          {/* Section 7: Permintaan Dokumentasi & Humas (Requirement #6: Dokumentasi ke Humas ada notif) */}
+          {/* Section 7: Permintaan Dokumentasi (Requirement #6: Dokumentasi kegiatan ada notif) */}
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
