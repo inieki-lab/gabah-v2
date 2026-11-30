@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
+const server = fs.readFileSync('server.ts', 'utf8');
 const db = fs.readFileSync('server/db.ts', 'utf8');
 const integration = fs.readFileSync('scripts/cr04-cr05-verify.mjs', 'utf8');
 const smoke = fs.readFileSync('scripts/docker-runtime-smoke.sh', 'utf8');
 
-assert.match(persistence, /function isDemoSeedMode\(\): boolean[\s\S]*return \['development', 'test', 'uat'\]\.includes\(appMode\)/);
+assert.match(persistence, /export function isDemoSeedMode\(\): boolean[\s\S]*return \['development', 'test', 'uat'\]\.includes\(appMode\)/);
+assert.ok(server.includes('if (isDemoSeedMode()) seedInitialData();'), 'Server entrypoint must gate demo seeding before startup');
+assert.ok(!/^seedInitialData\(\);/m.test(server), 'Production startup must not call seedInitialData unconditionally');
 assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*if \(isDemoSeedMode\(\)\) return CANONICAL_USERS;[\s\S]*filter\(user => user\.role === 'Admin GABAH'\)/);
 assert.equal((persistence.match(/for \(const cu of canonicalUsersForCurrentMode\(\)\)/g) || []).length, 2,
   'Hydration and password provisioning must both use the mode-filtered canonical account list');
