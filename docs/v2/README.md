@@ -3,7 +3,7 @@
 **Status:** Active V2 product specification; repository established, implementation verification in progress  
 **Date:** 30 November 2026  
 **Source baseline:** inieki-lab/gabah-gas (legacy reference)  
-**Successor repository:** inieki-lab/gabah-v2, branch `phase1/foundation-sync` (current foundation baseline)
+**Successor repository:** inieki-lab/gabah-v2, active implementation branch `fix/core-foundation-no-ticketing` (PR #3; draft, not merged)
 
 ## Purpose
 GABAH-V2 is the successor product for asset governance and business administration at PT Food Station Tjipinang Jaya (Perseroda). It is based on the existing GABAH-GAS source, but its product scope, documentation, menus, permissions, data model and deployment boundaries must be deliberately cleaned up.
@@ -15,7 +15,7 @@ This directory is the V2 product source of truth inside the established successo
 - The active production build entrypoint is the restored root `server.ts`, bundled by `scripts/build-server.cjs` to `dist/server.cjs`.
 - The newer modular scaffold under `server/server.ts`, `server/app/routes.ts`, `server/auth/` and `server/authorization/` is not yet wired into the production runtime. Its login route currently returns HTTP 501.
 - Do not switch Docker/runtime to the modular scaffold until authentication, session lifecycle, cookie handling, RBAC policy, route registration, frontend API contracts and integration tests are complete.
-- The immediate stabilization path preserves the existing GABAH application; modularization is incremental and must not remove existing business workflows or data.
+- The immediate stabilization path preserves approved GABAH V2 workflows and legacy data. IT Helpdesk/ticketing is explicitly outside V2 scope; historical records are retained only for compatibility/retention review. Modularization is incremental and must not silently change approved business workflows.
 
 ## Product boundary
 GABAH-V2 is intended to own:
@@ -33,7 +33,7 @@ Out of scope for V2 unless formally re-approved:
 - Vehicle booking workflow in the first release; it may coexist as a separate application or become a later approved module.
 - Rebuilding external applications inside GABAH or pretending that integrations exist before they are verified.
 
-IT helpdesk ticketing remains a core GABAH service. GA and PIBC ME queues are optional/configurable by module, assignment and location. IT tickets route directly to IT Support. Maintenance is a separate workflow. All employees remain eligible GABAH users.
+GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, or ticket workflows. Maintenance is an asset lifecycle capability and remains separate from unrelated service systems. All employees remain eligible GABAH users.
 
 ## Non-negotiable product principles
 1. Preserve and improve the existing product; do not rewrite from zero without evidence that a subsystem must be replaced.

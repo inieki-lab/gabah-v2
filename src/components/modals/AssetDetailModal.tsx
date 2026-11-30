@@ -5,7 +5,6 @@ import {
   Tag, 
   QrCode, 
   CalendarClock, 
-  LifeBuoy, 
   ShieldCheck, 
   Laptop, 
   Car, 
@@ -25,7 +24,7 @@ import {
   Scale,
   Info
 } from 'lucide-react';
-import { Asset, UserProfile, Loan, Ticket, AssetMovement } from '../../types';
+import { Asset, UserProfile, Loan, AssetMovement } from '../../types';
 import { formatRupiah, formatDate, formatDateTime, calculateDepreciation, GabahService } from '../../services/gabahService';
 
 interface AssetDetailModalProps {
@@ -33,14 +32,12 @@ interface AssetDetailModalProps {
   onClose: () => void;
   onOpenQrModal: (asset: Asset) => void;
   onLoanThisAsset: (asset: Asset) => void;
-  onReportThisAsset: (asset: Asset) => void;
   onUpdateAsset?: (asset: Asset) => void;
   onOpenBastModal?: (asset: Asset) => void;
   onEditThisAsset?: (asset: Asset) => void;
   currentUser?: UserProfile;
   allAssets?: Asset[];
   assetLoans?: Loan[];
-  assetTickets?: Ticket[];
   assetMovements?: AssetMovement[];}
 
 export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
@@ -48,14 +45,12 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   onClose,
   onOpenQrModal,
   onLoanThisAsset,
-  onReportThisAsset,
   onUpdateAsset,
   onOpenBastModal,
   onEditThisAsset,
   currentUser,
   allAssets = [],
   assetLoans = [],
-  assetTickets = [],
   assetMovements = [],
 }) => {
   const [isEditingCorpNumber, setIsEditingCorpNumber] = useState(false);
@@ -111,7 +106,6 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
       ? currentUser?.permission_keys?.includes('*') === true || currentUser?.permission_keys?.includes(permission) === true
       : !!currentUser && legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role)))
   );
-  const canCreateTicket = hasEffectivePermission('tickets.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
   const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
 
   let ownershipRuleText = '';
@@ -593,7 +587,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
           {/* Tab 4: Timeline Riwayat Lengkap (Snipe-IT style) */}
           {activeDetailTab === 'history' && (() => {
             type HistoryEntry = {
-              kind: 'creation' | 'loan' | 'ticket' | 'movement';
+              kind: 'creation' | 'loan' | 'movement';
               date: number;
               title: string;
               subtitle: string;
@@ -624,18 +618,6 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                 meta: `${formatDateTime(loan.start_date)} → ${formatDateTime(loan.due_date)}${loan.rejection_reason ? ` • Alasan tolak: ${loan.rejection_reason}` : ''}`,
                 tone: 'bg-indigo-100 text-indigo-700',
                 icon: CalendarClock,
-              });
-            });
-
-            assetTickets.forEach(t => {
-              entries.push({
-                kind: 'ticket',
-                date: new Date(t.created_at || Date.now()).getTime(),
-                title: `Tiket ${t.ticket_number || t.id} — ${t.title}`,
-                subtitle: `Pelapor: ${t.reporter_name} • Kategori ${t.category} • Prioritas ${t.priority}`,
-                meta: `Status: ${t.status.replace('_', ' ')} • SLA ${t.sla_hours} jam`,
-                tone: 'bg-rose-100 text-rose-700',
-                icon: LifeBuoy,
               });
             });
 
@@ -745,19 +727,6 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              {canCreateTicket && (
-                <button
-                  onClick={() => {
-                    onClose();
-                    onReportThisAsset(asset);
-                  }}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition-colors"
-                >
-                  <LifeBuoy className="w-4 h-4" />
-                  Laporkan Kendala
-                </button>
-              )}
-
               {asset.is_loanable && canCreateLoan && (
                 <button
                   onClick={() => {

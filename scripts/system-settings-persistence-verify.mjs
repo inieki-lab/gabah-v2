@@ -19,7 +19,6 @@ const checks = [
   ['Frontend no longer uses localStorage for system settings', !/localStorage\.(?:getItem|setItem)\(['"]gabah_system_settings['"]/.test(modal)],
   ['Settings form waits for authoritative server data and disables writes on errors', modal.includes('settingsLoading &&') && modal.includes('settingsError &&') && /disabled=\{!isCurrentUserAdmin \|\| settingsLoading \|\| !!settingsError \|\| settingsSaving\}/.test(modal)],
   ['Save handler persists before showing success', /await gabahApi\.updateSystemSettings\([\s\S]*?showToast\('Profil perusahaan berhasil disimpan ke PostgreSQL\.'/ .test(modal)],
-  ['Operational SLA reference fields remain read-only and disclose server ownership', (modal.match(/disabled=\{true\}/g) || []).length >= 4 && modal.includes('Batas SLA helpdesk di bawah merupakan <strong>referensi</strong>') && modal.includes('nilai SLA operasional riil saat ini ditetapkan server')],
 ];
 let failed = 0;
 for (const [name, pass] of checks) {

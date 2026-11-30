@@ -238,6 +238,19 @@ function hydrateDbFromState(state: any): void {
   );
   if (Array.isArray(state.locations) && state.locations.length > 0) db.locations = state.locations;
   if (Array.isArray(state.divisions) && state.divisions.length > 0) db.divisions = state.divisions;
+  // SC and PIBC remain as legacy FK references only; office locations are
+  // stored independently in officeLocations and must never be active divisions.
+  const LOCATION_ONLY_DIVISION_LABELS: Record<string, string> = {
+    SC: 'RPC/SC (legacy location reference)',
+    PIBC: 'PIBC (legacy location reference)',
+  };
+  for (const division of db.divisions || []) {
+    const code = String(division.code || '').trim().toUpperCase();
+    if (LOCATION_ONLY_DIVISION_LABELS[code]) {
+      division.name = LOCATION_ONLY_DIVISION_LABELS[code];
+      division.is_active = false;
+    }
+  }
 
   // =========================
   // ORG-MODEL migration (aman, idempoten):
@@ -267,10 +280,10 @@ function hydrateDbFromState(state: any): void {
     { id: 'UNIT-IT-MIS', name: 'IT & MIS', division_code: 'IT', is_active: true },
     { id: 'UNIT-GA-SARPRAS', name: 'GA / Sarpras', division_code: 'GA', is_active: true },
     { id: 'UNIT-GA-UMUM', name: 'GA / Urus Rumah Tangga', division_code: 'GA', is_active: true },
-    { id: 'UNIT-SC', name: 'RPC', division_code: 'SC', is_active: true },
-    { id: 'UNIT-PIBC', name: 'PIBC', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME)', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PANGSUB', name: 'Pangsub', division_code: 'SC', is_active: true },
+    { id: 'UNIT-SC', name: 'RPC (legacy location reference)', division_code: 'SC', is_active: false },
+    { id: 'UNIT-PIBC', name: 'PIBC (legacy location reference)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME) (legacy mapping required)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PANGSUB', name: 'Pangsub (legacy location reference)', division_code: 'SC', is_active: false },
     { id: 'UNIT-AUDIT', name: 'Satuan Pengawas Internal', division_code: 'Audit', is_active: true },
   ];
   const stateOrgUnits = Array.isArray(state.orgUnits) ? state.orgUnits : [];
@@ -278,6 +291,15 @@ function hydrateDbFromState(state: any): void {
     const existing = stateOrgUnits.find((u: any) => u && u.id === def.id);
     return existing ? { ...def, ...existing } : { ...def };
   }).concat(stateOrgUnits.filter((u: any) => u && !DEFAULT_ORG_UNITS.some(d => d.id === u.id)) as any[]);
+  // Existing file-store snapshots may still carry these location placeholders
+  // as active units. Preserve IDs and user references, but retire them from
+  // new assignment until a real organizational-unit mapping is approved.
+  const LOCATION_ONLY_LEGACY_UNIT_IDS = new Set(['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB']);
+  for (const unit of db.orgUnits || []) {
+    if (LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase())) {
+      unit.is_active = false;
+    }
+  }
 
   const DEFAULT_OFFICE_LOCATIONS = [
     { id: 'OFF-KP', name: 'HO', is_active: true },
@@ -327,13 +349,6 @@ function hydrateDbFromState(state: any): void {
   if (Array.isArray(state.vendors) && state.vendors.length > 0) db.vendors = state.vendors;
   if (Array.isArray(state.knowledgeArticles) && state.knowledgeArticles.length > 0) db.knowledgeArticles = state.knowledgeArticles;
 
-  // Ticket category normalization: legacy 'License'/'General' collapse into divisional categories.
-  // Software/License/SaaS → IT; General (facility) → GA. Contract Management is a separate domain.
-  for (const t of db.tickets as any[]) {
-    if (t.category === 'License' || t.category === 'General') {
-      t.category = t.category === 'License' ? 'IT' : 'GA';
-    }
-  }
 }
 
 function loadStateFromFile(): boolean {
@@ -572,15 +587,6 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         [l.id,l.loan_number,l.asset_id,l.borrower_id,l.purpose,new Date(startTimestamp).toISOString(),new Date(dueTimestamp).toISOString(),l.status,approverId,l.approved_at || null,handoverId,l.handover_at || null,l.handover_notes || null,l.actual_returned_at || null,l.return_condition || null,returnInspectorId,l.created_at,l.updated_at],
       );
     }
-    for (const t of db.tickets) {
-      const reporterExists = db.users.some(u => u.id === t.reporter_id);
-      if (!reporterExists) continue;
-      const agentId = (t.assigned_agent_id && db.users.some(u => u.id === t.assigned_agent_id)) ? t.assigned_agent_id : null;
-      await client.query(
-        `INSERT INTO tickets (id,ticket_number,ticket_code,title,description,category,priority,status,reporter_id,assigned_agent_id,assigned_unit_id,related_asset_id,sla_hours,sla_resolution_deadline,resolved_at,resolution_notes,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status,assigned_agent_id=EXCLUDED.assigned_agent_id,assigned_unit_id=EXCLUDED.assigned_unit_id,resolved_at=EXCLUDED.resolved_at,resolution_notes=EXCLUDED.resolution_notes,updated_at=EXCLUDED.updated_at`,
-        [t.id,t.ticket_number,t.ticket_code,t.title,t.description,t.category,t.priority,t.status,t.reporter_id,agentId,t.assigned_unit_id || null,t.related_asset_id || null,t.sla_hours,t.sla_resolution_deadline,t.resolved_at || null,t.resolution_notes || null,t.created_at,t.updated_at],
-      );
-    }
     for (const n of db.notifications) await client.query(
       `INSERT INTO notifications (id,recipient_user_id,recipient_role,recipient_division_id,recipient_unit_id,title,message,severity,category,link_type,link_id,is_read,created_at) VALUES ($1,$2,$3,(SELECT id FROM divisions WHERE code=$4),$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO UPDATE SET is_read=EXCLUDED.is_read`,
       [n.id,n.recipient_user_id || null,n.recipient_role || null,n.recipient_division || null,n.recipient_unit_id || null,n.title,n.message,n.severity,n.category,n.link_type || null,n.link_id || null,n.is_read,n.created_at],
@@ -609,13 +615,6 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         `INSERT INTO contract_notification_logs (id,contract_id,notification_type,channel,recipient,scheduled_at,sent_at,status,error_message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
         [l.id,l.contract_id,l.notification_type,l.channel,l.recipient,l.scheduled_at,l.sent_at||null,l.status,l.error_message||null],
       );
-    }
-    // CR-04: also sync the ticket -> contract linkage so restarts/rebuilds keep it.
-    for (const t of db.tickets) {
-      const contractId = (t as any).contract_id;
-      if (contractId) {
-        await client.query(`UPDATE tickets SET contract_id=$1 WHERE id=$2`, [contractId, t.id]);
-      }
     }
     for (const log of db.auditLogs) {
       const user = db.users.find(u => u.name === log.user_name);

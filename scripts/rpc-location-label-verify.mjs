@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 
 const migration = fs.readFileSync('server/migrations/045_rpc_location_label_consistency.sql', 'utf8');
+const locationDivisionMigration = fs.readFileSync('server/migrations/107_retire_location_only_division_codes.sql', 'utf8');
 const db = fs.readFileSync('server/db.ts', 'utf8');
 const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
 const services = fs.readFileSync('server/services.ts', 'utf8');
@@ -14,11 +15,11 @@ const mockData = fs.readFileSync('src/data/mockData.ts', 'utf8');
 const ticketsView = fs.readFileSync('src/components/views/TicketsView.tsx', 'utf8');
 const checks = [
   ['Office location OFF-RPC is displayed as RPC in migration and defaults', migration.includes("name = 'RPC'") && migration.includes("WHERE id = 'OFF-RPC'") && db.includes("id: 'OFF-RPC', name: 'RPC'") && persistence.includes("id: 'OFF-RPC', name: 'RPC'")],
-  ['Legacy unit ID remains stable while its display label becomes RPC', migration.includes("WHERE id = 'UNIT-SC'") && db.includes("id: 'UNIT-SC', name: 'RPC'") && persistence.includes("id: 'UNIT-SC', name: 'RPC'")],
-  ['Legacy SC/PIBC division keys are retained as compatibility labels', migration.includes("RPC (legacy references)") && migration.includes("PIBC (legacy references)") && db.includes("code: 'SC', name: 'RPC (legacy references)'") && db.includes("code: 'PIBC', name: 'PIBC (legacy references)'")],
+  ['Legacy unit ID remains stable but inactive as a location placeholder', migration.includes("WHERE id = 'UNIT-SC'") && db.includes("id: 'UNIT-SC', name: 'RPC (legacy location reference)'") && db.includes("id: 'UNIT-SC', name: 'RPC (legacy location reference)', division_code: 'SC', is_active: false") && persistence.includes("id: 'UNIT-SC', name: 'RPC (legacy location reference)'") && locationDivisionMigration.includes("'UNIT-SC', 'UNIT-PIBC'")],
+  ['Legacy SC/PIBC division keys are retained but inactive location references', locationDivisionMigration.includes("RPC/SC (legacy location reference)") && locationDivisionMigration.includes("PIBC (legacy location reference)") && db.includes("code: 'SC', name: 'RPC/SC (legacy location reference)', is_active: false") && db.includes("code: 'PIBC', name: 'PIBC (legacy location reference)', is_active: false")],
   ['Legacy Supply Chain user is normalized to Karyawan at RPC without changing account ID', db.includes('Karyawan — Lokasi RPC') && persistence.includes('Karyawan — Lokasi RPC') && persistence.includes("office_location_id = 'OFF-RPC'")],
   ['New assets cannot use SC/PIBC as owner domains', services.includes("['SC', 'PIBC', 'UNASSIGNED']") && server.includes("!['SC', 'PIBC'].includes(owner.code)")],
-  ['Migration does not rewrite existing assets or user role assignments', !/UPDATE (assets|users|gabah_user_roles)|DELETE FROM (assets|users|gabah_user_roles)/i.test(migration)],
+  ['Location migration preserves existing assets and user role assignments', !/UPDATE (assets|users|gabah_user_roles)|DELETE FROM (assets|users|gabah_user_roles)/i.test(migration + '\\n' + locationDivisionMigration)],
   ['README and PRD distinguish RPC/PIBC locations from asset ownership', readme.includes('RPC dan PIBC adalah konteks lokasi, bukan owner aset otomatis.') && projectContext.includes('RPC/SC and PIBC are locations/operational contexts, not application roles and not automatic divisions or asset-owner domains.')],
   ['Business rules preserve legacy owner records pending per-asset review', businessRules.includes('owner code') && businessRules.includes('SC/PIBC') && businessRules.includes('ditinjau satu per satu')],
   ['Batch QR owner filters are derived from actual owner domains, not a fixed division list', batchQrUi.includes('ownerOptions = Array.from(new Set(') && batchQrUi.includes('filterOwnerDomain') && !/option value="Supply Chain"|option value="PIBC"/.test(batchQrUi)],

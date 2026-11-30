@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { db, ServerAsset, ServerLoan, ServerTicket, ServerAssetMovement, ServerNotification, ServerAuditLog, ServerUser, ServerMeetingRoom, ServerRoomReservation, ServerMeetingType, ServerMeetingFacility, ServerMaintenance } from './db';
+import { db, ServerAsset, ServerLoan, ServerAssetMovement, ServerNotification, ServerAuditLog, ServerUser, ServerMeetingRoom, ServerRoomReservation, ServerMeetingType, ServerMeetingFacility, ServerMaintenance } from './db';
 import { assertCategoryUsableForNewAsset, CANONICAL_TAXONOMY, resolveTaxonomyByHumanName } from './taxonomy';
 import { AssetNumberingEngine } from './numbering';
 import { resolveManagingUnitForOwnerDivision, validateManagingUnit } from './managing-unit';
@@ -301,7 +301,7 @@ export class GabahDomainService {
     message: string;
     severity: 'critical' | 'action_required' | 'warning' | 'info' | 'success';
     category: 'sla' | 'warranty' | 'loan' | 'movement' | 'disposal' | 'contract' | 'reconciliation' | 'system';
-    link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation';
+    link_type?: 'asset' | 'loan' | 'reconciliation';
     link_id?: string;
   }) {
     const notif: ServerNotification = {
@@ -1305,220 +1305,20 @@ export class GabahDomainService {
   }
 
   /**
-   * Helpdesk Ticket Creation with Authoritative SLA Deadline
-   */
-  static createTicket(payload: {
-    title: string;
-    description: string;
-    category: 'IT' | 'GA' | 'ME';
-    priority: 'low' | 'medium' | 'high' | 'urgent';
-    related_asset_id?: string;
-    contract_id?: string;
-  }, actor: ServerUser, persistAudit = true): ServerTicket {
-    if (isReadOnlyActor(actor)) {
-      throw Object.assign(new Error('Akses ditolak: akun ini memiliki kebijakan read-only.'), { statusCode: 403 });
-    }
-
-    // Match the normalized PostgreSQL schema before mutating in-memory state.
-    // An overlong title previously failed the VARCHAR(255) insert and latched
-    // the authoritative PostgreSQL store closed for the entire application.
-    if (typeof payload.title !== 'string') {
-      throw Object.assign(new Error('Judul tiket wajib berupa teks.'), { statusCode: 400 });
-    }
-    const normalizedTitle = payload.title.trim();
-    if (!normalizedTitle || normalizedTitle.includes('\u0000')) {
-      throw Object.assign(new Error('Judul tiket wajib diisi dan tidak boleh mengandung karakter NUL.'), { statusCode: 400 });
-    }
-    if (Array.from(normalizedTitle).length > 255) {
-      throw Object.assign(new Error('Judul tiket maksimal 255 karakter.'), { statusCode: 400 });
-    }
-    if (typeof payload.description !== 'string') {
-      throw Object.assign(new Error('Deskripsi tiket wajib berupa teks.'), { statusCode: 400 });
-    }
-    const normalizedDescription = payload.description.trim();
-    if (!normalizedDescription || normalizedDescription.includes('\u0000')) {
-      throw Object.assign(new Error('Deskripsi tiket wajib diisi dan tidak boleh mengandung karakter NUL.'), { statusCode: 400 });
-    }
-    if (Array.from(normalizedDescription).length > 20000) {
-      throw Object.assign(new Error('Deskripsi tiket maksimal 20.000 karakter.'), { statusCode: 400 });
-    }
-    // Strict divisional categories per PRD §3.5: a ticket must target an
-    // operational division that actually staffs a queue. Without this gate a
-    // client-supplied category (e.g. "KEUANGAN") silently creates an orphan
-    // ticket: notification goes to a role that does not exist and nobody ever
-    // picks it up.
-    const VALID_TICKET_CATEGORIES = ['IT', 'GA', 'ME'] as const;
-    if (!VALID_TICKET_CATEGORIES.includes(payload.category as any)) {
-      throw Object.assign(new Error(`Kategori tiket "${payload.category}" tidak terdaftar. Kategori resmi: ${VALID_TICKET_CATEGORIES.join(', ')}.`), { statusCode: 400 });
-    }
-
-    // File-store compatibility must enforce the dedicated ME requester grant
-    // too; requireRbacPermission() is PostgreSQL-authoritative and intentionally
-    // does not synthesize permissions when the development file store is active.
-    if (payload.category === 'ME'
-      && !isPostgresPersistenceActive()
-      && !isSuperadminActor(actor)
-      && !(actor.role_keys || []).includes('pemohon_tiket_me')) {
-      throw Object.assign(new Error('Akses ditolak: tiket ME memerlukan kapabilitas Pemohon Tiket ME.'), { statusCode: 403 });
-    }
-    const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
-    if (!VALID_PRIORITIES.includes(payload.priority as any)) {
-      throw Object.assign(new Error(`Prioritas "${payload.priority}" tidak valid. Pilihan: ${VALID_PRIORITIES.join(', ')}.`), { statusCode: 400 });
-    }
-    const slaHours = {
-      urgent: 4,
-      high: 8,
-      medium: 24,
-      low: 48,
-    }[payload.priority];
-
-    const deadline = new Date(Date.now() + slaHours * 3600 * 1000).toISOString();
-    const ticketNumber = AssetNumberingEngine.generateTicketNumber();
-
-    let linkedContractId: string | undefined;
-    if (payload.contract_id !== undefined && payload.contract_id !== null) {
-      linkedContractId = String(payload.contract_id).trim();
-      if (!linkedContractId) {
-        throw Object.assign(new Error('ID kontrak terkait tidak valid.'), { statusCode: 400 });
-      }
-      const linkedContract = db.contracts.find(contract => contract.id === linkedContractId);
-      if (!linkedContract || !canSeeContract(actor, linkedContract)) {
-        throw Object.assign(new Error('Kontrak terkait tidak ditemukan atau tidak dapat diakses.'), { statusCode: 404 });
-      }
-    }
-
-    let relatedAssetName = '';
-    let relatedAssetNumber = '';
-    let relatedAssetId: string | undefined;
-    if (payload.related_asset_id !== undefined && payload.related_asset_id !== null) {
-      relatedAssetId = String(payload.related_asset_id).trim();
-      if (!relatedAssetId) {
-        throw Object.assign(new Error('ID aset terkait tidak valid.'), { statusCode: 400 });
-      }
-      const asset = db.assets.find(item => String(item.id) === relatedAssetId);
-      const visibleAsset = asset && this.getScopedAssets(actor).some(item => String(item.id) === relatedAssetId);
-      if (!asset || !visibleAsset) {
-        throw Object.assign(new Error('Aset terkait tidak ditemukan atau tidak dapat diakses.'), { statusCode: 404 });
-      }
-      relatedAssetName = asset.name;
-      relatedAssetNumber = asset.asset_number;
-    }
-
-    const newTicket: ServerTicket = {
-      id: `TKT-${randomUUID()}`,
-      ticket_number: ticketNumber,
-      ticket_code: ticketNumber,
-      title: normalizedTitle,
-      description: normalizedDescription,
-      category: payload.category,
-      priority: payload.priority,
-      status: 'open',
-      reporter_id: actor.id,
-      reporter_name: actor.name,
-      reporter_department: actor.department,
-      assigned_unit_id: payload.category === 'ME' ? 'UNIT-PIBC-ME' : undefined,
-      related_asset_id: relatedAssetId,
-      related_asset_name: relatedAssetName,
-      related_asset_number: relatedAssetNumber,
-      contract_id: linkedContractId,
-      sla_hours: slaHours,
-      sla_resolution_deadline: deadline,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    // IT Support routing is direct: only an explicitly authorized active agent
-    // with tickets.update + IT owner scope qualifies. Never guess by job title
-    // or assign randomly; if staffing is zero/ambiguous, keep the IT queue.
-    let directItAgent: ServerUser | undefined;
-    if (payload.category === 'IT' && isPostgresPersistenceActive()) {
-      const eligibleAgents = db.users.filter(user =>
-        user.is_active !== false
-        && !isSuperadminActor(user)
-        && hasRbacPermission(String(user.id), 'tickets.update')
-        && hasRbacScope(String(user.id), 'division', 'IT', 'tickets')
-      );
-      if (eligibleAgents.length === 1) {
-        directItAgent = eligibleAgents[0];
-        newTicket.assigned_agent_id = directItAgent.id;
-        newTicket.assigned_agent_name = directItAgent.name;
-        newTicket.status = 'assigned';
-      }
-    }
-
-    db.tickets.unshift(newTicket);
-
-    // Contract linkage was validated before ticket creation.
-    if (linkedContractId) {
-      const contract = db.contracts.find(item => item.id === linkedContractId)!;
-      this.recordAudit('TICKET_LINKED_TO_CONTRACT', 'Tickets', `Tiket ${ticketNumber} ditautkan ke kontrak ${contract.contract_number}`, actor, newTicket.id, persistAudit);
-    }
-
-    // Notify respective division (IT covers software/license/SaaS)
-    const targetDivision = payload.category;
-    this.notify({
-      recipient_user_id: directItAgent?.id,
-      recipient_role: payload.category === 'ME' ? undefined : (directItAgent ? undefined : targetDivision),
-      recipient_division: payload.category === 'ME' || directItAgent ? undefined : targetDivision,
-      recipient_unit_id: payload.category === 'ME' ? 'UNIT-PIBC-ME' : undefined,
-      title: `Tiket Baru: [${payload.priority.toUpperCase()}] ${ticketNumber}`,
-      message: `${actor.name} (${actor.department}) melaporkan: ${payload.title}`,
-      severity: payload.priority === 'urgent' ? 'critical' : payload.priority === 'high' ? 'action_required' : 'info',
-      category: 'sla',
-      link_type: 'ticket',
-      link_id: newTicket.id,
-    });
-
-    this.recordAudit('TICKET_CREATED', 'Tickets', `Membuat tiket helpdesk ${ticketNumber} (Prioritas: ${payload.priority}, SLA: ${slaHours}h)`, actor, newTicket.id, persistAudit);
-
-    return newTicket;
-  }
-
-  /**
    * Dashboard Attention Center Query (Dynamic computation of pending/critical actions)
    */
   static getAttentionCenter(user: ServerUser) {
     const now = Date.now();
     const items: Array<{
       id: string;
-      type: 'sla_breach' | 'sla_warning' | 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
+      type: 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
       title: string;
       description: string;
       severity: 'critical' | 'action_required' | 'warning';
-      link_type: 'ticket' | 'loan' | 'asset' | 'reconciliation';
+      link_type: 'loan' | 'asset' | 'reconciliation';
       link_id: string;
       meta?: any;
     }> = [];
-
-    // 1. SLA Breach / Approaching Breach
-    for (const t of db.tickets) {
-      if (['open', 'assigned', 'in_progress'].includes(t.status)) {
-        const deadline = new Date(t.sla_resolution_deadline).getTime();
-        const diffHours = (deadline - now) / (3600 * 1000);
-
-        if (diffHours < 0) {
-          items.push({
-            id: `ATT-SLA-BREACH-${t.id}`,
-            type: 'sla_breach',
-            title: `SLA Terlampaui: ${t.ticket_number}`,
-            description: `Tiket "${t.title}" telah melewati batas waktu SLA resolusi (${t.sla_hours} jam).`,
-            severity: 'critical',
-            link_type: 'ticket',
-            link_id: t.id,
-          });
-        } else if (diffHours < 2) {
-          items.push({
-            id: `ATT-SLA-WARN-${t.id}`,
-            type: 'sla_warning',
-            title: `SLA Mendekati Batas: ${t.ticket_number}`,
-            description: `Tiket "${t.title}" tersisa ${diffHours.toFixed(1)} jam sebelum pelanggaran SLA.`,
-            severity: 'action_required',
-            link_type: 'ticket',
-            link_id: t.id,
-          });
-        }
-      }
-    }
 
     // 2. Loans Pending Approval for this user's division
     for (const l of db.loans) {

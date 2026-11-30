@@ -5,7 +5,6 @@ import {
   Bell, 
   ChevronDown, 
   UserCheck, 
-  AlertTriangle, 
   CheckCircle2, 
   Laptop, 
   Clock,
@@ -16,7 +15,7 @@ import {
   CalendarClock,
   KeyRound
 } from 'lucide-react';
-import { UserProfile, Ticket, Loan, RoomReservation } from '../types';
+import { UserProfile, Loan, RoomReservation } from '../types';
 import { GabahService } from '../services/gabahService';
 
 interface HeaderNavbarProps {
@@ -28,10 +27,8 @@ interface HeaderNavbarProps {
   onLogout: () => void;
   onChangePassword?: () => void;
   pendingLoans?: Loan[];
-  urgentTickets?: Ticket[];
   roomReservations?: RoomReservation[];
   onNavigateToLoans: () => void;
-  onNavigateToTickets: () => void;
   onNavigateToMeetingRooms?: (categoryFilter?: 'all' | 'consumption' | 'documentation' | 'it_facilities' | 'ga_facilities') => void;
 }
 
@@ -44,17 +41,14 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   onLogout,
   onChangePassword,
   pendingLoans = [],
-  urgentTickets = [],
   roomReservations = [],
   onNavigateToLoans,
-  onNavigateToTickets,
   onNavigateToMeetingRooms,
 }) => {
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
 
   const safeLoans = Array.isArray(pendingLoans) ? pendingLoans : [];
-  const safeTickets = Array.isArray(urgentTickets) ? urgentTickets : [];
   const isSuperadmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true;
   const hasEffectivePermission = (permission: string) => isSuperadmin
     || currentUser.permission_keys?.includes('*') === true
@@ -97,7 +91,6 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
 
   const totalNotifications =
     safeLoans.length +
-    safeTickets.length +
     (isHumas || isSuperadmin ? docReservations.length : 0) +
     (isIT ? itFacilityReservations.length : 0) +
     (isGA ? gaReservations.length : 0);
@@ -118,7 +111,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                 FOOD STATION
               </span>
             </div>
-            <p className="text-xs text-slate-500 hidden sm:block">General Asset, Business &amp; Automated Helpdesk</p>
+            <p className="text-xs text-slate-500 hidden sm:block">General Asset &amp; Business Administration Hub</p>
           </div>
         </div>
 
@@ -290,25 +283,6 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                           "{res.documentation_notes}"
                         </p>
                       )}
-                    </div>
-                  ))}
-
-                  {urgentTickets.map(ticket => (
-                    <div 
-                      key={ticket.id}
-                      onClick={() => {
-                        setShowNotifications(false);
-                        onNavigateToTickets();
-                      }}
-                      className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100/70 cursor-pointer transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-bold text-rose-700 flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> SLA URGENT ({ticket.ticket_code})
-                        </span>
-                        <span className="text-slate-500 font-medium">SLA 4 Jam</span>
-                      </div>
-                      <p className="text-xs text-slate-800 line-clamp-2">{ticket.title}</p>
                     </div>
                   ))}
 

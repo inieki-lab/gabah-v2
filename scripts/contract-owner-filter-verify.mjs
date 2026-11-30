@@ -8,9 +8,6 @@ assert.ok(!notificationLogMethod.includes("user.role === 'Admin GABAH'"), 'store
 
 const source = fs.readFileSync(new URL('../src/components/views/ContractsView.tsx', import.meta.url), 'utf8');
 const createModal = fs.readFileSync(new URL('../src/components/modals/CreateContractModal.tsx', import.meta.url), 'utf8');
-const linkedTicketButton = source.indexOf('{canCreateLinkedTicket && (');
-const linkedTicketAction = source.indexOf('onCreateLinkedTicket(contract)', linkedTicketButton);
-const renewalDecisionButton = source.indexOf('{canDecide && (');
 
 const checks = [
   [
@@ -60,13 +57,6 @@ const checks = [
     createModal.includes("new Set(['SC', 'SUPPLY CHAIN', 'PIBC', 'RPC'])")
       && createModal.includes('ownerDomains.some(option => option.code === ownerDivision)')
       && createModal.includes('lokasi, bukan owner kontrak otomatis'),
-  ],
-  [
-    'Creating a linked helpdesk ticket is gated by tickets.create, not contract renewal decision',
-    source.includes("const canCreateLinkedTicket = !isReadOnly && hasPermission('tickets.create'")
-      && linkedTicketButton >= 0
-      && linkedTicketAction > linkedTicketButton
-      && (renewalDecisionButton < 0 || linkedTicketButton < renewalDecisionButton),
   ],
 ];
 

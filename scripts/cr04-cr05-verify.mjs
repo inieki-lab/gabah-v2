@@ -13,11 +13,10 @@
  *   3. Production fail-fast: with a dead DATABASE_URL + NODE_ENV=production the
  *      server must exit non-zero and never serve health 200 (no JSON fallback).
  *   4. Contract CRUD via API + restricted-contract visibility (RBAC).
- *   5. Ticket→contract linkage guard (canSeeContract — no probing restricted).
  *   6. Reminder sweep: EXPIRY_7/35/60 queued, in-app sent, email/telegram
  *      skipped (unconfigured) with honest statuses, zero failures.
  *   7. Idempotency: second sweep same due-day queues nothing.
- *   8. Restart persistence: after process restart, contracts/tickets/state are
+ *   8. Restart persistence: after process restart, contracts and state are
  *      reloaded from PostgreSQL (authoritative store).
  *   9. RBAC: reminders/run admin-only (403 for others), scheduler-status
  *      admin-only, Auditor read-only.
@@ -344,9 +343,9 @@ async function main() {
       const guardCoverage = serverSource.split('await withLastSuperadminGuard(async () => {').length - 1;
       record(
         'Every account mutation path uses the shared last-Superadmin guard',
-        'RBAC role assignment + PATCH user + DELETE user (3 guarded routes)',
+        'RBAC role assignment + bulk import + PATCH user + DELETE user (4 guarded routes)',
         `guarded routes=${guardCoverage}`,
-        guardCoverage === 3,
+        guardCoverage === 4,
       );
       record(
         'Last-Superadmin guard uses a shared PostgreSQL session advisory lock',
@@ -356,9 +355,9 @@ async function main() {
       );
       record(
         'Last-Superadmin invariant reads authoritative PostgreSQL state',
-        'PATCH and DELETE use database-backed active Superadmin count',
+        'Bulk import, PATCH and DELETE use database-backed active Superadmin count',
         `db count helper calls=${serverSource.split('await countActiveSuperadminsInDatabase()').length - 1}`,
-        serverSource.split('await countActiveSuperadminsInDatabase()').length - 1 === 2,
+        serverSource.split('await countActiveSuperadminsInDatabase()').length - 1 === 3,
       );
       record(
         'Last-Superadmin guard fails closed after persistence failure and discards a failed lock connection',
@@ -713,13 +712,22 @@ async function main() {
       );
       const requiredModules = [
         'dashboard', 'my_assets', 'meeting_rooms', 'assets', 'maintenance', 'loans',
-        'tickets', 'licenses', 'contracts', 'vendors', 'knowledge', 'reports',
+        'licenses', 'contracts', 'vendors', 'knowledge', 'reports',
       ];
       const activeKeys = new Set(moduleRows.rows.filter(row => row.is_active === true).map(row => row.module_key));
       record('Module lifecycle registry seeds every shipped navigation module Active',
-        '12 expected modules active',
-        `total=${moduleRows.rowCount} activeExpected=${requiredModules.filter(key => activeKeys.has(key)).length}/12`,
+        '11 expected modules active',
+        `total=${moduleRows.rowCount} activeExpected=${requiredModules.filter(key => activeKeys.has(key)).length}/11`,
         requiredModules.every(key => activeKeys.has(key)));
+
+      const legacyTicketPermissions = await mig.query(
+        "SELECT COUNT(*)::int AS count FROM gabah_permissions WHERE permission_key LIKE 'tickets.%' AND is_active = TRUE",
+      );
+      const ticketTable = await mig.query("SELECT to_regclass('public.tickets') AS table_name");
+      record('V2 disables the legacy ticket module and permissions without deleting legacy records',
+        'module inactive + zero active ticket permissions + legacy table preserved',
+        `moduleActive=${activeKeys.has('tickets')}; activePermissions=${legacyTicketPermissions.rows[0].count}; legacyTable=${ticketTable.rows[0].table_name}`,
+        !activeKeys.has('tickets') && legacyTicketPermissions.rows[0].count === 0 && Boolean(ticketTable.rows[0].table_name));
 
       const auditInsert = await mig.query(
         `INSERT INTO gabah_module_status_audit
@@ -1104,7 +1112,7 @@ async function main() {
           name: 'CI Custom Read Only',
           role_key: 'ci_custom_read_only',
           description: 'Integration fixture for generic read-only policy',
-          permission_keys: ['assets.read', 'assets.create', 'assets.update', 'tickets.read', 'security.read_only'],
+          permission_keys: ['assets.read', 'assets.create', 'assets.update', 'security.read_only'],
         },
       });
       customReadOnlyRoleId = Number(createdReadOnlyRole.json?.data?.id || 0) || null;
@@ -1115,7 +1123,7 @@ async function main() {
       if (customReadOnlyRoleId) {
         const scoped = await req(base, 'PUT', `/api/admin/rbac/roles/${customReadOnlyRoleId}/scopes`, {
           token: adminToken,
-          body: { scopes: [{ module: 'tickets', type: 'all', value: null }] },
+          body: { scopes: [{ module: 'assets', type: 'all', value: null }] },
         });
         record('Custom read-only role can receive explicit module scope', '200',
           `HTTP ${scoped.status}`, scoped.status === 200);
@@ -1142,16 +1150,14 @@ async function main() {
             && !effectiveRoleKeys.includes('auditor')
             && effectivePermissions.includes('security.read_only')
             && effectivePermissions.includes('assets.read')
-            && effectivePermissions.includes('tickets.read')
             && !effectivePermissions.includes('assets.create')
             && !effectivePermissions.includes('assets.update'));
 
         const scopedAssetRead = await req(base, 'GET', '/api/assets', { token: karyawanToken });
-        const scopedTicketRead = await req(base, 'GET', '/api/tickets', { token: karyawanToken });
         const blockedAssetWrite = await req(base, 'POST', '/api/assets', { token: karyawanToken, body: {} });
-        record('Custom read-only role retains explicit scoped reads and blocks writes despite write grants', 'GET assets 200 + GET tickets 200 + POST 403',
-          `GET assets=${scopedAssetRead.status}; GET tickets=${scopedTicketRead.status}; POST=${blockedAssetWrite.status}`,
-          scopedAssetRead.status === 200 && scopedTicketRead.status === 200 && blockedAssetWrite.status === 403);
+        record('Custom read-only role retains explicit asset reads and blocks writes despite write grants', 'GET assets 200 + POST 403',
+          `GET assets=${scopedAssetRead.status}; POST=${blockedAssetWrite.status}`,
+          scopedAssetRead.status === 200 && blockedAssetWrite.status === 403);
 
         const readOnlyCheckClient = new pg.Client({ connectionString: TEST_DB_URL });
         await readOnlyCheckClient.connect();
@@ -1194,9 +1200,9 @@ async function main() {
     // ---------- PostgreSQL-backed notification rule administration ----------
     const notificationSettings = await req(base, 'GET', '/api/admin/notification-rules', { token: adminToken });
     const notificationRows = notificationSettings.json?.data || [];
-    record('Admin reads all four persisted notification rules', '200 + four settings',
+    record('Admin reads all three V2 persisted notification rules', '200 + three V2 settings',
       `HTTP ${notificationSettings.status} rows=${notificationRows.length}`,
-      notificationSettings.status === 200 && notificationRows.length === 4
+      notificationSettings.status === 200 && notificationRows.length === 3
         && notificationRows.every(row => typeof row.is_active === 'boolean'));
 
     const employeeNotificationRead = await req(base, 'GET', '/api/admin/notification-rules', { token: karyawanToken });
@@ -1207,13 +1213,13 @@ async function main() {
     record('Anonymous notification rule read is denied', '401',
       `HTTP ${anonymousNotificationRead.status}`, anonymousNotificationRead.status === 401);
 
-    const employeeNotificationWrite = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const employeeNotificationWrite = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: karyawanToken, body: { is_active: false },
     });
     record('Karyawan cannot change notification rules', '403',
       `HTTP ${employeeNotificationWrite.status}`, employeeNotificationWrite.status === 403);
 
-    const invalidNotificationBoolean = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const invalidNotificationBoolean = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: 'false' },
     });
     record('Notification rule rejects string boolean', '400',
@@ -1228,25 +1234,25 @@ async function main() {
     const notificationAuditClient = new pg.Client({ connectionString: TEST_DB_URL });
     await notificationAuditClient.connect();
     const notificationAuditBefore = await notificationAuditClient.query(
-      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-sla'",
+      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-warranty'",
     );
-    const notificationDisable = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const notificationDisable = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: false },
     });
-    const notificationNoop = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const notificationNoop = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: false },
     });
-    const notificationRestore = await req(base, 'PATCH', '/api/admin/notification-rules/rule-sla', {
+    const notificationRestore = await req(base, 'PATCH', '/api/admin/notification-rules/rule-warranty', {
       token: adminToken, body: { is_active: true },
     });
     const notificationAuditAfter = await notificationAuditClient.query(
-      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-sla'",
+      "SELECT COUNT(*)::int AS count FROM gabah_notification_rule_audit WHERE rule_id = 'rule-warranty'",
     );
 
     await notificationAuditClient.query('BEGIN');
     await notificationAuditClient.query(
       'INSERT INTO gabah_notification_rule_audit (rule_id, previous_is_active, new_is_active, changed_by_user_id) VALUES ($1, TRUE, FALSE, $2)',
-      ['rule-sla', 'CI_NOTIFICATION_AUDIT'],
+      ['rule-warranty', 'CI_NOTIFICATION_AUDIT'],
     );
     const assertNotificationAuditMutationBlocked = async (label, sql) => {
       await notificationAuditClient.query('SAVEPOINT notification_audit_mutation');
@@ -1404,9 +1410,18 @@ async function main() {
     // ---------- Module lifecycle API + live enforcement ----------
     const modulesRead = await req(base, 'GET', '/api/modules', { token: karyawanToken });
     const moduleRows = modulesRead.json?.data || [];
-    record('authenticated staff can read module availability', '200 + 12 seeded active modules',
+    record('authenticated staff can read module availability', '200 + 11 active V2 modules; legacy tickets hidden',
       `HTTP ${modulesRead.status} rows=${moduleRows.length}`,
-      modulesRead.status === 200 && moduleRows.length >= 12 && moduleRows.every(m => m.is_active === true));
+      modulesRead.status === 200 && moduleRows.length === 11 && moduleRows.every(m => m.is_active === true && m.module_key !== 'tickets'));
+
+    const retiredTicketModuleToggle = await req(base, 'PATCH', '/api/modules/tickets', {
+      token: adminToken, body: { is_active: true, reason: 'Uji batas produk V2' },
+    });
+    record('legacy ticket module cannot be reactivated in V2', '404',
+      `HTTP ${retiredTicketModuleToggle.status}`, retiredTicketModuleToggle.status === 404);
+    const retiredTicketModuleAudit = await req(base, 'GET', '/api/modules/tickets/audit', { token: adminToken });
+    record('legacy ticket module audit is not exposed through V2 module API', '404',
+      `HTTP ${retiredTicketModuleAudit.status}`, retiredTicketModuleAudit.status === 404);
 
     const roomReservationsBefore = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
     const roomCountBefore = (roomReservationsBefore.json?.data || []).length;
@@ -1526,17 +1541,9 @@ async function main() {
     // service) — both are correct rejections for a read-only role.
     record('RBAC Auditor cannot create contract (read-only)', '400/403', `HTTP ${auditorCreate.status}`, [400, 403].includes(auditorCreate.status));
 
-    // ---------- 4. Ticket → contract linkage guard ----------
-    const probeTicket = await req(base, 'POST', '/api/tickets', {
-      token: karyawanToken,
-      body: { title: 'probe restricted linkage', description: 'verify guard', category: 'IT', priority: 'low', contract_id: contractId },
-    });
-    record('RBAC ticket linkage probe of restricted contract rejected without disclosing visibility', '404 generic not-found', `HTTP ${probeTicket.status} contract_id=${probeTicket.json?.data?.contract_id ?? 'unset'}`,
-      probeTicket.status === 404 && !probeTicket.json?.data?.contract_id);
-
     const assignmentInventory = await req(base, 'GET', '/api/admin/rbac/user-assignments', { token: adminToken });
     const persistedAssignment = (assignmentInventory.json?.data || []).find(item => String(item.user_id) === String(karyawanUser?.id));
-    record('Additional role survives ordinary PostgreSQL persistence after ticket creation', 'GA additional + Karyawan primary',
+    record('Additional role survives ordinary PostgreSQL persistence', 'GA additional + Karyawan primary',
       `roles=${(persistedAssignment?.role_ids || []).join(',')} primary=${persistedAssignment?.primary_role_id ?? 'none'}`,
       assignment.status === 200 && (persistedAssignment?.role_ids || []).includes(Number(gaRole?.id))
         && Number(persistedAssignment?.primary_role_id) === Number(assignment.json?.data?.primary_role_id));
@@ -1837,11 +1844,11 @@ async function main() {
     karyawanToken = { cookie: '' };
     const karyawanReloginAfterAuditor = await req(base, 'POST', '/api/auth/login', { body: { email: KARYAWAN_EMAIL, password: USER_PASS }, token: karyawanToken });
     record('Karyawan re-authenticates after Auditor capability assignment', '200 + HttpOnly cookie, no JSON token', `HTTP ${karyawanReloginAfterAuditor.status}`, karyawanReloginAfterAuditor.status === 200 && Boolean(karyawanToken.cookie) && !karyawanReloginAfterAuditor.json?.data?.token);
-    const additionalAuditorWrite = await req(base, 'POST', '/api/tickets', {
+    const additionalAuditorWrite = await req(base, 'POST', '/api/assets', {
       token: karyawanToken,
-      body: { title: 'VERIFY Auditor additional role write denial', description: 'must be denied', category: 'IT', priority: 'low' },
+      body: { name: 'VERIFY Auditor additional role write denial' },
     });
-    record('Auditor additional role enforces global read-only on API writes', '403',
+    record('Auditor additional role enforces global read-only on asset API writes', '403',
       `HTTP ${additionalAuditorWrite.status}`, additionalAuditorWrite.status === 403);
     const additionalAuditorRead = await req(base, 'GET', `/api/contracts/${contractId}`, { token: karyawanToken });
     record('Auditor additional role receives authorized audit read access', '200',
@@ -1855,25 +1862,17 @@ async function main() {
       auditorDocumentDownload?.status === 200 && auditorDocumentBody === contractFileContent);
 
     // The isolated suite intentionally exercises many API routes. Reset only
-    // its API limiter bucket before the final owner-reference/ticket-link checks,
+    // its API limiter bucket before the final owner-reference checks,
     // so these assertions test domain persistence rather than the 200/minute
     // abuse-control ceiling.
     const ownerTicketLimiterClient = new pg.Client({ connectionString: TEST_DB_URL });
-    ownerTicketLimiterClient.on('error', e => console.error('[owner/ticket limiter reset async error]', e.message));
+    ownerTicketLimiterClient.on('error', e => console.error('[owner limiter reset async error]', e.message));
     await ownerTicketLimiterClient.connect();
     await ownerTicketLimiterClient.query("DELETE FROM gabah_rate_limit_buckets WHERE bucket_type = 'api'");
     await ownerTicketLimiterClient.end();
 
     const deleteReferencedOwner = await req(base, 'DELETE', '/api/master/divisions/RPCSC', { token: adminToken });
     record('Owner domain referenced by vendor cannot be deleted', '400', `HTTP ${deleteReferencedOwner.status}`, deleteReferencedOwner.status === 400);
-
-    const linkedTicket = await req(base, 'POST', '/api/tickets', {
-      token: adminToken,
-      body: { title: 'linked to verify contract', description: 'verify linkage', category: 'IT', priority: 'low', contract_id: contractId },
-    });
-    const linkedTicketId = linkedTicket.json?.data?.id || '';
-    record('ticket linkage honored for authorized actor', '201 + contract_id', `HTTP ${linkedTicket.status} contract_id=${linkedTicket.json?.data?.contract_id ?? 'unset'}`,
-      linkedTicket.status === 201 && linkedTicket.json?.data?.contract_id === contractId);
 
     // ---------- 5. Reminder sweep ----------
     const itRun = await req(base, 'POST', '/api/contracts/reminders/run', { token: itToken });
@@ -2031,10 +2030,6 @@ async function main() {
     record('CR-04 contract document bytes persist across app restart', '200 + exact content',
       `HTTP ${documentAfterRestart?.status ?? 'skipped'}`,
       documentAfterRestart?.status === 200 && documentBodyAfterRestart === contractFileContent);
-
-    const ticketsAfter = await req(base, 'GET', '/api/tickets', { token: adminToken2 });
-    const persistedLink = (ticketsAfter.json?.data || []).some(t => t.id === linkedTicketId && t.contract_id === contractId);
-    record('CR-04 ticket→contract linkage persists across restart', 'linked', persistedLink ? 'linked' : 'missing', persistedLink);
 
     const logsAfter = await req(base, 'GET', `/api/contracts/${contractId}/notification-logs`, { token: adminToken2 });
     record('CR-04 notification logs persist across restart', 'same count', `before=${logs.length} after=${(logsAfter.json?.data || []).length}`, (logsAfter.json?.data || []).length === logs.length);

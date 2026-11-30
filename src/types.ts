@@ -52,11 +52,11 @@ export interface AssetMovement {
 
 export interface AttentionItem {
   id: string;
-  type: 'sla_breach' | 'sla_warning' | 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
+  type: 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
   title: string;
   description: string;
   severity: 'critical' | 'action_required' | 'warning';
-  link_type: 'ticket' | 'loan' | 'asset' | 'reconciliation';
+  link_type: 'loan' | 'asset' | 'reconciliation';
   link_id: string;
 }
 
@@ -148,68 +148,6 @@ export interface Loan {
   return_notes?: string;
   notes?: string;
   created_at: string;
-}
-
-export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
-export type TicketStatus = 'open' | 'assigned' | 'in_progress' | 'pending_vendor' | 'resolved' | 'closed';
-/**
- * Helpdesk Ticket Category — strictly divisional.
- * Contract Management is a separate domain and is NOT a ticket category.
- * Software/License/SaaS tickets belong to 'IT' (License is an asset domain, not a helpdesk category).
- */
-// SC/PIBC remain readable for legacy ticket history; new requests use IT/GA/ME.
-export type TicketCategory = 'IT' | 'GA' | 'ME' | 'SC' | 'PIBC';
-
-export interface TicketComment {
-  id: number;
-  ticket_id: string;
-  user_id: string;
-  user_name: string;
-  body: string;
-  created_at: string;
-}
-
-export interface Ticket {
-  id: string;
-  ticket_number: string; // e.g. TKT-2026-0001
-  ticket_code?: string; // Compatibility alias
-  title: string;
-  subject?: string;
-  type?: string; // incident, request, maintenance
-  description: string;
-  category: TicketCategory;
-  priority: TicketPriority;
-  status: TicketStatus;
-  reporter_id: string;
-  reporter_name: string;
-  reporter_department: string;
-  related_asset_id?: string;
-  related_asset_name?: string;
-  related_asset_number?: string;
-  assigned_agent_id?: string;
-  assigned_agent_name?: string;
-  assigned_unit_id?: string;
-  sla_hours: number; // e.g. Urgent: 4h, High: 8h, Medium: 24h, Low: 48h
-  sla_response_deadline?: string;
-  sla_resolution_deadline?: string;
-  due_date?: string;
-  is_over_sla?: boolean;
-  approval_status?: string;
-  approved_by?: string;
-  approved_at?: string;
-  resolved_at?: string;
-  resolution_notes?: string;
-  /** Server-authoritative object-level actions for the current actor. */
-  allowed_actions?: {
-    start?: boolean;
-    wait_vendor?: boolean;
-    resolve?: boolean;
-    close?: boolean;
-    reopen?: boolean;
-  };
-  rating?: number; // 1-5
-  created_at: string;
-  updated_at: string;
 }
 
 export type MaintenanceFrequency = 'weekly' | 'monthly' | 'quarterly' | 'biannual' | 'annual' | 'one_time';
@@ -320,7 +258,7 @@ export interface AuditLog {
   user_agent?: string;
   user_name: string;
   role: UserRole;
-  module: 'Assets' | 'Loans' | 'Tickets' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
+  module: 'Assets' | 'Loans' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
   details: string;
   timestamp: string;
 }
@@ -328,8 +266,7 @@ export interface AuditLog {
 export type RoomStatus = 'available' | 'in_use' | 'maintenance';
 
 /**
- * CONTRACT MANAGEMENT — separate business domain (NOT a helpdesk category).
- * Contract = business record; Notification = reminder; Ticket = linked work/action.
+ * CONTRACT MANAGEMENT — separate business domain for vendor obligations and renewals.
  */
 export type ContractStatus = 'draft' | 'active' | 'expiring' | 'renewal_in_progress' | 'renewed' | 'terminated' | 'expired';
 export type RenewalOutcome = 'pending_decision' | 'renewed' | 'not_renewed' | 'terminated' | 'replaced_by_new_contract';

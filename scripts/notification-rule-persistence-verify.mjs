@@ -5,11 +5,13 @@ const server = fs.readFileSync('server.ts', 'utf8');
 const api = fs.readFileSync('src/services/gabahApi.ts', 'utf8');
 const modal = fs.readFileSync('src/components/modals/AdministrationModal.tsx', 'utf8');
 const migration = fs.readFileSync('server/migrations/102_notification_rule_settings.sql', 'utf8');
+const decommission = fs.readFileSync('server/migrations/106_disable_legacy_ticketing_module.sql', 'utf8');
 
 const checks = [
   ['Notification settings reads require an authenticated actor and active PostgreSQL', /app\.get\('\/api\/admin\/notification-rules'[\s\S]*?getActor\(req\)[\s\S]*?isPostgresPersistenceActive\(\)[\s\S]*?FROM gabah_notification_rule_settings/.test(server)],
   ['Notification settings writes require stable Superadmin authorization', /app\.patch\('\/api\/admin\/notification-rules\/:ruleId'[\s\S]*?requireRbacSuperadmin\(req, res\)/.test(server)],
-  ['Only the four known notification rules can be changed', /NOTIFICATION_RULE_IDS = new Set\(\['rule-warranty', 'rule-loan', 'rule-sla', 'rule-bast'\]\)/.test(server) && ['rule-warranty', 'rule-loan', 'rule-sla', 'rule-bast'].every(id => migration.includes("'" + id + "'"))],
+  ['Notification reads ignore retained legacy rule rows while requiring all three V2 rules', /WHERE rule_id = ANY\(\$1::text\[\]\)/.test(server) && /\[\.\.\.NOTIFICATION_RULE_IDS\]/.test(server)],
+  ['Only the three in-scope notification rules can be changed; legacy SLA rule is disabled', /NOTIFICATION_RULE_IDS = new Set\(\['rule-warranty', 'rule-loan', 'rule-bast'\]\)/.test(server) && ['rule-warranty', 'rule-loan'].every(id => migration.includes("'" + id + "'")) && server.includes("'rule-bast'") && /UPDATE gabah_notification_rule_settings[\s\S]*SET is_active = FALSE[\s\S]*WHERE rule_id = 'rule-sla'/.test(decommission)],
   ['Notification rule status accepts strict booleans only', /typeof req\.body\?\.is_active !== 'boolean'/.test(server)],
   ['Concurrent notification rule changes lock the current setting row', /SELECT is_active FROM gabah_notification_rule_settings WHERE rule_id = \$1 FOR UPDATE/.test(server)],
   ['Setting update and append-only audit insert share one RBAC transaction', /withRbacTransaction\(async client =>[\s\S]*?UPDATE gabah_notification_rule_settings[\s\S]*?INSERT INTO gabah_notification_rule_audit/.test(server)],
@@ -20,7 +22,7 @@ const checks = [
   ['UI loads server rule state instead of assuming all rules are active', /useState<NotificationRule\[]>\(\[\]\)/.test(modal) && /getNotificationRuleSettings\(\)/.test(modal) && /setNotificationRules\(\[\]\)/.test(modal)],
   ['UI updates visible state only after the server confirms the change', /await gabahApi\.updateNotificationRuleSetting\(id, nextStatus === 'Aktif'\);[\s\S]*?setNotificationRules\(previous/.test(modal)],
   ['UI disables notification controls while loading, on error, and during a save', /disabled=\{notificationRulesLoading \|\| !!notificationRulesError \|\| savingNotificationRuleId !== null\}/.test(modal)],
-  ['Dashboard attention applies persisted warranty, loan, and SLA switches', /app\.get\('\/api\/dashboard\/attention', async[\s\S]*?SELECT rule_id, is_active FROM gabah_notification_rule_settings[\s\S]*?item\.type === 'warranty_expiring'[\s\S]*?item\.type === 'loan_pending'[\s\S]*?item\.type === 'sla_breach'/.test(server)],
+  ['Dashboard attention applies persisted warranty and loan switches only', /app\.get\('\/api\/dashboard\/attention', async[\s\S]*?SELECT rule_id, is_active FROM gabah_notification_rule_settings[\s\S]*?item\.type === 'warranty_expiring'[\s\S]*?item\.type === 'loan_pending'/.test(server) && !/sla_breach|sla_warning/.test(server)],
   ['BAST switch is checked before loan handover and notifications are in the atomic loan mutation', /app\.post\('\/api\/loans\/:id\/handover'[\s\S]*?rule-bast[\s\S]*?persistLoanMutation\(\(\) =>[\s\S]*?db\.notifications\.unshift/.test(server)],
   ['Legacy notification localStorage preview is removed', !/localStorage\.(?:getItem|setItem)\(['"]gabah_notification_rules['"]/.test(modal)],
 ];

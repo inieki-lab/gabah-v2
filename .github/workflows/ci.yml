@@ -155,6 +155,9 @@ jobs:
       - name: Per-account login lockout isolation (runtime)
         run: npm run test:login-lockout-runtime
 
+      - name: Login identity has no role-based aliases
+        run: node scripts/login-identity-resolution-verify.mjs
+
       - name: Role navigation policy checks
         run: npm run test:navigation-policy
 
@@ -250,38 +253,11 @@ jobs:
       - name: Module lifecycle UI and navigation contract
         run: npm run test:module-lifecycle-ui
 
+      - name: GABAH V2 no-ticketing product boundary
+        run: node scripts/no-ticketing-scope-verify.mjs
+
       - name: User directory read scope verification
         run: node scripts/rbac-scoping-verify.mjs
-
-      - name: Ticket reporter ownership regression
-        run: npm run test:ticket-reporter-ownership
-
-      - name: Ticket reporter transition authorization regression
-        run: npm run test:ticket-reporter-transition
-
-      - name: Ticket lifecycle cannot skip operational stages
-        run: npm run test:ticket-lifecycle-no-skip
-
-      - name: Ticket workflow durable persistence rollback regression
-        run: npm run test:ticket-mutation-atomicity
-
-      - name: Server-authoritative per-ticket action regression
-        run: npm run test:ticket-allowed-actions
-
-      - name: Ticket comments API authorization and persistence contract
-        run: npm run test:ticket-comments-api
-
-      - name: Dynamic ticket assignment authorization and UI contract
-        run: npm run test:ticket-assignment-api
-
-      - name: PIBC ME ticket queue and unit-scope regression
-        run: npm run test:pibc-me-ticket-queue
-
-      - name: Direct IT Support ticket routing regression
-        run: npm run test:ticket-direct-it-routing
-
-      - name: Ticket related-asset visibility regression
-        run: npm run test:ticket-related-asset-scope
 
       - name: Loan API/UI status contract regression
         run: npm run test:loan-status-contract
@@ -325,17 +301,11 @@ jobs:
       - name: Report KPI data-integrity regression
         run: npm run test:report-kpi-integrity
 
-      - name: Ticket resolution notes validation
-        run: npm run test:ticket-resolution-notes
-
       - name: Telegram chat ID response redaction
         run: npm run test:telegram-chat-id-redaction
 
       - name: Contract renewal linkage integrity
         run: npm run test:contract-renewal-integrity
-
-      - name: Immutable ticket and personal-record ownership regression
-        run: npm run test:ticket-owner-id-only
 
       - name: Maintenance seed relation integrity
         run: npm run test:maintenance-seed-relations

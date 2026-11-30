@@ -22,33 +22,6 @@ function canSeeAsset(actor: ServerUser, assetId: string): boolean {
   return GabahDomainService.getScopedAssets(actor).some(asset => asset.id === assetId);
 }
 
-function canManageTicket(actor: ServerUser, ticketId: string): boolean {
-  const ticket = db.tickets.find(t => t.id === ticketId);
-  if (!ticket) return false;
-  if (isSuperadmin(actor)) return true;
-  // Read-only denies mutation, not scoped visibility. A custom read-only role
-  // must still see tickets allowed by reporter ownership or explicit RBAC scope.
-  if (ticket.reporter_id === actor.id || ticket.assigned_agent_id === actor.id) return true;
-  if (isPostgresPersistenceActive()) {
-    // PostgreSQL RBAC is owner-code agnostic: custom operational functions
-    // (e.g. RPC/SC) need the same explicit Tickets scope as IT/GA.
-    if (ticket.assigned_unit_id
-      && hasRbacScope(String(actor.id), 'unit', ticket.assigned_unit_id, 'tickets')) return true;
-    const owner = String(ticket.category || '').trim();
-    return Boolean(owner) && hasRbacScope(String(actor.id), 'division', owner, 'tickets');
-  }
-  // File-store compatibility only. Canonical employees carry operational
-  // functions in role_keys while their primary profile remains Karyawan.
-  // Production PostgreSQL still requires explicit ticket scopes above.
-  const capabilities = new Set([actor.role, ...(actor.role_keys || [])]
-    .map(value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')));
-  if (capabilities.has('it')) return ticket.category === 'IT';
-  if (capabilities.has('ga')) return ticket.category === 'GA';
-  if (ticket.category === 'ME') {
-    return ticket.assigned_unit_id === 'UNIT-PIBC-ME' && capabilities.has('admin_tiket_me');
-  }
-  return false;
-}
 
 function scopedAttention(actor: ServerUser, items: any[]) {
   if (isGlobalObserver(actor)) return items;
@@ -68,7 +41,6 @@ function scopedAttention(actor: ServerUser, items: any[]) {
         .map(value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').toUpperCase()));
       return capabilities.has(String(loan.owner_division || '').trim().toUpperCase());
     }
-    if (item.link_type === 'ticket') return canManageTicket(actor, item.link_id);
     return false;
   });
 }
@@ -209,11 +181,6 @@ export async function gabahSecurityMiddleware(req: Request, res: Response, next:
   const assetAction = assetMatch?.[1].toLowerCase();
   if (assetMatch && !assetCollectionActions.has(assetAction || '') && !canSeeAsset(actor, assetMatch[1])) {
     return void res.status(403).json({ success: false, message: 'Aset berada di luar scope pengguna.' });
-  }
-
-  const ticketMatch = req.path.match(/^\/api\/tickets\/([^/]+)\/status\/?$/i);
-  if (ticketMatch && !canManageTicket(actor, ticketMatch[1])) {
-    return void res.status(403).json({ success: false, message: 'Pengguna tidak berwenang mengubah tiket ini.' });
   }
 
   if (normalizedPath === '/api/dashboard/attention') {

@@ -3,7 +3,6 @@ import {
   LayoutDashboard, 
   Package, 
   CalendarClock, 
-  LifeBuoy, 
   KeyRound, 
   Briefcase, 
   BookOpen, 
@@ -44,7 +43,6 @@ interface SidebarProps {
   activeModuleKeys?: string[] | null;
   onModulesChanged?: () => Promise<void> | void;
   pendingLoansCount?: number;
-  openTicketsCount?: number;
   pendingReservationsCount?: number;
   documentationRequestsCount?: number;
   itFacilitiesCount?: number;
@@ -77,7 +75,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeModuleKeys,
   onModulesChanged,
   pendingLoansCount = 0,
-  openTicketsCount = 0,
   pendingReservationsCount = 0,
   documentationRequestsCount = 0,
   itFacilitiesCount = 0,
@@ -144,14 +141,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: CalendarClock,
           badge: pendingLoansCount > 0 && !isStaff ? pendingLoansCount : null,
           badgeColor: 'bg-[#F7B733] text-slate-900',
-        },
-        {
-          id: 'tickets',
-          label: isStaff ? 'Tiket Helpdesk' : 'Helpdesk & Tiket',
-          description: isStaff ? 'Bantuan Kendala' : 'Insiden & SLA',
-          icon: LifeBuoy,
-          badge: openTicketsCount > 0 && !isStaff ? openTicketsCount : null,
-          badgeColor: 'bg-[#FC4A1A] text-white',
         },
       ],
     },
@@ -338,7 +327,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           auditLogs={[]}
           assets={[]}
           loans={[]}
-          tickets={[]}
           showToast={(msg) => console.log(msg)}
           onModulesChanged={onModulesChanged}
         />

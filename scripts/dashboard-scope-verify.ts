@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import type { Asset, Loan, Ticket, UserProfile } from '../src/types';
-import { filterDashboardAssets, filterDashboardLoans, filterDashboardTickets, filterPersonalAssets, filterPersonalLoans, filterMaintenanceForRole, filterContractsForRole } from '../src/dashboard/roleDashboardScope';
+import type { Asset, Loan, UserProfile } from '../src/types';
+import { filterDashboardAssets, filterDashboardLoans, filterPersonalAssets, filterPersonalLoans, filterMaintenanceForRole, filterContractsForRole } from '../src/dashboard/roleDashboardScope';
 import { isExactIdentityNameMatch } from '../src/utils/identityMatching';
 
 const asset = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 'License' | 'General') =>
   ({ id, owner_division, category_type } as Asset);
 const loan = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 'License' | 'General') =>
   ({ id, owner_division, category_type } as Loan);
-const ticket = (id: string, category: 'IT' | 'GA' | 'SC' | 'PIBC') =>
-  ({ id, category } as Ticket);
+
 
 const assets = [
   asset('it-device', 'IT', 'IT'),
@@ -24,12 +23,7 @@ const loans = [
   loan('sc-loan', 'SC', 'General'),
   loan('pibc-loan', 'PIBC', 'General'),
 ];
-const tickets = [
-  ticket('it-ticket', 'IT'),
-  ticket('ga-ticket', 'GA'),
-  ticket('sc-ticket', 'SC'),
-  ticket('pibc-ticket', 'PIBC'),
-];
+
 
 assert.deepEqual(filterDashboardAssets(assets, 'IT').map(x => x.id), ['it-device', 'it-license']);
 assert.deepEqual(filterDashboardAssets(assets, 'GA').map(x => x.id), ['ga-device']);
@@ -44,12 +38,7 @@ assert.deepEqual(filterDashboardLoans(loans, 'Supply Chain').map(x => x.id), [])
 assert.deepEqual(filterDashboardLoans(loans, 'PIBC').map(x => x.id), []);
 assert.equal(filterDashboardLoans(loans, 'Auditor').length, loans.length);
 
-assert.deepEqual(filterDashboardTickets(tickets, 'IT').map(x => x.id), ['it-ticket']);
-assert.equal(filterDashboardTickets(tickets, 'Admin GABAH').length, tickets.length);
-assert.equal(filterDashboardTickets(tickets, 'Auditor').length, tickets.length);
-assert.equal(filterDashboardTickets([tickets[1]], 'GA').length, 1, 'preserve GA reporter-visible ticket');
-assert.equal(filterDashboardTickets([tickets[2]], 'Supply Chain').length, 0, 'branch location does not grant category-wide ticket visibility');
-assert.equal(filterDashboardTickets([tickets[3]], 'PIBC').length, 0, 'branch location does not grant category-wide ticket visibility');
+
 
 assert.equal(isExactIdentityNameMatch('Budi Santoso', 'budi santoso'), true);
 assert.equal(isExactIdentityNameMatch('Budi', 'Budi Santoso'), false);
@@ -110,9 +99,4 @@ console.log('Superadmin dashboard persona: PASS (global dashboard is not overrid
 
 // Employee dashboard empty states must not expose create actions without effective permissions.
 assert.match(dashboardSource, /\{canCreateLoan && \([\s\S]*?Ajukan Peminjaman Sekarang[\s\S]*?\)\}/);
-assert.match(dashboardSource, /\{canCreateTicket && \([\s\S]*?Lapor Kendala Baru[\s\S]*?\)\}/);
-console.log('Dashboard quick-action permissions: PASS (loan and ticket creation CTAs follow effective capabilities)');
-assert.doesNotMatch(dashboardSource, /\{!isAuditor && \([\s\S]*?onOpenNewTicketModal/);
-console.log('Dashboard operator shortcut permissions: PASS (ticket creation is not inferred from non-Auditor status)');
-assert.match(dashboardSource, /hasEffectivePermission\('tickets\.create\.me'\)/);
-console.log('Dashboard ME requester entry: PASS (generic ticket action supports tickets.create.me)');
+console.log('Dashboard quick-action permissions: PASS (loan creation CTA follows effective capabilities)');

@@ -189,14 +189,15 @@ export interface ServerLoan {
   updated_at: string;
 }
 
-export interface ServerTicket {
+/** Read-only compatibility shape for historical records; not a V2 product domain. */
+export interface LegacyTicketRecord {
   id: string;
   ticket_number: string;
   ticket_code: string;
   title: string;
   description: string;
   category: 'IT' | 'GA' | 'ME' | 'SC' | 'PIBC';
-  contract_id?: string | null; // Linked Contract (optional action linkage, Contract ≠ Ticket)
+  contract_id?: string | null; // Historical legacy relation only; no V2 ticket workflow.
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'open' | 'assigned' | 'in_progress' | 'pending_user' | 'resolved' | 'closed';
   reporter_id: string;
@@ -216,10 +217,7 @@ export interface ServerTicket {
   updated_at: string;
 }
 
-/**
- * CONTRACT MANAGEMENT — separate business domain (NOT a helpdesk category).
- * Contract = business record; Notification = reminder; Ticket = linked work/action.
- */
+/** CONTRACT MANAGEMENT — separate business domain for vendor obligations and renewals. */
 export type ContractStatus = 'draft' | 'active' | 'expiring' | 'renewal_in_progress' | 'renewed' | 'terminated' | 'expired';
 export type RenewalOutcome = 'pending_decision' | 'renewed' | 'not_renewed' | 'terminated' | 'replaced_by_new_contract';
 export type ContractDocumentKind = 'original_contract' | 'amendment' | 'renewal' | 'supporting_document';
@@ -308,7 +306,7 @@ export interface ServerNotification {
   message: string;
   severity: 'critical' | 'action_required' | 'warning' | 'info' | 'success';
   category: 'sla' | 'warranty' | 'loan' | 'movement' | 'disposal' | 'contract' | 'reconciliation' | 'system';
-  link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation';
+  link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation'; // ticket is legacy-history compatibility only
   link_id?: string;
   is_read: boolean;
   created_at: string;
@@ -521,10 +519,10 @@ export const db = {
     { id: 'UNIT-IT-MIS', name: 'IT & MIS', division_code: 'IT', is_active: true },
     { id: 'UNIT-GA-SARPRAS', name: 'GA / Sarpras', division_code: 'GA', is_active: true },
     { id: 'UNIT-GA-UMUM', name: 'GA / Urus Rumah Tangga', division_code: 'GA', is_active: true },
-    { id: 'UNIT-SC', name: 'RPC', division_code: 'SC', is_active: true },
-    { id: 'UNIT-PIBC', name: 'PIBC', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME)', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PANGSUB', name: 'Pangsub', division_code: 'SC', is_active: true },
+    { id: 'UNIT-SC', name: 'RPC (legacy location reference)', division_code: 'SC', is_active: false },
+    { id: 'UNIT-PIBC', name: 'PIBC (legacy location reference)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME) (legacy mapping required)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PANGSUB', name: 'Pangsub (legacy location reference)', division_code: 'SC', is_active: false },
     { id: 'UNIT-AUDIT', name: 'Satuan Pengawas Internal', division_code: 'Audit', is_active: true },
   ] as OrgUnit[],
 
@@ -548,16 +546,16 @@ export const db = {
   assetLocations: DEFAULT_ASSET_LOCATIONS,
 
   divisions: [
-    { code: 'SC', name: 'RPC (legacy references)', leader: 'Direktur Operasional', depts: ['Pergudangan Beras Induk', 'Armada Truk & Distribusi', 'Kualitas & Pengemasan'] },
-    { code: 'PIBC', name: 'PIBC (legacy references)', leader: 'Kepala Pasar Induk', depts: ['Pengelolaan Kios & Los', 'Ketertiban & Retribusi', 'Informasi Pasokan Beras'] },
-    { code: 'IT', name: 'Teknologi Informasi & Sistem', leader: 'Manajer IT & Transformasi Digital', depts: ['Infrastruktur & Jaringan', 'Sistem ERP SAP & GABAH', 'Technical Support & Helpdesk'] },
+    { code: 'SC', name: 'RPC/SC (legacy location reference)', is_active: false, leader: 'Direktur Operasional', depts: ['Pergudangan Beras Induk', 'Armada Truk & Distribusi', 'Kualitas & Pengemasan'] },
+    { code: 'PIBC', name: 'PIBC (legacy location reference)', is_active: false, leader: 'Kepala Pasar Induk', depts: ['Pengelolaan Kios & Los', 'Ketertiban & Retribusi', 'Informasi Pasokan Beras'] },
+    { code: 'IT', name: 'Teknologi Informasi & Sistem', leader: 'Manajer IT & Transformasi Digital', depts: ['Infrastruktur & Jaringan', 'Sistem ERP SAP & GABAH', 'Technical Support'] },
     { code: 'GA', name: 'General Affairs & Fasilitas', leader: 'Manajer Umum', depts: ['Pemeliharaan Gedung & ME', 'Kendaraan Operasional Kantor', 'Keamanan & Kebersihan'] },
     { code: 'Audit', name: 'Satuan Pengawas Internal (SPI)', leader: 'Kepala SPI', depts: ['Audit Kepatuhan & PSAK 16', 'Tinjauan Tata Kelola Aset'] },
     { code: 'Umum', name: 'Sekretariat & Umum', leader: 'Kepala Sekretariat', depts: ['Administrasi & Personalia', 'Dokumentasi & Kearsipan'] },
   ] as any[],
   movements: [] as ServerAssetMovement[],
   loans: [] as ServerLoan[],
-  tickets: [] as ServerTicket[],
+  tickets: [] as LegacyTicketRecord[],
   notifications: [] as ServerNotification[],
   auditLogs: [] as ServerAuditLog[],
   maintenances: [] as ServerMaintenance[],
@@ -1232,89 +1230,10 @@ export function seedInitialData() {
     },
   ];
 
-  // Seed Tickets
-  db.tickets = [
-    {
-      id: 'TKT-001',
-      ticket_number: 'TKT-2026-0001',
-      ticket_code: 'TKT-2026-0001',
-      title: 'Koneksi ERP Accurate Terputus di Ruang Keuangan',
-      description: 'Aplikasi Accurate Desktop tidak dapat terhubung ke server database. Error: Network timeout.',
-      category: 'IT',
-      priority: 'urgent', // 4 hours SLA -> Triggers SLA Attention!
-      status: 'in_progress',
-      reporter_id: 'USR-01',
-      reporter_name: 'Budi Santoso',
-      reporter_department: 'Management Information System & TI',
-      assigned_agent_id: 'USR-01',
-      assigned_agent_name: 'Budi Santoso',
-      related_asset_id: 'AST-HPC-001',
-      related_asset_name: 'Dell OptiPlex 7000 Tower Akuntansi',
-      related_asset_number: 'IT-HPC-2026-0001',
-      sla_hours: 4,
-      sla_resolution_deadline: new Date(Date.now() + 1.5 * 3600 * 1000).toISOString(), // Approaching SLA breach!
-      created_at: new Date(Date.now() - 2.5 * 3600 * 1000).toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: 'TKT-002',
-      ticket_number: 'TKT-2026-0002',
-      ticket_code: 'TKT-2026-0002',
-      title: 'AC Ruang Server Lt. 2 Suhu Meningkat ke 26°C',
-      description: 'Sensor suhu datacenter mendeteksi peningkatan suhu. Butuh inspeksi maintenance chiller GA segera.',
-      category: 'GA',
-      priority: 'high',
-      status: 'open',
-      reporter_id: 'USR-01',
-      reporter_name: 'Budi Santoso',
-      reporter_department: 'Management Information System & TI',
-      assigned_agent_id: 'USR-01',
-      assigned_agent_name: 'Budi Santoso',
-      related_asset_id: 'AST-HSV-001',
-      related_asset_name: 'Dell PowerEdge R750 Enterprise Server',
-      related_asset_number: 'IT-HSV-2026-0001',
-      sla_hours: 8,
-      sla_resolution_deadline: new Date(Date.now() + 5 * 3600 * 1000).toISOString(),
-      created_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: 'TKT-003',
-      ticket_number: 'TKT-2026-0003',
-      ticket_code: 'TKT-2026-0003',
-      title: 'Meja Kerja Modular Direksi Lepas Kunci Laci Cabinet',
-      description: 'Kunci laci cabinet meja kerja modular 4-pax ruang direksi macet dan handle lepas. Diperlukan tukang perbaikan dari GA.',
-      category: 'GA',
-      priority: 'medium',
-      status: 'open',
-      reporter_id: 'USR-02',
-      reporter_name: 'Siti Rahmawati',
-      reporter_department: 'General Affairs & Rumah Tangga',
-      related_asset_id: 'AST-INVF-001',
-      related_asset_name: 'Meja Kerja Modular 4-Pax Direksi',
-      related_asset_number: 'GA-INV-F-2026-0001',
-      sla_hours: 24,
-      sla_resolution_deadline: new Date(Date.now() + 20 * 3600 * 1000).toISOString(),
-      created_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-      updated_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-    },
-  ];
+  // No ticketing seed data in GABAH V2. Legacy database records remain preserved by persistence.
 
   // Seed Notifications
   db.notifications = [
-    {
-      id: 'NOTIF-001',
-      recipient_role: 'IT',
-      recipient_division: 'IT',
-      title: 'SLA Mendekati Batas: TKT-2026-0001',
-      message: 'Tiket prioritas Urgent "Koneksi ERP Accurate Terputus" tersisa 1.5 jam sebelum SLA breach.',
-      severity: 'critical',
-      category: 'sla',
-      link_type: 'ticket',
-      link_id: 'TKT-001',
-      is_read: false,
-      created_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    },
     {
       id: 'NOTIF-002',
       recipient_role: 'GA',
@@ -1336,6 +1255,18 @@ export function seedInitialData() {
       message: 'Lisensi enterprise IT-SLIC-2026-0001 berakhir dalam 14 hari (25 Sep 2026). Perlu perpanjangan PO.',
       severity: 'warning',
       category: 'warranty',
+      link_type: 'asset',
+      link_id: 'AST-SLIC-001',
+      is_read: false,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'NOTIF-IT-DIVISION-001',
+      recipient_division: 'IT',
+      title: 'Pemeriksaan Inventaris Perangkat IT',
+      message: 'Pengingat pemeriksaan berkala inventaris perangkat IT pada seluruh lokasi.',
+      severity: 'info',
+      category: 'system',
       link_type: 'asset',
       link_id: 'AST-SLIC-001',
       is_read: false,
@@ -1461,7 +1392,7 @@ export function seedInitialData() {
   // Seed Knowledge Base (SOP & panduan operasional)
   db.knowledgeArticles = [
     { id: 'kb-001', title: 'SOP Peminjaman Perangkat IT & Kendaraan Dinas Operasional', category: 'Policy', content: '## 1. Ketentuan Umum Peminjaman Aset\n1. Permohonan peminjaman diajukan minimal H-1 sebelum jadwal penggunaan melalui portal GABAH.\n2. Sistem GABAH secara otomatis memverifikasi ketersediaan jadwal untuk mencegah bentrok waktu.\n3. Persetujuan peminjaman dilakukan oleh Divisi Pemilik aset:\n   - Aset IT (Laptop, Proyektor IT): Disetujui Tim IT.\n   - Aset GA (Kendaraan, Ruang Meeting, AC): Disetujui Tim GA.\n4. Serah terima fisik wajib disertai pemeriksaan kondisi barang dan penerbitan dokumen BAST digital ber-QR Code.', tags: ['SOP', 'Peminjaman', 'BAST', 'Kebijakan'], view_count: 320, helpful_votes: 45, author: 'Admin GABAH', updated_at: '2026-01-10T10:00:00Z' },
-    { id: 'kb-002', title: 'Panduan Koneksi Wi-Fi Secure & VPN Food Station Cipinang', category: 'IT', content: '## Konfigurasi Jaringan Kantor Food Station\n- **SSID Kantor Pusat**: `FST-Corp-Secure` (WPA3 Enterprise)\n- **SSID Tamu / Eksternal**: `FST-Guest` (Voucher Helpdesk)\n- **VPN Remote Work**: Gunakan FortiClient VPN dengan alamat gateway `vpn.foodstation.co.id`.', tags: ['Jaringan', 'Wi-Fi', 'VPN', 'Panduan'], view_count: 512, helpful_votes: 88, author: 'Ahmad Faisal', updated_at: '2026-02-01T14:00:00Z' },
+    { id: 'kb-002', title: 'Panduan Koneksi Wi-Fi Secure & VPN Food Station Cipinang', category: 'IT', content: '## Konfigurasi Jaringan Kantor Food Station\n- **SSID Kantor Pusat**: `FST-Corp-Secure` (WPA3 Enterprise)\n- **SSID Tamu / Eksternal**: `FST-Guest` (voucher akses tamu dari pengelola jaringan)\n- **VPN Remote Work**: Gunakan FortiClient VPN dengan alamat gateway `vpn.foodstation.co.id`.', tags: ['Jaringan', 'Wi-Fi', 'VPN', 'Panduan'], view_count: 512, helpful_votes: 88, author: 'Ahmad Faisal', updated_at: '2026-02-01T14:00:00Z' },
     { id: 'kb-003', title: 'Pedoman Penomoran Aset dan Aturan Owner yang Dikelola Superadmin', category: 'Policy', content: '## 1. Status Standar Penomoran\nStandar nomor aset korporat belum disahkan. GABAH menggunakan aturan penerbitan teknis yang dapat dikelola Superadmin melalui Administrasi > Aturan Penomoran. Contoh nomor dan prefix historis bukan standar resmi perusahaan.\n\n## 2. Aturan Penerbitan\n1. Nomor aset baru diterbitkan backend berdasarkan aturan aktif saat aset dibuat.\n2. Perubahan aturan hanya berlaku untuk nomor baru; nomor historis tidak ditulis ulang.\n3. Nomor ERP Accurate disimpan terpisah dari nomor aset GABAH.\n\n## 3. Owner dan Lokasi\n1. Owner aset dipilih dari master owner domain yang disahkan, bukan disimpulkan dari lokasi kantor, lokasi fisik, jabatan, atau custodian.\n2. IT mengelola aset owner IT lintas lokasi; GA mengelola aset owner GA sesuai scope yang diberikan.\n3. RPC dan PIBC adalah konteks lokasi/operasional, bukan role aplikasi atau owner aset otomatis.\n4. GA hanya dapat membaca Laptop/PC owner IT jika permission baca khusus diberikan; hak baca tidak memberikan hak mutasi.\n5. Kode owner historis dipertahankan untuk audit dan tidak boleh menjadi dasar klasifikasi aset baru tanpa persetujuan.', tags: ['Standar', 'Penomoran', 'Taksonomi', 'Kaidah', 'Inventaris'], view_count: 640, helpful_votes: 112, author: 'Tim Regulasi Aset Food Station', updated_at: '2026-09-15T08:00:00Z' },
     { id: 'kb-004', title: 'Tata Cara Penerbitan & Validasi Dokumen BAST (Berita Acara Serah Terima)', category: 'Policy', content: '## Alur Resmi Penerbitan BAST Digital\n1. Setiap perpindahan atau peminjaman aset wajib dibuatkan dokumen BAST.\n2. Tombol **"Cetak BAST"** tersedia langsung pada detail aset dan modul peminjaman.\n3. Dokumen BAST GABAH mencantumkan:\n   - Nomor aset yang tercatat pada sistem saat dokumen diterbitkan (mengikuti aturan penomoran aktif).\n   - Identitas Pihak Pertama (Pengelola Divisi) dan Pihak Kedua (Penerima Manfaat).\n   - Kondisi fisik saat diserahkan dan masa berlaku penggunaan.\n   - Kolom tanda tangan basah / digital untuk arsip audit BPK/Inspektorat DKI Jakarta.', tags: ['BAST', 'Dokumen', 'Audit', 'SOP'], view_count: 418, helpful_votes: 76, author: 'Admin GABAH', updated_at: '2026-09-15T09:30:00Z' },
   ];

@@ -22,7 +22,7 @@ Provide one reliable internal platform for asset governance and related business
 - Vehicle booking in the first release; it may coexist as a separate application or become a later approved module.
 - A Windows/Linux endpoint inventory agent in the first release. Such an agent may be a later, separately threat-modelled integration.
 
-**Scope clarification:** IT helpdesk ticketing remains a core GABAH service. GA and PIBC ME queues are optional/configurable by module, assignment and location. IT tickets route directly to IT Support; do not add an IT Admin intermediary without approval. Maintenance records/schedules remain distinct from helpdesk tickets.
+**Scope clarification:** GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, ticket intake, or ticket workflows. Do not implement ticket tables, APIs, pages, menus, notifications, SLA tracking, or ticket permissions. Asset maintenance is a separate asset lifecycle capability and must not be modeled as ticketing.
 
 ## 4. Users and personas
 All employees may have an account. The account profile is not the same thing as a permission role.
@@ -33,7 +33,7 @@ All employees may have an account. The account profile is not the same thing as 
 | IT asset operator | IT asset lifecycle across locations; only assigned operations |
 | GA asset operator | GA-owned asset lifecycle; configurable read access to selected IT asset categories |
 | Finance | Financial fields, depreciation/reconciliation and reports only when explicitly granted |
-| ME / maintenance operator | Assigned asset maintenance functions; not automatically a ticket queue |
+| ME / maintenance operator | Assigned asset maintenance functions; not automatically an application role |
 | Auditor / SPI | Scoped read-only records and reports |
 | Contract/vendor operator | Vendor and contract operations assigned to the user |
 | GABAH administrator | User, role, permission, menu, module, master data and configuration administration |
@@ -93,20 +93,16 @@ Each grant must be expressible as resource, action, data scope, location scope a
 
 ### FR-08 Maintenance
 - Maintain schedules, service history, work performed, costs, attachments and next-due dates for assets.
-- Maintenance permissions are independent of ticket/helpdesk permissions.
+- Maintenance permissions are defined independently within the asset lifecycle domain.
 - Maintenance workflows may be enabled per module and assignment.
 
-### FR-09 Vendor, contract and helpdesk administration
+### FR-09 Vendor and contract administration
 - Maintain vendor records, contract terms, dates, values, documents, renewal alerts and links to relevant assets.
-- Provide core IT helpdesk ticket intake, assignment, status lifecycle, comments, attachments and SLA tracking.
-- Route IT tickets directly to the designated IT Support assignment; no intermediate IT Admin queue by default.
-- Allow GA and PIBC ME ticket queues to be activated only for users/locations with the relevant capability and assignment. ME Admin may provide triage/routing for PIBC maintenance tickets.
-- Keep asset maintenance scheduling/history separate from helpdesk ticket handling.
 - External application references may be stored only after an official target URL/identifier and ownership are confirmed.
 
 ### FR-10 Reports and dashboards
 - Build dashboards from authorized data only.
-- Include IT helpdesk metrics only for users with the relevant ticket permissions and scope; GA/ME metrics appear only when those modules are active and assigned.
+- Show asset, loan, maintenance, vendor, contract and other approved business metrics only when the user has the relevant permission and data scope.
 - Do not display meeting-room or vehicle metrics unless a verified integration is approved.
 - Apply identical data scope to exports and downloadable reports.
 - Record sensitive exports in audit logs.
@@ -139,10 +135,10 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 - All acceptance results are tied to commit SHA and test run.
 
 ## 8. Open decisions
-- Official names and owners of external ticketing, meeting and vehicle systems.
+- Official names and owners of the separate meeting/documentation application and any future vehicle-booking system.
 - Whether maintenance remains a GABAH system of record and exact scope.
 - Authoritative employee/organizational data source and synchronization method.
 - Official asset numbering standard (do not hard-code tentative formats).
-- Retention and migration treatment for legacy ticket/meeting records.
+- Retention and migration treatment for historical service records and meeting reservations.
 - Approved financial reporting fields and Finance data scope.
 - Whether and when endpoint inventory agent becomes a separate phase.
