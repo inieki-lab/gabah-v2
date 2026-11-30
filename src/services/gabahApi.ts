@@ -522,7 +522,7 @@ class GabahApiClient {
   }
 
   async getNumberingSequences(): Promise<Array<{ key: string; division: string; code: string; year: number; current: number }>> {
-    return this.request('/api/numbering/sequences');
+    return this.request<Array<{ key: string; division: string; code: string; year: number; current: number }>>('/api/numbering/sequences');
   }
 
   async createNumberingRule(payload: {
@@ -562,6 +562,18 @@ class GabahApiClient {
 
   async getReminderOverview(): Promise<any> {
     return this.request<any>('/api/contracts/reminders/overview');
+  }
+
+  async viewKnowledgeArticle(id: string): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>(`/api/knowledge/${encodeURIComponent(id)}/view`, {
+      method: 'POST',
+    });
+  }
+
+  async voteKnowledgeArticle(id: string): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>(`/api/knowledge/${encodeURIComponent(id)}/vote`, {
+      method: 'POST',
+    });
   }
 
   // Contract Management (separate domain — NOT helpdesk)
