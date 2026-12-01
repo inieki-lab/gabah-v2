@@ -286,3 +286,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Updated the verifier to require no account/test-user switcher and to validate identity-scoped state clearing only on login/logout. The Administration module remains the authorized user-directory surface.
 - Effective permission and read-only assertions remain unchanged.
 - Exact-head CI rerun pending.
+
+
+## Organization-model location-move test actor correction — 1 December 2026
+
+- CI run #474 failed when the IT persona attempted to move an asset in the organization-model file-store regression.
+- The explicit file-store policy intentionally fails closed for asset owner writes because file-store has no authoritative normalized RBAC owner-scope catalogue; this is asserted by `asset-scope-policy-verify.mjs`.
+- Changed only the location/asset-number invariant test to use Superadmin for the location move. IT's cross-location owner-scope remains governed by PostgreSQL Dynamic RBAC migrations 022/029 and is not inferred from location or primary role.
+- Exact-head CI rerun pending.
