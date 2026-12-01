@@ -725,13 +725,13 @@ async function main() {
         'SELECT module_key, is_active FROM gabah_modules ORDER BY module_key',
       );
       const requiredModules = [
-        'dashboard', 'my_assets', 'meeting_rooms', 'assets', 'maintenance', 'loans',
+        'dashboard', 'my_assets', 'assets', 'maintenance', 'loans',
         'licenses', 'contracts', 'vendors', 'knowledge', 'reports',
       ];
       const activeKeys = new Set(moduleRows.rows.filter(row => row.is_active === true).map(row => row.module_key));
       record('Module lifecycle registry seeds every shipped navigation module Active',
-        '11 expected modules active',
-        `total=${moduleRows.rowCount} activeExpected=${requiredModules.filter(key => activeKeys.has(key)).length}/11`,
+        '10 expected modules active; meeting_rooms excluded',
+        `total=${moduleRows.rowCount} activeExpected=${requiredModules.filter(key => activeKeys.has(key)).length}/10`,
         requiredModules.every(key => activeKeys.has(key)));
 
       const legacyTicketPermissions = await mig.query(
@@ -742,6 +742,13 @@ async function main() {
         'module inactive + zero active ticket permissions + legacy table preserved',
         `moduleActive=${activeKeys.has('tickets')}; activePermissions=${legacyTicketPermissions.rows[0].count}; legacyTable=${ticketTable.rows[0].table_name}`,
         !activeKeys.has('tickets') && legacyTicketPermissions.rows[0].count === 0 && Boolean(ticketTable.rows[0].table_name));
+      const roomModule = await mig.query("SELECT is_active FROM gabah_modules WHERE module_key = 'meeting_rooms'");
+      const roomPermissions = await mig.query("SELECT COUNT(*)::int AS count FROM gabah_permissions WHERE (module IN ('room_reservations', 'meeting_rooms', 'meeting_types', 'meeting_facilities') OR permission_key LIKE 'room_reservations.%' OR permission_key LIKE 'meeting_rooms.%' OR permission_key LIKE 'meeting_types.%' OR permission_key LIKE 'meeting_facilities.%') AND is_active = TRUE");
+      const roomTable = await mig.query("SELECT to_regclass('public.room_reservations') AS table_name");
+      record('V2 permanently disables meeting-room module and permissions while preserving legacy records',
+        'module inactive + zero active room permissions + legacy reservation table preserved',
+        `moduleActive=${roomModule.rows[0]?.is_active}; activePermissions=${roomPermissions.rows[0].count}; legacyTable=${roomTable.rows[0].table_name}`,
+        roomModule.rows.length === 1 && roomModule.rows[0].is_active === false && roomPermissions.rows[0].count === 0 && Boolean(roomTable.rows[0].table_name));
 
       const auditInsert = await mig.query(
         `INSERT INTO gabah_module_status_audit
@@ -1424,9 +1431,9 @@ async function main() {
     // ---------- Module lifecycle API + live enforcement ----------
     const modulesRead = await req(base, 'GET', '/api/modules', { token: karyawanToken });
     const moduleRows = modulesRead.json?.data || [];
-    record('authenticated staff can read module availability', '200 + 11 active V2 modules; legacy tickets hidden',
+    record('authenticated staff can read module availability', '200 + 10 active V2 modules; legacy tickets and meeting rooms hidden',
       `HTTP ${modulesRead.status} rows=${moduleRows.length}`,
-      modulesRead.status === 200 && moduleRows.length === 11 && moduleRows.every(m => m.is_active === true && m.module_key !== 'tickets'));
+      modulesRead.status === 200 && moduleRows.length === 10 && moduleRows.every(m => m.is_active === true && !['tickets', 'meeting_rooms'].includes(m.module_key)));
 
     const retiredTicketModuleToggle = await req(base, 'PATCH', '/api/modules/tickets', {
       token: adminToken, body: { is_active: true, reason: 'Uji batas produk V2' },
@@ -1437,39 +1444,47 @@ async function main() {
     record('legacy ticket module audit is not exposed through V2 module API', '404',
       `HTTP ${retiredTicketModuleAudit.status}`, retiredTicketModuleAudit.status === 404);
 
-    const roomReservationsBefore = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
-    const roomCountBefore = (roomReservationsBefore.json?.data || []).length;
-    const staffToggle = await req(base, 'PATCH', '/api/modules/meeting_rooms', { token: karyawanToken, body: { is_active: false, reason: 'Uji nonaktif modul' } });
+    const retiredRoomApi = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
+    record('meeting-room reservation API is unavailable in GABAH V2', '404 FEATURE_NOT_AVAILABLE',
+      `HTTP ${retiredRoomApi.status} code=${retiredRoomApi.json?.code}`,
+      retiredRoomApi.status === 404 && retiredRoomApi.json?.code === 'FEATURE_NOT_AVAILABLE');
+    const retiredRoomToggle = await req(base, 'PATCH', '/api/modules/meeting_rooms', {
+      token: adminToken, body: { is_active: true, reason: 'Uji batas produk V2' },
+    });
+    record('meeting-room module cannot be reactivated by Superadmin', '404',
+      `HTTP ${retiredRoomToggle.status}`, retiredRoomToggle.status === 404);
+    const retiredRoomAudit = await req(base, 'GET', '/api/modules/meeting_rooms/audit', { token: adminToken });
+    record('meeting-room module lifecycle audit is not exposed', '404',
+      `HTTP ${retiredRoomAudit.status}`, retiredRoomAudit.status === 404);
+
+    const staffToggle = await req(base, 'PATCH', '/api/modules/knowledge', { token: karyawanToken, body: { is_active: false, reason: 'Uji nonaktif modul' } });
     record('non-superadmin cannot toggle module lifecycle', '403', `HTTP ${staffToggle.status}`, staffToggle.status === 403);
-    const invalidToggle = await req(base, 'PATCH', '/api/modules/meeting_rooms', { token: adminToken, body: { is_active: 'false', reason: 'Uji boolean' } });
+    const invalidToggle = await req(base, 'PATCH', '/api/modules/knowledge', { token: adminToken, body: { is_active: 'false', reason: 'Uji boolean' } });
     record('module toggle rejects string booleans', '400', `HTTP ${invalidToggle.status}`, invalidToggle.status === 400);
-    const missingReason = await req(base, 'PATCH', '/api/modules/meeting_rooms', { token: adminToken, body: { is_active: false, reason: 'no' } });
+    const missingReason = await req(base, 'PATCH', '/api/modules/knowledge', { token: adminToken, body: { is_active: false, reason: 'no' } });
     record('module toggle requires a meaningful reason', '400', `HTTP ${missingReason.status}`, missingReason.status === 400);
     const missingModule = await req(base, 'PATCH', '/api/modules/missing_module', { token: adminToken, body: { is_active: false, reason: 'Uji modul tidak ada' } });
     record('unknown module key is rejected', '404', `HTTP ${missingModule.status}`, missingModule.status === 404);
 
-    const disableRoomModule = await req(base, 'PATCH', '/api/modules/meeting_rooms', { token: adminToken, body: { is_active: false, reason: 'Pengujian enforcement modul booking' } });
-    record('superadmin can disable module with audit reason', '200 + inactive', `HTTP ${disableRoomModule.status} active=${disableRoomModule.json?.data?.is_active}`,
-      disableRoomModule.status === 200 && disableRoomModule.json?.data?.is_active === false);
-    const blockedRoomApi = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
+    const disableKnowledge = await req(base, 'PATCH', '/api/modules/knowledge', { token: adminToken, body: { is_active: false, reason: 'Pengujian enforcement modul knowledge' } });
+    record('superadmin can disable module with audit reason', '200 + inactive', `HTTP ${disableKnowledge.status} active=${disableKnowledge.json?.data?.is_active}`,
+      disableKnowledge.status === 200 && disableKnowledge.json?.data?.is_active === false);
+    const blockedKnowledgeApi = await req(base, 'GET', '/api/knowledge', { token: adminToken });
     record('disabled module blocks business API even for superadmin', '403 MODULE_DISABLED',
-      `HTTP ${blockedRoomApi.status} code=${blockedRoomApi.json?.code}`,
-      blockedRoomApi.status === 403 && blockedRoomApi.json?.code === 'MODULE_DISABLED');
-    const staffAudit = await req(base, 'GET', '/api/modules/meeting_rooms/audit', { token: karyawanToken });
+      `HTTP ${blockedKnowledgeApi.status} code=${blockedKnowledgeApi.json?.code}`,
+      blockedKnowledgeApi.status === 403 && blockedKnowledgeApi.json?.code === 'MODULE_DISABLED');
+    const staffAudit = await req(base, 'GET', '/api/modules/knowledge/audit', { token: karyawanToken });
     record('module audit history is superadmin-only', '403', `HTTP ${staffAudit.status}`, staffAudit.status === 403);
-    const moduleAudit = await req(base, 'GET', '/api/modules/meeting_rooms/audit', { token: adminToken });
-    record('module changes are recorded in immutable audit history', '2 entries',
+    const moduleAudit = await req(base, 'GET', '/api/modules/knowledge/audit', { token: adminToken });
+    record('module changes are recorded in immutable audit history', '1 entry',
       `HTTP ${moduleAudit.status} rows=${moduleAudit.json?.data?.length}`,
       moduleAudit.status === 200 && moduleAudit.json?.data?.length === 1);
 
-    const enableRoomModule = await req(base, 'PATCH', '/api/modules/meeting_rooms', { token: adminToken, body: { is_active: true, reason: 'Pengujian enforcement selesai' } });
-    const roomReservationsAfter = await req(base, 'GET', '/api/room-reservations', { token: adminToken });
-    const roomCountAfter = (roomReservationsAfter.json?.data || []).length;
-    record('reactivated module restores API without deleting data', '200 + unchanged records',
-      `HTTP ${roomReservationsAfter.status}, ${roomCountBefore}->${roomCountAfter}`,
-      enableRoomModule.status === 200 && enableRoomModule.json?.data?.is_active === true
-        && roomReservationsAfter.status === 200 && roomCountBefore === roomCountAfter);
-    const moduleAuditAfter = await req(base, 'GET', '/api/modules/meeting_rooms/audit', { token: adminToken });
+    const enableKnowledge = await req(base, 'PATCH', '/api/modules/knowledge', { token: adminToken, body: { is_active: true, reason: 'Pengujian enforcement selesai' } });
+    const knowledgeAfter = await req(base, 'GET', '/api/knowledge', { token: adminToken });
+    record('reactivated module restores API', '200 + active', `HTTP ${knowledgeAfter.status}`,
+      enableKnowledge.status === 200 && enableKnowledge.json?.data?.is_active === true && knowledgeAfter.status === 200);
+    const moduleAuditAfter = await req(base, 'GET', '/api/modules/knowledge/audit', { token: adminToken });
     record('disable and re-enable create two audit entries', '2 entries',
       `rows=${moduleAuditAfter.json?.data?.length}`,
       moduleAuditAfter.status === 200 && moduleAuditAfter.json?.data?.length === 2);
