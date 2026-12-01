@@ -197,6 +197,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
           NODE_ENV: production
+          # This integration initializes a disposable CI database with test-only canonical credentials.
+          # Keep production runtime semantics while explicitly enabling the non-production test seed mode.
+          GABAH_APP_MODE: test
+          GABAH_TEST_PASSWORD: ci-only-shared-rate-limit-test-password
           GABAH_RATE_LIMIT_SECRET: ci-shared-rate-limit-independent-secret-2026-only
         run: npm run test:shared-rate-limits
 
