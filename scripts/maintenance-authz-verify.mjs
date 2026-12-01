@@ -185,7 +185,7 @@ async function main() {
     const auditorPost = await req(base, 'POST', '/api/maintenances', { token: tokens.auditor, body: { asset_id: 'AST-HSV-001', title: 'Test Auditor' } });
     record('POST Auditor blocked (read-only)', '403', `HTTP ${auditorPost.status}`, auditorPost.status === 403);
 
-    const rpcPost = await req(base, 'POST', '/api/maintenances', { token: tokens.rpc, body: { asset_id: 'AST-HSV-001', title: 'Test SC' } });
+    const rpcPost = await req(base, 'POST', '/api/maintenances', { token: tokens.rpc, body: { asset_id: 'AST-HSV-001', title: 'Test RPC' } });
     record('POST RPC location Karyawan blocked (no maintenance-create capability)', '403', `HTTP ${rpcPost.status}`, rpcPost.status === 403);
 
     const pibcPost = await req(base, 'POST', '/api/maintenances', { token: tokens.pibc, body: { asset_id: 'AST-HSV-001', title: 'Test PIBC' } });
