@@ -18,7 +18,7 @@ Provide one reliable internal platform for asset governance and related business
 
 ## 3. Non-goals
 - Replacing the company's existing ERP/accounting systems or claiming automatic ERP synchronization without a verified interface.
-- Replacing the existing meeting-room/meeting-documentation application or claiming an integration that has not been verified. Meeting-room reservation/documentation may be enabled as an optional GABAH module under module lifecycle controls and must coexist cleanly with the existing application.
+- Building or integrating meeting-room booking/reservation/documentation into GABAH V2. The existing meeting-room application remains outside GABAH V2; no meeting-room menu, module, API, permission, notification, dashboard metric, or reservation workflow is in scope.
 - Building a parallel vehicle-booking system without approved ownership, process boundaries and integration design. Vehicle borrowing may be introduced as a separately approved optional module.
 - A Windows/Linux endpoint inventory agent in the first release. Such an agent may be a later, separately threat-modelled integration.
 
@@ -104,7 +104,7 @@ Each grant must be expressible as resource, action, data scope, location scope a
 ### FR-10 Reports and dashboards
 - Build dashboards from authorized data only.
 - Show asset, loan, maintenance, vendor, contract and other approved business metrics only when the user has the relevant permission and data scope.
-- Display meeting-room or vehicle metrics only when the relevant module is active and the user has explicit permissions; keep external-app metrics separate unless an approved integration exists.
+- Do not display meeting-room metrics or expose meeting-room data in GABAH V2.
 - Apply identical data scope to exports and downloadable reports.
 - Record sensitive exports in audit logs.
 
@@ -138,10 +138,10 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 - All acceptance results are tied to commit SHA and test run.
 
 ## 8. Open decisions
-- Confirm ownership, system-of-record boundaries and integration requirements for optional meeting-room and vehicle-borrowing modules.
+- Confirm ownership and integration requirements only if a separate future project explicitly proposes an external meeting-room integration; it is not part of GABAH V2.
 - Whether maintenance remains a GABAH system of record and exact scope.
 - Authoritative employee/organizational data source and synchronization method.
 - Official asset numbering standard (do not hard-code tentative formats).
-- Retention and migration treatment for historical service records and meeting reservations.
+- Retention of historical meeting reservations remains with the existing meeting-room application; do not migrate them into GABAH V2.
 - Approved financial reporting fields and Finance data scope.
 - Whether and when endpoint inventory agent becomes a separate phase.
