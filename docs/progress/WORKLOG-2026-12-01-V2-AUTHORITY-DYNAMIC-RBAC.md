@@ -46,3 +46,9 @@
 - Reclassified legacy implementation truth, product rules, architecture documents, and old root design proposals as historical references unless revalidated in V2 decisions.
 - Replaced the obsolete Phase 1 reconstruction checklist in CORE-IMPLEMENTATION-ROADMAP.md with a concise pointer to docs/v2/ROADMAP-AND-ACCEPTANCE.md; removed stale branch/task/file references from the active roadmap entry point.
 - Restated no Helpdesk/ticketing, no Humas/Sekdir roles, no fixed operational-role catalog, and optional module lifecycle boundaries in agent instructions.
+
+
+## Early design proposal classification — 1 December 2026
+
+- Added explicit non-authoritative proposal banners to the original Phase 1 architecture, authentication/session, database, ERD, module/menu, security, testing, and UI/UX design documents.
+- These documents remain useful as historical design material but cannot be treated as executable architecture or proof of implemented status. Contributors must reconcile every retained proposal with V2 PRD/decisions/architecture, current source, migrations, and exact-head CI.
