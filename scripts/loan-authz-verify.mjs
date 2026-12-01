@@ -49,6 +49,8 @@ assert.match(
 assert.match(loanServiceSource, /hasActorRbacScope\(actor, 'division', owner, 'loans'\)/,
   'file-store loan custody must require an explicit owner-domain scope snapshot');
 record('Loan list file-store scope does not infer grants from role keys', 'permission/scope only', 'no role-key authorization fallback', true);
+assert.match(loanListRouteSource, /hasActorRbacScope\(actor, 'division', loan\.owner_division, 'loans'\)/,
+  'loan list visibility must use the shared explicit owner-scope resolver in every persistence mode');
 
 const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
 const loanCreateRouteSource = fs.readFileSync('server.ts', 'utf8')
