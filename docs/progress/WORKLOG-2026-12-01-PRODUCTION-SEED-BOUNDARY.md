@@ -15,11 +15,11 @@ Keep synthetic demo users and operational demo fixtures out of production. Devel
 - Updated the vendor/knowledge RBAC verifier to assert explicit Dynamic RBAC, PostgreSQL owner scopes for vendor writes, and no legacy IT/GA role fallback or file-store permission bypass.
 - Exact-head CI for the latest branch commit has not yet been observed after the verifier correction.
 
-## Branch and blocker
-- Branch: `fix/production-seed-boundary-current`
-- Latest observed HEAD: `2368ebf1c3fff9be80e0719f6e8e13f4233a2ce6`
-- PR: #27
-- PR base is currently the core alignment branch, but the branch is dirty/diverged from that base. Rebase or port the production-seed delta onto the stabilized core head before merge.
+## Branch and integration status
+- Original implementation branch: `fix/production-seed-boundary-current` (PR #27), which was dirty/diverged from the core alignment branch.
+- The production-seed delta has now been ported into `ai/chatgpt/core-ci-doc-alignment-20261130` (PR #4) to avoid a dirty sibling-branch merge.
+- Core branch commit after port: `917fbb5d64e65cb98571060f5607677773963cac`.
+- PR #27 is pending closure as superseded after exact-head CI confirms the port; no changes are lost.
 - Do not merge until exact-head CI, clean PostgreSQL bootstrap, upgrade migration checks, and production-mode smoke all pass.
 
 ## Data safety
