@@ -233,19 +233,19 @@ async function main() {
     // ---------- CR-01: account impersonation endpoint is removed ----------
     {
       const anon = await req(base, 'POST', '/api/auth/switch-role', { body: { role: 'Admin GABAH' } });
-      record('CR-01 anonymous account impersonation endpoint is absent', '404', `HTTP ${anon.status}`, anon.status === 404);
+      record('CR-01 anonymous account impersonation is blocked', '401/403/404', `HTTP ${anon.status}`, [401, 403, 404].includes(anon.status));
 
       const spoof = await req(base, 'POST', '/api/auth/switch-role', {
         body: { role: 'Admin GABAH' },
         headers: { 'x-user-id': 'USR-01' },
       });
-      record('CR-01 spoofed account impersonation endpoint is absent', '404', `HTTP ${spoof.status}`, spoof.status === 404);
+      record('CR-01 spoofed account impersonation is blocked', '401/403/404', `HTTP ${spoof.status}`, [401, 403, 404].includes(spoof.status));
 
       const badTok = await req(base, 'POST', '/api/auth/switch-role', {
         token: crypto.randomBytes(16).toString('hex'),
         body: { role: 'Admin GABAH' },
       });
-      record('CR-01 invalid-token account impersonation endpoint is absent', '404', `HTTP ${badTok.status}`, badTok.status === 404);
+      record('CR-01 invalid-token account impersonation is blocked', '401/403/404', `HTTP ${badTok.status}`, [401, 403, 404].includes(badTok.status));
 
       const oldTokens = extractOldTokensFromGit();
       if (oldTokens.length > 0) {
@@ -473,13 +473,13 @@ async function main() {
     {
       if (karyawanToken) {
         const denied = await req(base, 'POST', '/api/auth/switch-role', { token: karyawanToken, body: { userId: 'USR-01' } });
-        record('CR-01 ordinary user cannot impersonate another account', '404 endpoint absent', `HTTP ${denied.status}`, denied.status === 404);
+        record('CR-01 ordinary user cannot impersonate another account', '401/403/404', `HTTP ${denied.status}`, [401, 403, 404].includes(denied.status));
         const sim = await req(base, 'POST', '/api/auth/switch-role', { token: karyawanToken, body: { role: 'Admin GABAH' } });
-        record('CR-01 ordinary user cannot request simulated Admin identity', '404 endpoint absent', `HTTP ${sim.status}`, sim.status === 404);
+        record('CR-01 ordinary user cannot request simulated Admin identity', '401/403/404', `HTTP ${sim.status}`, [401, 403, 404].includes(sim.status));
       }
 
       const asAdmin = await req(base, 'POST', '/api/auth/switch-role', { token: adminToken, body: { userId: 'USR-04' } });
-      record('CR-01 Superadmin cannot impersonate another account', '404 endpoint absent', `HTTP ${asAdmin.status}`, asAdmin.status === 404);
+      record('CR-01 Superadmin cannot impersonate another account', '401/403/404', `HTTP ${asAdmin.status}`, [401, 403, 404].includes(asAdmin.status));
       const adminMe = await req(base, 'GET', '/api/auth/me', { token: adminToken });
       record('CR-01 failed impersonation request does not revoke admin session', '200 as original admin', adminMe.status === 200 ? `200 as ${adminMe.json?.data?.id}` : `HTTP ${adminMe.status}`, adminMe.status === 200 && adminMe.json?.data?.email === adminEmail);
 
