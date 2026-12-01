@@ -563,7 +563,7 @@ class GabahApiClient {
     });
   }
 
-  // Contract Management (separate domain — NOT helpdesk)
+  // Contract Management
   // =========================
   async getContracts(): Promise<Contract[]> {
     return this.request<Contract[]>('/api/contracts');
