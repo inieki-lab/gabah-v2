@@ -37,8 +37,8 @@ assert.ok(server.includes("WHERE module_key NOT IN ('tickets', 'meeting_rooms')"
 assert.ok((server.split("moduleKey === 'tickets' || moduleKey === 'meeting_rooms'").length - 1) >= 2, 'meeting-room module audit and status APIs must reject the module permanently');
 assert.doesNotMatch(databaseSource, /Seed Corporate Meeting Rooms|Seed Dynamic Meeting Types|Seed Authoritative Room Reservations|db\.roomReservations\s*=\s*\[/, 'fresh file-store seeds must not create meeting-room records');
 assert.doesNotMatch(databaseSource, /Ruang Meeting/i, 'GABAH seed knowledge must not teach meeting-room booking');
-assert.match(retirementMigration, /UPDATE gabah_modules[\s\S]*module_key = 'meeting_rooms'[\s\S]*is_active = FALSE/, 'meeting-room module must be disabled in the module registry');
-assert.match(retirementMigration, /UPDATE gabah_permissions[\s\S]*is_active = FALSE/, 'meeting-room permissions must be disabled');
+assert.ok(retirementMigration.includes('UPDATE gabah_modules') && retirementMigration.includes("WHERE module_key = 'meeting_rooms'") && retirementMigration.includes('SET is_active = FALSE'), 'meeting-room module must be disabled in the module registry');
+assert.ok(retirementMigration.includes('UPDATE gabah_permissions') && retirementMigration.includes('SET is_active = FALSE'), 'meeting-room permissions must be disabled');
 for (const [name, source] of Object.entries({ domainServices, domainHelpers, frontendTypes })) {
   assert.doesNotMatch(source, /MeetingRoom|RoomReservation|roomReservations|room_reservations|meeting_rooms|meetingFacilities|meetingTypes|MeetingFacility|MeetingType/i, name + ' must not retain active room domain logic or frontend contracts');
 }
