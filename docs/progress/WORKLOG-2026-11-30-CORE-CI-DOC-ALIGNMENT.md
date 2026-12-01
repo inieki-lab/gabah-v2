@@ -180,3 +180,6 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Exact-head CI is pending.
 
 - Extended the shared scope resolver to the loan-list endpoint as well, so file-store test mode and PostgreSQL mode use the same explicit owner-domain scope contract. The borrower still sees their own loan; custodians see only loans in explicitly scoped owner domains (commits `6745a2c`, `a28d636`).
+
+
+- CI on head `96b118c` passed earlier suites and exposed one stale asset-scope source assertion that expected a direct PostgreSQL-only `hasRbacScope` call in the loan-list route. The route now correctly uses shared `hasActorRbacScope` for PostgreSQL and explicit file-store snapshots. Updated the verifier to assert the shared resolver (commit `7fdd120`). New exact-head CI pending.
