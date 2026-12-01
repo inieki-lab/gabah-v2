@@ -253,12 +253,12 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - This is a verifier-only correction. Exact-head CI rerun pending.
 
 
-## IT/GA asset owner scope fixture correction — 1 December 2026
+## Organization-model location-move test actor correction — 1 December 2026
 
-- CI run #431 passed the no-ticket report KPI verifier and reached Organization model regression; the sole failing case was IT moving an IT-owned asset to the PIBC physical location, denied because the isolated file-store IT persona carried a loans-only scope snapshot.
-- Runtime permission and owner checks behaved fail-closed. The UAT seed personas were incomplete relative to the approved owner-domain model.
-- Added explicit `assets:division=IT` and `assets:division=GA` scope snapshots to the canonical IT/GA test users, matching the existing PostgreSQL owner-scope migration (022/029). Location remains independent of owner division.
-- This does not grant GA write access to IT assets; GA's asset scope remains GA, while its separate IT workstation permission is read-only.
+- CI runs #431/#474 showed that the organization-model file-store regression attempted an asset owner write as the IT persona.
+- The explicit file-store policy intentionally fails closed for asset owner writes because file-store has no authoritative normalized RBAC owner-scope catalogue; this is asserted by `asset-scope-policy-verify.mjs`.
+- The location/asset-number invariant test now uses Superadmin for the location move. IT cross-location owner scope remains governed by PostgreSQL Dynamic RBAC migrations 022/029; no asset permission is inferred from location or primary role.
+- No file-store asset scope was added to canonical users; the authoritative scope remains the normalized PostgreSQL role-scope catalogue.
 - Exact-head CI rerun pending.
 
 
