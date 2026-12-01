@@ -134,12 +134,13 @@ async function getAvailablePort() {
   });
 }
 
-function spawnServer({ port, databaseUrl, nodeEnv }) {
+function spawnServer({ port, databaseUrl, nodeEnv, appMode = 'uat' }) {
   const child = spawn(process.execPath, [path.resolve(process.cwd(), 'dist/server.cjs')], {
     env: {
       ...process.env,
       PORT: String(port),
       NODE_ENV: nodeEnv,
+      GABAH_APP_MODE: appMode,
       DATABASE_URL: databaseUrl,
       GABAH_RATE_LIMIT_SECRET: process.env.GABAH_RATE_LIMIT_SECRET || 'ci-cr04-independent-rate-limit-secret-2026-only',
       GABAH_REMINDER_SCHEDULER_DISABLED: 'true',
@@ -2113,7 +2114,7 @@ async function main() {
     // ---------- 7. Production fail-fast with dead DATABASE_URL ----------
     const PORT3 = await getAvailablePort();
     const base3 = `http://127.0.0.1:${PORT3}`;
-    const child3 = spawnServer({ port: PORT3, databaseUrl: `postgresql://postgres:wrongpw@127.0.0.1:5432/${TEST_DB}`, nodeEnv: 'production' });
+    const child3 = spawnServer({ port: PORT3, databaseUrl: `postgresql://postgres:wrongpw@127.0.0.1:5432/${TEST_DB}`, nodeEnv: 'production', appMode: 'production' });
     let exit3 = null;
     child3.on('exit', (code) => { exit3 = code; });
     const up3 = await waitForServer(base3, 40);
