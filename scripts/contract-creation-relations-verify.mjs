@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { db, seedInitialData } from '../server/db.ts';
-import { ContractDomainService } from '../server/contracts.ts';
+import { ContractDomainService, canCreateContract, canManageContracts } from '../server/contracts.ts';
 
 // Isolated in-memory fixture: no production database or user input is used.
 seedInitialData();
-const actor = db.users.find(user => user.id === 'USR-03');
-assert.ok(actor, 'IT actor fixture exists');
+const actor = db.users.find(user => user.id === 'USR-01');
+const itActor = db.users.find(user => user.id === 'USR-03');
+assert.ok(actor, 'Superadmin actor fixture exists');
+assert.ok(itActor, 'IT employee fixture exists');
+assert.equal(canCreateContract(itActor), false,
+  'IT employee without contracts.create must not inherit contract creation in file-store mode');
+assert.equal(canManageContracts(itActor), false,
+  'IT employee without explicit contract permissions must not inherit contract management in file-store mode');
 
 // Permission regression: update-only RBAC grants must never imply create authority.
 const contractSource = readFileSync(new URL('../server/contracts.ts', import.meta.url), 'utf8');

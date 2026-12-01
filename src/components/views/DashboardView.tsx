@@ -5,7 +5,6 @@ import {
   Car, 
   KeyRound, 
   CalendarClock, 
-  LifeBuoy, 
   AlertTriangle, 
   CheckCircle2, 
   TrendingUp, 
@@ -19,33 +18,29 @@ import {
   Building2,
   Camera
 } from 'lucide-react';
-import { Asset, Loan, Ticket, UserProfile, AuditLog, RoomReservation } from '../../types';
+import { Asset, Loan, UserProfile, AuditLog, RoomReservation } from '../../types';
 import { GabahService, formatRupiah, formatDateTime, formatDate } from '../../services/gabahService';
 import { NavTab } from '../Sidebar';
 
 interface DashboardViewProps {
   assets: Asset[];
   loans: Loan[];
-  tickets: Ticket[];
   currentUser: UserProfile;
   auditLogs: AuditLog[];
   roomReservations?: RoomReservation[];
   onNavigate: (tab: NavTab) => void;
   onOpenNewLoanModal: () => void;
-  onOpenNewTicketModal: () => void;
   onOpenNewAssetModal: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   assets = [],
   loans = [],
-  tickets = [],
   currentUser,
   auditLogs = [],
   roomReservations = [],
   onNavigate,
   onOpenNewLoanModal,
-  onOpenNewTicketModal,
   onOpenNewAssetModal,
 }) => {
   const currentRoleKeys = currentUser?.role_keys || [];
@@ -54,25 +49,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentRoleKeys.includes('superadmin')
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[] = []): boolean => {
+  const hasEffectivePermission = (permission: string): boolean => {
     if (isReadOnly) return false;
     if (isSuperAdmin) return true;
     if (hasPermissionMetadata) {
       return currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission);
     }
-    return legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
+    return false;
   };
-  // Superadmin is a system-wide persona, not a Humas/Sekdir persona merely because
-  // its wildcard permission set includes their module-specific capabilities.
-  const isHumas = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read', ['Humas']);
-  const isSekdir = !isSuperAdmin && hasEffectivePermission('room_reservations.override_priority', ['Sekretaris Direksi']);
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
-  const canCreateTicket = hasEffectivePermission('tickets.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']) || hasEffectivePermission('tickets.create.me');
-  const canCreateAsset = hasEffectivePermission('assets.create', ['Admin GABAH', 'IT', 'GA']);
+  const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read');
+  const canCreateLoan = hasEffectivePermission('loans.create');
+  const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
     'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign',
     'assets.move', 'assets.lifecycle', 'loans.approve', 'loans.reject',
-    'loans.handover', 'tickets.assign', 'tickets.update', 'maintenances.create',
+    'loans.handover', 'maintenances.create',
     'maintenances.update', 'room_reservations.approve', 'room_reservations.reject',
     'meeting_rooms.update', 'meeting_types.manage', 'meeting_facilities.manage',
     'licenses.manage', 'knowledge.create', 'knowledge.update',
@@ -80,22 +71,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     'vendors.create', 'vendors.update', 'organization.manage', 'master_data.manage',
   ];
   const hasOperationalManagementAccess = operationalManagementPermissions.some(permission =>
-    hasEffectivePermission(permission, ['Admin GABAH', 'IT', 'GA'])
+    hasEffectivePermission(permission)
   );
   // A non-auditor without operational-management capabilities gets the self-service dashboard.
   // Do not infer staff status from legacy role labels: departments and job titles are configurable.
   const isEmployee = !isAuditor && !hasOperationalManagementAccess;
   const employeeDescription = 'Akses layanan dan data sesuai permission serta scope yang ditetapkan untuk akun ini.';
-  const adminDescription = 'Pantau tata kelola aset, peminjaman, helpdesk, kontrak, dan kinerja operasional seluruh unit.';
-  const auditorDescription = 'Pemantauan read-only atas aset, peminjaman, tiket, laporan, dan jejak audit.';
+  const adminDescription = 'Pantau tata kelola aset, peminjaman, pemeliharaan, kontrak, dan kinerja operasional sesuai cakupan akses.';
+  const auditorDescription = 'Pemantauan read-only atas aset, peminjaman, laporan, dan jejak audit.';
 
   // All collections arrive pre-scoped by backend permissions and module scope.
   // Do not re-filter them by a single legacy role name in the browser.
   const dashboardAssets = Array.isArray(assets) ? assets : [];
   const dashboardLoans = Array.isArray(loans) ? loans : [];
-  const dashboardTickets = Array.isArray(tickets) ? tickets : [];
   const safeLoans = dashboardLoans;
-  const safeTickets = dashboardTickets;
   const safeReservations = Array.isArray(roomReservations) ? roomReservations : [];
   const isGlobalDashboard = isSuperAdmin || isAuditor;
   const isDivisionDashboard = !isGlobalDashboard && hasOperationalManagementAccess;
@@ -109,16 +98,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const attentionAssets = dashboardAssets.filter(a =>
     ['in_repair', 'damaged', 'maintenance', 'lost'].includes(a.status)
   );
-  const isLicenseDashboard = isGlobalDashboard || hasEffectivePermission('licenses.read', ['IT']);
+  const isLicenseDashboard = isGlobalDashboard || hasEffectivePermission('licenses.read');
   const roleDescription = isAuditor
     ? auditorDescription
     : isSuperAdmin
       ? adminDescription
-      : isHumas
-        ? 'Pantau permintaan dokumentasi kegiatan dan agenda ruang rapat sesuai permission Humas.'
-        : isSekdir
-          ? 'Ajukan dan pantau reservasi ruang rapat serta kebutuhan agenda Direksi sesuai permission.'
-          : employeeDescription;
+      : employeeDescription;
   const expiringLicenses = dashboardAssets.filter(asset => {
     const expiry = asset.license_detail?.expiration_date;
     if (!expiry) return false;
@@ -152,8 +137,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const pendingLoans = dashboardLoans.filter(l => l.status === 'pending');
   const activeLoans = dashboardLoans.filter(l => l.status === 'active' || l.status === 'approved' || l.status === 'overdue');
 
-  const openTickets = dashboardTickets.filter(t => t.status === 'open' || t.status === 'in_progress' || t.status === 'pending_vendor');
-  const urgentTickets = dashboardTickets.filter(t => t.priority === 'urgent' && t.status !== 'resolved' && t.status !== 'closed');
 
   // Employee-specific filtered lists
   const currentUserId = currentUser?.id || '';
@@ -166,12 +149,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const myActiveLoans = myLoans.filter(l => l.status === 'active' || l.status === 'approved' || l.status === 'overdue');
   const myPendingLoans = myLoans.filter(l => l.status === 'pending_approval');
 
-  const myTickets = safeTickets.filter(t => {
-    return (
-      t.reporter_id === currentUserId
-    );
-  });
-  const myOpenTickets = myTickets.filter(t => t.status === 'open' || t.status === 'in_progress' || t.status === 'pending_vendor');
 
   const myAssignedAssets = dashboardAssets.filter(a => {
     if (!a.assigned_to) return false;
@@ -211,21 +188,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Pinjam Aset
               </button>
             )}
-            {canCreateTicket ? (
-              <button
-                id="btn-quick-ticket"
-                onClick={onOpenNewTicketModal}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold transition-all shadow-xs"
-              >
-                <LifeBuoy className="w-4 h-4 text-rose-600" />
-                Buat Tiket Kendala
-              </button>
-            ) : isAuditor ? (
-              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 text-xs font-semibold" title="Auditor berstatus Read-Only">
-                <LifeBuoy className="w-4 h-4 text-slate-400" />
-                <span>Tiket (Read-Only)</span>
-              </div>
-            ) : null}
             {canCreateAsset && (
               <button
                 id="btn-quick-asset"
@@ -244,8 +206,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {isEmployee ? (
         /* Employee KPI Stats (4 Cards) */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: If Humas -> Request Foto Dokumentasi; If other staff -> Aset Saya */}
-          {isHumas ? (
+          {/* Employee quick access uses the same base asset card; optional actions follow explicit permissions. */}
+          {canReadDocumentationQueue ? (
             <div 
               onClick={() => onNavigate('meeting_rooms')}
               className="p-5 rounded-2xl bg-white border border-sky-200 hover:border-sky-400 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
@@ -317,30 +279,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Tiket Kendala Saya */}
-          <div 
-            onClick={() => onNavigate('tickets')}
-            className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-rose-300 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Tiket Kendala Saya</span>
-              <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <LifeBuoy className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-black text-slate-900">{myTickets.length} Tiket</div>
-              <div className="text-xs text-rose-700 mt-1 font-bold flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                {myOpenTickets.length} Sedang Ditangani Tim
-              </div>
-              <div className="text-[11px] text-slate-500 font-medium mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span>Layanan Helpdesk PIBC</span>
-                <ArrowRight className="w-3 h-3 text-rose-600" />
-              </div>
-            </div>
-          </div>
-
           {/* Ruang Rapat & Fasilitas GA */}
           <div 
             onClick={() => onNavigate('meeting_rooms')}
@@ -348,7 +286,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {isHumas ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
+                {canReadDocumentationQueue ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
               </span>
               <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Building2 className="w-5 h-5" />
@@ -360,7 +298,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {safeReservations.length} Total Jadwal Rapat
               </div>
               <div className="text-[11px] text-emerald-700 font-bold mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span>{isHumas ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
+                <span>{canReadDocumentationQueue ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
                 <ArrowRight className="w-3 h-3 text-emerald-600" />
               </div>
             </div>
@@ -416,29 +354,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Tiket Helpdesk & SLA */}
-          <div 
-            onClick={() => onNavigate('tickets')}
-            className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-rose-300 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Tiket Helpdesk Terbuka</span>
-              <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <LifeBuoy className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-black text-slate-900">{openTickets.length} Tiket</div>
-              <div className="text-xs text-rose-700 mt-1 font-bold flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                {urgentTickets.length} Prioritas Darurat (SLA 4 Jam)
-              </div>
-              <div className="text-[11px] text-slate-500 font-medium mt-2 pt-2 border-t border-slate-100">
-                {urgentTickets.length} tiket prioritas darurat belum selesai
-              </div>
-            </div>
-          </div>
-
           {/* Lisensi Software & Cloud */}
           <div 
             onClick={() => onNavigate('licenses')}
@@ -471,11 +386,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Main Content Layout */}
       {isEmployee ? (
-        /* Employee View: Shows only user's loans & user's tickets, or Humas photo requests */
+        /* Employee self-service view, limited to the current user's authorized records. */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
-          {/* Main 8 Cols: If Humas -> Antrean Request Foto Ruang Rapat; If other staff -> Peminjaman Barang Saya */}
-          {isHumas ? (
+          {/* Main employee content follows explicit permission grants. */}
+          {canReadDocumentationQueue ? (
             <div className="lg:col-span-8 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -537,7 +452,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </div>
                           {res.documentation_notes && (
                             <p className="text-xs text-sky-900 bg-sky-100/70 p-2 rounded-lg mt-2 border border-sky-200 font-medium">
-                              📸 <strong>Instruksi Liputan Humas:</strong> {res.documentation_notes}
+                              📸 <strong>Instruksi Dokumentasi:</strong> {res.documentation_notes}
                             </p>
                           )}
                         </div>
@@ -646,74 +561,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           )}
 
-          {/* Tiket Bantuan Saya (4 cols) */}
-          <div className="lg:col-span-4 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                <LifeBuoy className="w-4 h-4 text-rose-600" />
-                Tiket Kendala Saya
-              </h3>
-              <div className="flex items-center gap-2">
-                {canCreateTicket && (
-                  <button
-                    onClick={onOpenNewTicketModal}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Lapor Kendala Baru
-                  </button>
-                )}
-                <button
-                  onClick={() => onNavigate('tickets')}
-                  className="text-xs text-emerald-700 hover:text-emerald-800 font-bold"
-                >
-                  Lihat Semua
-                </button>
-              </div>
-            </div>
-
-            {myTickets.length === 0 ? (
-              <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                <p className="text-xs font-semibold text-slate-700">Tidak Ada Kendala Aktif</p>
-                <p className="text-[11px] text-slate-500">
-                  Seluruh perangkat dan fasilitas Anda dalam kondisi prima.
-                </p>
-                {canCreateTicket && (
-                  <button
-                    onClick={onOpenNewTicketModal}
-                    className="mt-2 text-xs font-bold text-emerald-700 hover:underline inline-block"
-                  >
-                    + Lapor Kendala Baru
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {myTickets.slice(0, 4).map((t) => (
-                  <div 
-                    key={t.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">{t.ticket_code}</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        t.priority === 'urgent' ? 'bg-rose-100 text-rose-800 border border-rose-200' :
-                        t.priority === 'high' ? 'bg-amber-100 text-amber-800' :
-                        'bg-slate-200 text-slate-700'
-                      }`}>
-                        {t.status}
-                      </span>
-                    </div>
-                    <h4 className="font-semibold text-slate-900 line-clamp-2">{t.title}</h4>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-                      <span>Prioritas: <strong className="uppercase">{t.priority}</strong></span>
-                      <span className="text-emerald-700 font-bold">SLA: {t.sla_hours} Jam</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
 
         </div>
       ) : (
@@ -786,60 +633,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Helpdesk Queue & Audit Trail */}
+          {/* Audit Trail */}
           <div className="space-y-6">
             
-            {/* Urgent Tickets Panel */}
-            <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                  <LifeBuoy className="w-4 h-4 text-rose-600" />
-                  {isAuditor ? 'Pemantauan Tiket Helpdesk' : `Tiket Helpdesk ${divisionLabel}`}
-                </h3>
-                <div className="flex items-center gap-2">
-                  {canCreateTicket && (
-                    <button
-                      onClick={onOpenNewTicketModal}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Lapor Kendala
-                    </button>
-                  )}
-                  <button
-                    onClick={() => onNavigate('tickets')}
-                    className="text-xs text-emerald-700 hover:text-emerald-800 font-bold"
-                  >
-                    Lihat Semua
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {dashboardTickets.slice(0, 3).map((t) => (
-                  <div 
-                    key={t.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">{t.ticket_code}</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                        t.priority === 'urgent' ? 'bg-rose-100 text-rose-800 border border-rose-200' :
-                        t.priority === 'high' ? 'bg-amber-100 text-amber-800' :
-                        'bg-slate-200 text-slate-700'
-                      }`}>
-                        {t.priority}
-                      </span>
-                    </div>
-                    <h4 className="font-semibold text-slate-900 line-clamp-2">{t.title}</h4>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-                      <span>Oleh: {t.reporter_name}</span>
-                      <span className="text-emerald-700 font-bold">SLA: {t.sla_hours} Jam</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {!isDivisionDashboard ? (
             <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
               <h3 className="font-bold text-sm text-slate-900 mb-3 flex items-center gap-2">

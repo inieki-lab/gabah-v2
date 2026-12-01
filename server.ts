@@ -5,7 +5,7 @@ import { parseTrustedProxyConfig } from './server/trustedProxy';
 import multer from 'multer';
 import fs from 'node:fs/promises';
 import path from 'path';
-import { db, seedInitialData, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
+import { db, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
 import { CANONICAL_TAXONOMY, FIXED_ASSET_MAIN_TYPES, isFixedAssetMainType, isGabahCategoryType, isOwnerDivision, normalizeCategoryMaster, resolveTaxonomyByHumanName } from './server/taxonomy';
 import { AssetNumberingEngine } from './server/numbering';
 import { GabahDomainService, assetVisibleUnderDynamicScopes, canMutateAssetOwner, filterMaintenanceSchedulesByDynamicScopes, isNonLoanableInfrastructureAsset } from './server/services';
@@ -14,7 +14,7 @@ import { ContractDomainService, canSeeContract, canEditContract } from './server
 import { isEmailConfigured } from './server/notifications/emailProvider';
 import { isTelegramConfigured } from './server/notifications/telegramProvider';
 import { initializePersistence, persistDataStore, isPostgresPersistenceActive, isPostgresFailureLatched, queryRbac, withRbacTransaction, withLastSuperadminGuard } from './server/persistence';
-import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, countRbacSuperadmins, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey } from './server/rbac-policy';
+import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey, hasActorRbacScope } from './server/rbac-policy';
 import { startReminderScheduler, runManualOnce as runReminderManualOnce, getSchedulerStatus } from './server/notifications/reminderScheduler';
 import { gabahSecurityMiddleware, actorFor } from './server/runtime-hardening';
 import { requestContext, extractClientIp } from './server/requestContext';
@@ -35,9 +35,6 @@ import {
   validateRateLimitSecretConfiguration,
 } from './server/auth';
 
-// Initialize seed data
-seedInitialData();
-
 async function startServer() {
   // Fail before opening listeners or initializing production services if the
   // shared rate limiter would otherwise reuse a database credential.
@@ -45,7 +42,7 @@ async function startServer() {
   await initializePersistence();
   await refreshRbacPolicy();
   startRbacPolicyRefresh();
-  AssetNumberingEngine.syncFromExistingRecords({ tickets: db.tickets, loans: db.loans, contracts: db.contracts });
+  AssetNumberingEngine.syncFromExistingRecords({ loans: db.loans, contracts: db.contracts });
 
   // CR-05 STEP 4: internal production scheduler for contract reminders.
   // Timezone-aware (GABAH_REMINDER_TIMEZONE, default Asia/Jakarta), configurable
@@ -54,6 +51,9 @@ async function startServer() {
   startReminderScheduler();
 
   const app = express();
+  // SC and PIBC are legacy location codes, never active division/owner domains.
+  const LOCATION_ONLY_LEGACY_DIVISION_CODES = new Set(['SC', 'PIBC']);
+  const LOCATION_ONLY_LEGACY_UNIT_IDS = new Set(['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB']);
   // Forwarded protocol/host headers are trusted only from explicitly configured
   // proxy addresses. An unset value preserves Express's secure default (no proxy trust).
   app.set('trust proxy', parseTrustedProxyConfig(process.env.GABAH_TRUST_PROXY));
@@ -239,7 +239,6 @@ async function startServer() {
     if (['/api/taxonomy', '/api/numbering', '/api/movements', '/api/master/asset-locations'].some(prefix => matchesApiPrefix(path, prefix))) return 'assets';
     if (matchesApiPrefix(path, '/api/dashboard')) return 'dashboard';
     if (matchesApiPrefix(path, '/api/loans')) return 'loans';
-    if (matchesApiPrefix(path, '/api/tickets')) return 'tickets';
     if (matchesApiPrefix(path, '/api/maintenances')) return 'maintenance';
     if (matchesApiPrefix(path, '/api/vendors')) return 'vendors';
     if (matchesApiPrefix(path, '/api/knowledge')) return 'knowledge';
@@ -254,7 +253,7 @@ async function startServer() {
     return [
       '/api/assets', '/api/taxonomy', '/api/numbering', '/api/movements',
       '/api/master/asset-locations', '/api/dashboard', '/api/loans',
-      '/api/tickets', '/api/maintenances', '/api/vendors', '/api/knowledge',
+      '/api/maintenances', '/api/vendors', '/api/knowledge',
       '/api/contracts', '/api/meeting-rooms', '/api/room-reservations',
       '/api/meeting-types', '/api/meeting-facilities',
     ].some(prefix => matchesApiPrefix(path, prefix));
@@ -302,7 +301,7 @@ async function startServer() {
         return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE', message: 'Registry modul memerlukan PostgreSQL aktif.' });
       }
       const result = await queryRbac(
-        'SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules ORDER BY sort_order, module_key',
+        "SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules WHERE module_key <> 'tickets' ORDER BY sort_order, module_key",
       );
       res.json({ success: true, data: result.rows });
     } catch (err: any) {
@@ -317,6 +316,7 @@ async function startServer() {
       if (!isPostgresPersistenceActive()) return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE' });
       const moduleKey = String(req.params.moduleKey || '').trim();
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
+      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       const exists = await queryRbac('SELECT 1 FROM gabah_modules WHERE module_key = $1', [moduleKey]);
       if (!exists.rows.length) return res.status(404).json({ success: false, message: 'Modul tidak ditemukan.' });
       const audit = await queryRbac(
@@ -337,6 +337,7 @@ async function startServer() {
       const moduleKey = String(req.params.moduleKey || '').trim();
       const { is_active, reason } = req.body || {};
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
+      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       if (typeof is_active !== 'boolean') return res.status(400).json({ success: false, message: 'is_active harus berupa boolean true atau false.' });
       if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
         return res.status(400).json({ success: false, message: 'Alasan perubahan wajib 5–500 karakter.' });
@@ -385,42 +386,20 @@ async function startServer() {
   };
 
   const hasApplicationRole = (actor: ServerUser, roleKey: string): boolean => {
-    const legacyLabels: Record<string, string> = {
-      superadmin: 'Admin GABAH',
-      it: 'IT',
-      ga: 'GA',
-      karyawan: 'Karyawan',
-      auditor: 'Auditor',
-      humas: 'Humas',
-      sekretaris_direksi: 'Sekretaris Direksi',
-      supply_chain: 'Supply Chain',
-      pibc: 'PIBC',
-    };
-    // File-store compatibility aliases for the dedicated ME ticket templates.
-    // The ME queue is a unit-scoped capability, not a primary profile or owner division.
-    const secondaryRoleAliases: Record<string, string[]> = {
-      me: ['admin_tiket_me'],
-    };
-    // Production authorization is assignment-only: legacy profile labels must
-    // never grant operational capabilities without an active Dynamic RBAC role.
+    // Role keys are administrator-defined Dynamic RBAC records. Display labels,
+    // job titles, department names and legacy profile values never grant access.
     if (isPostgresPersistenceActive()) {
       return getEffectiveRoleKeys(String(actor.id)).includes(roleKey);
     }
-    // File-store development retains compatibility while PostgreSQL is absent.
-    return actor.role === legacyLabels[roleKey]
-      || actor.role_keys?.includes(roleKey) === true
-      || (secondaryRoleAliases[roleKey] || []).some(alias => actor.role_keys?.includes(alias) === true);
+    return actor.role_keys?.includes(roleKey) === true;
   };
 
-  // Permission guard for migrated endpoints. PostgreSQL policy is authoritative in
-  // production; JSON/file-store development retains legacy behavior during migration.
-  // Dynamic RBAC is authoritative whenever PostgreSQL persistence is active.
-  // File-store remains a development compatibility mode; each migrated write
-  // route must retain its explicit, narrow legacy allowlist and owner checks there.
-  const requireDynamicRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean => {
-    if (!isPostgresPersistenceActive()) return true;
-    return requireRbacPermission(req, res, permissionKey);
-  };
+  // PostgreSQL Dynamic RBAC is authoritative for production authorization.
+  // File-store development/test mode may use only explicit permission_keys and
+  // administrator-defined role_keys from controlled fixtures; it must fail closed
+  // when grants are absent. Never infer access from role labels, department or title.
+  const requireDynamicRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean =>
+    requireRbacPermission(req, res, permissionKey);
 
   const requireRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean => {
     const actor = (req as any).user as ServerUser | undefined;
@@ -430,7 +409,12 @@ async function startServer() {
       res.status(403).json({ success: false, message: 'Akses ditolak: akun ini memiliki kebijakan read-only.' });
       return false;
     }
-    if (!isPostgresPersistenceActive()) return true;
+    if (!isPostgresPersistenceActive()) {
+      const permissionKeys = Array.isArray((actor as any)?.permission_keys) ? (actor as any).permission_keys as string[] : [];
+      if (actor && (isSuperadminActor(actor) || permissionKeys.includes('*') || permissionKeys.includes(permissionKey))) return true;
+      res.status(403).json({ success: false, message: 'Akses ditolak: permission ' + permissionKey + ' tidak diberikan kepada user ini.' });
+      return false;
+    }
     if (!actor || !hasRbacPermission(actor.id, permissionKey)) {
       res.status(403).json({ success: false, message: 'Akses ditolak: permission ' + permissionKey + ' tidak diberikan kepada user ini.' });
       return false;
@@ -453,14 +437,13 @@ async function startServer() {
     return actor;
   };
   // Notification recipient_role stores a functional role label, not a primary profile.
-  // Never collapse IT/GA/Humas/etc. into the canonical Karyawan profile.
+  // Dynamic role assignments are independent of the employee's primary profile.
   const notificationRoleKey = (label: string): string => {
     const normalized = String(label || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     const aliases: Record<string, string> = {
       admin_gabah: 'superadmin',
       super_admin: 'superadmin',
       superadmin: 'superadmin',
-      sekretaris_direksi: 'sekretaris_direksi',
       supply_chain: 'supply_chain',
     };
     return aliases[normalized] || normalized;
@@ -504,14 +487,14 @@ async function startServer() {
   // shared advisory lock is held; process-local RBAC caches are not sufficient.
   const isActiveSuperadminInDatabase = async (userId: string): Promise<boolean> => {
     const result = await queryRbac<{ is_superadmin: boolean }>(
-      "SELECT EXISTS (SELECT 1 FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.id = $1 AND u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id WHERE aur.user_id = u.id::text AND ar.role_key = 'auditor')) AS is_superadmin",
+      "SELECT EXISTS (SELECT 1 FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.id = $1 AND u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_role_permissions arp ON arp.role_id = aur.role_id WHERE aur.user_id = u.id::text AND arp.permission_key = 'security.read_only')) AS is_superadmin",
       [userId],
     );
     return result.rows[0]?.is_superadmin === true;
   };
   const countActiveSuperadminsInDatabase = async (): Promise<number> => {
     const result = await queryRbac<{ count: number }>(
-      "SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id WHERE aur.user_id = u.id::text AND ar.role_key = 'auditor')",
+      "SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_role_permissions arp ON arp.role_id = aur.role_id WHERE aur.user_id = u.id::text AND arp.permission_key = 'security.read_only')",
     );
     return Number(result.rows[0]?.count || 0);
   };
@@ -763,7 +746,7 @@ async function startServer() {
           "SELECT 1 FROM gabah_role_permissions WHERE role_id = ANY($1::bigint[]) AND permission_key = 'security.read_only' LIMIT 1",
           [assignmentIds],
         );
-        const hasReadOnlyPolicy = valid.rows.some(row => row.role_key === 'auditor') || readOnlyRole.rowCount > 0;
+        const hasReadOnlyPolicy = readOnlyRole.rowCount > 0;
         if (hasReadOnlyPolicy && valid.rows.some(row => row.is_superadmin)) {
           throw new Error('RBAC_READONLY_SUPERADMIN_CONFLICT');
         }
@@ -777,7 +760,7 @@ async function startServer() {
             'WHERE r.is_superadmin = TRUE AND ur.user_id <> $1 ' +
             'AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id ' +
             'LEFT JOIN gabah_role_permissions arp ON arp.role_id = ar.id AND arp.permission_key = \'security.read_only\' ' +
-            'WHERE aur.user_id = ur.user_id AND (ar.role_key = \'auditor\' OR arp.permission_key IS NOT NULL))',
+            'WHERE aur.user_id = ur.user_id AND arp.permission_key IS NOT NULL)',
             [userId],
           );
           if (Number(remaining.rows[0]?.count || 0) === 0) throw new Error('RBAC_LAST_SUPERADMIN');
@@ -815,7 +798,7 @@ async function startServer() {
   });
 
   // Notification rule switches are server-authoritative. Rule definitions remain code-owned.
-  const NOTIFICATION_RULE_IDS = new Set(['rule-warranty', 'rule-loan', 'rule-sla', 'rule-bast']);
+  const NOTIFICATION_RULE_IDS = new Set(['rule-warranty', 'rule-loan', 'rule-bast']);
   app.get('/api/admin/notification-rules', async (req, res) => {
     try {
       getActor(req);
@@ -823,7 +806,8 @@ async function startServer() {
         return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi memerlukan PostgreSQL aktif.' });
       }
       const result = await queryRbac<any>(
-        'SELECT rule_id, is_active, updated_at, updated_by_user_id FROM gabah_notification_rule_settings ORDER BY rule_id',
+        'SELECT rule_id, is_active, updated_at, updated_by_user_id FROM gabah_notification_rule_settings WHERE rule_id = ANY($1::text[]) ORDER BY rule_id',
+        [[...NOTIFICATION_RULE_IDS]],
       );
       if (result.rows.length !== NOTIFICATION_RULE_IDS.size) {
         return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi belum lengkap di database.' });
@@ -990,8 +974,8 @@ async function startServer() {
     const actor = getActor(req);
     if (isPostgresPersistenceActive()) {
       if (!requireRbacPermission(req, res, 'users.read')) return;
-    } else if (!isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses direktori pegawai hanya untuk Super Admin, IT, dan GA.' });
+    } else if (!isSuperadminActor(actor)) {
+      return res.status(403).json({ success: false, message: 'Akses direktori pegawai memerlukan permission users.read.' });
     }
     res.json({ success: true, data: db.users.map(u => sanitizeUser(u, { includeTelegramChatId: isSuperadminActor(actor) })) });
   });
@@ -1001,6 +985,9 @@ async function startServer() {
       const actor = getActor(req);
       if (!isSuperadminActor(actor)) {
         return res.status(403).json({ success: false, message: 'Hanya Admin GABAH yang berwenang menambah pengguna.' });
+      }
+      if (isPostgresPersistenceActive() && !(await isActiveSuperadminInDatabase(actor.id))) {
+        return res.status(403).json({ success: false, message: 'Assignment Superadmin Anda sudah tidak aktif.' });
       }
       const { name, email, role, division, department, password, phone } = req.body || {};
       const validPrimaryRoles = ['Admin GABAH', 'Karyawan'];
@@ -1016,13 +1003,16 @@ async function startServer() {
       }
       const requestedPrimaryRole = role === 'Superadmin' ? 'Admin GABAH' : (role || 'Karyawan');
       if (typeof requestedPrimaryRole !== 'string' || !validPrimaryRoles.includes(requestedPrimaryRole)) {
-        return res.status(400).json({ success: false, message: 'Role primer tidak valid. Humas/Sekretariat adalah role fungsi; RPC/SC dan PIBC adalah lokasi kerja.' });
+        return res.status(400).json({ success: false, message: 'Profil akun tidak valid. Role dan permission operasional dikelola terpisah melalui Dynamic RBAC.' });
       }
       if (typeof name !== 'string' || !name.trim() || name.includes('\u0000') || name.length > 160
         || typeof email !== 'string' || email.includes('\u0000') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) || email.length > 254) {
         return res.status(400).json({ success: false, message: 'Nama dan email wajib diisi dengan format yang valid.' });
       }
       const normalizedDivision = (typeof division === 'string' && division.trim() ? division.trim() : 'Umum') as ServerUser['division'];
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(String(normalizedDivision).trim().toUpperCase())) {
+        return res.status(400).json({ success: false, message: 'SC/RPC dan PIBC adalah lokasi kantor, bukan divisi. Pilih divisi organisasi dan atur lokasi kantor secara terpisah.' });
+      }
       const normalizedDepartment = typeof department === 'string' && department.trim() ? department.trim() : 'Operasional';
       const normalizedPhone = typeof phone === 'string' ? phone.trim() : '';
       const primaryRole = requestedPrimaryRole as ServerUser['role'];
@@ -1103,8 +1093,7 @@ async function startServer() {
         newUser.id
       );
 
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       await syncPrimaryRbacRole(newUser.id, newUser.role);
       await refreshRbacPolicy();
 
@@ -1119,8 +1108,8 @@ async function startServer() {
 
   // Bulk import pegawai (IMPORT Excel/CSV). Upsert per email:
   //  - email BARU    → akun dibuat (password CSPRNG server-side, out-of-band).
-  //  - email SUDAH ADA → data profil (nama/divisi/departemen/telepon/role) di-update,
-  //    password & status sesi TIDAK disentuh.
+  //  - email SUDAH ADA → data profil (nama/divisi/departemen/telepon/profil utama) di-update.
+  //    Password dan status aktif tidak diubah; perubahan profil utama mencabut sesi setelah guard Superadmin lolos.
   // Guard: hanya Admin GABAH. Setiap baris divalidasi individual agar satu
   // baris buruk tidak menggagalkan seluruh batch.
   app.post('/api/users/bulk-import', async (req, res) => {
@@ -1130,6 +1119,11 @@ async function startServer() {
         return res.status(403).json({ success: false, message: 'Hanya Admin GABAH yang berwenang mengimpor data pegawai.' });
       }
 
+      await withLastSuperadminGuard(async () => {
+      if (isPostgresPersistenceActive() && !(await isActiveSuperadminInDatabase(actor.id))) {
+        return res.status(403).json({ success: false, message: 'Assignment Superadmin Anda sudah tidak aktif.' });
+      }
+
       const rows: any[] = Array.isArray(req.body?.users) ? req.body.users : [];
       if (rows.length === 0) {
         return res.status(400).json({ success: false, message: 'Tidak ada baris data pegawai untuk diimpor.' });
@@ -1137,6 +1131,13 @@ async function startServer() {
       if (rows.length > 500) {
         return res.status(400).json({ success: false, message: 'Maksimal 500 baris per impor. Pisahkan menjadi beberapa berkas.' });
       }
+
+      // Snapshot allows a safe rollback if this batch would remove the final
+      // effective Superadmin. Session revocation is deferred until after the guard.
+      const usersBeforeImport = db.users.map(user => ({ ...user }));
+      const auditLogsBeforeImport = db.auditLogs.slice();
+      const superadminDemotionCandidates = new Set<string>();
+      const usersToRevokeSessions = new Set<string>();
 
       const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];
       const roleLabels: Record<string, string> = {
@@ -1160,7 +1161,9 @@ async function startServer() {
         const name = String(row.name || '').trim();
         const email = String(row.email || '').trim().toLowerCase();
         const roleRaw = String(row.role || '').trim();
-        const division = String(row.division || '').trim() || 'Umum';
+        const existingUser = db.users.find(u => u.email.toLowerCase().trim() === email);
+        const divisionInput = String(row.division || '').trim();
+        const division = divisionInput || (existingUser ? String(existingUser.division || 'Umum').trim() : 'Umum');
         const department = String(row.department || '').trim() || 'Operasional';
         const phone = String(row.phone || '').trim();
         const jobLevelCode = String(row.job_level_code || '').trim().toUpperCase();
@@ -1172,7 +1175,8 @@ async function startServer() {
         // Unit is an organizational attribute; SC/RPC and PIBC are office locations.
         const unitId = String(row.unit_id || '').trim().toUpperCase();
         const requestedOfficeLocation = String(row.office_location_id || '').trim().toUpperCase();
-        const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : '';
+        const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';
+        const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;
         const officeLocationId = requestedOfficeLocation || inferredOfficeLocation;
 
         if (!name) { errors.push(`Baris ${rowNo}: Nama wajib diisi.`); continue; }
@@ -1181,12 +1185,19 @@ async function startServer() {
           errors.push(`Baris ${rowNo}: Role primer "${roleRaw}" adalah role tambahan, bukan profil utama. Gunakan role profil utama yang valid.`);
           continue;
         }
+        const normalizedDivisionCode = division.toUpperCase();
+        if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode)
+          && (!existingUser || String(existingUser.division || '').trim().toUpperCase() !== normalizedDivisionCode)) {
+          errors.push(`Baris ${rowNo}: "${division}" adalah lokasi kantor legacy, bukan divisi. Isi divisi organisasi yang benar dan gunakan office_location_id untuk lokasi.`);
+          continue;
+        }
         if (seenEmails.has(email)) { errors.push(`Baris ${rowNo}: Email duplikat di dalam berkas (${email}).`); continue; }
         seenEmails.add(email);
         if (jobLevelCode && !(db.jobLevels || []).some(item => item.code === jobLevelCode && item.is_active)) {
           errors.push(`Baris ${rowNo}: Jabatan "${jobLevelCode}" tidak terdaftar/aktif.`); continue;
         }
-        if (unitId && !(db.orgUnits || []).some(item => item.id === unitId && item.is_active)) {
+        if (unitId && (!existingUser || existingUser.unit_id !== unitId)
+          && !(db.orgUnits || []).some(item => item.id === unitId && item.is_active && !LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(item.id || '').trim().toUpperCase()))) {
           errors.push(`Baris ${rowNo}: Unit "${unitId}" tidak terdaftar/aktif.`); continue;
         }
         if (officeLocationId && !(db.officeLocations || []).some(item => item.id === officeLocationId && item.is_active)) {
@@ -1197,18 +1208,21 @@ async function startServer() {
         const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';
         if (requestedRole !== role) {
           const locationNote = ['Supply Chain', 'SC'].includes(requestedRole) ? ' Lokasi RPC diterapkan.' : requestedRole === 'PIBC' ? ' Lokasi PIBC diterapkan.' : '';
-          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil utama; akun disimpan sebagai Karyawan. Tetapkan role fungsi melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
+          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
         }
 
-        const existing = db.users.find(u => u.email.toLowerCase().trim() === email);
+        const existing = existingUser;
         if (existing) {
           // UPDATE profil; perubahan role utama adalah perubahan privilege dan
           // harus membatalkan seluruh sesi lama.
           const previousPrimaryRole = existing.role;
+          if (existing.is_active && previousPrimaryRole === 'Admin GABAH' && role !== 'Admin GABAH') {
+            superadminDemotionCandidates.add(existing.id);
+          }
           existing.name = name;
           existing.role = role as ServerUser['role'];
           if (previousPrimaryRole !== existing.role) {
-            revokeUserSessions(existing.id);
+            usersToRevokeSessions.add(existing.id);
           }
           const existingFunctionLabel = String(existing.role_label || '').trim();
           (existing as any).role_label = existingFunctionLabel
@@ -1267,9 +1281,37 @@ async function startServer() {
         }
       }
 
+      if (superadminDemotionCandidates.size > 0) {
+        let effectiveDemotions = 0;
+        if (isPostgresPersistenceActive()) {
+          const activeCount = await countActiveSuperadminsInDatabase();
+          for (const userId of superadminDemotionCandidates) {
+            if (await isActiveSuperadminInDatabase(userId)) effectiveDemotions++;
+          }
+          if (effectiveDemotions > 0 && activeCount - effectiveDemotions < 1) {
+            db.users.splice(0, db.users.length, ...usersBeforeImport);
+            db.auditLogs.splice(0, db.auditLogs.length, ...auditLogsBeforeImport);
+            return res.status(409).json({ success: false, message: 'Impor dibatalkan: perubahan profil akan menghilangkan Superadmin aktif terakhir. Tetapkan Superadmin pengganti terlebih dahulu.' });
+          }
+        } else {
+          const originalUsersById = new Map(usersBeforeImport.map(user => [user.id, user]));
+          for (const userId of superadminDemotionCandidates) {
+            const originalUser = originalUsersById.get(userId);
+            if (originalUser?.is_active && isSuperadminActor(originalUser)) effectiveDemotions++;
+          }
+          const activeCountAfterImport = db.users.filter(user => user.is_active && isSuperadminActor(user)).length;
+          if (effectiveDemotions > 0 && activeCountAfterImport < 1) {
+            db.users.splice(0, db.users.length, ...usersBeforeImport);
+            db.auditLogs.splice(0, db.auditLogs.length, ...auditLogsBeforeImport);
+            return res.status(409).json({ success: false, message: 'Impor dibatalkan: perubahan profil akan menghilangkan Superadmin aktif terakhir. Tetapkan Superadmin pengganti terlebih dahulu.' });
+          }
+        }
+      }
+
+      for (const userId of usersToRevokeSessions) revokeUserSessions(userId);
+
       if (created > 0 || updated > 0) {
-        await persistDataStore();
-      (req as any).__gabahPersisted = true;
+        if (!(await persistBeforeSuccess(req, res))) return;
         await syncPrimaryRbacRoles(importedUsers.map(user => ({ id: user.id, role: user.role })));
         await refreshRbacPolicy();
       }
@@ -1284,6 +1326,7 @@ async function startServer() {
           warnings: warnings.slice(0, 50),
           users: importedUsers.map(u => sanitizeUser(u, { includeTelegramChatId: true })),
         },
+      });
       });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -1339,6 +1382,11 @@ async function startServer() {
       const normalizedName = name === undefined ? undefined : name.trim();
       const normalizedEmail = email === undefined ? undefined : email.trim().toLowerCase();
       const normalizedDivision = division === undefined ? undefined : division.trim();
+      if (normalizedDivision !== undefined
+        && normalizedDivision.toUpperCase() !== String(targetUser.division || '').trim().toUpperCase()
+        && LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivision.toUpperCase())) {
+        return res.status(400).json({ success: false, message: 'SC/RPC dan PIBC adalah lokasi kantor, bukan divisi. Gunakan master lokasi kantor.' });
+      }
       const normalizedDepartment = department === undefined ? undefined : department.trim();
       const normalizedPhone = phone === undefined ? undefined : phone.trim();
       const normalizedTelegramChatId = telegram_chat_id === undefined ? undefined : telegram_chat_id.trim();
@@ -1348,12 +1396,12 @@ async function startServer() {
       const primaryRole = role === 'Superadmin' ? 'Admin GABAH' : role;
       const targetIsSuperadmin = isPostgresPersistenceActive()
         ? await isActiveSuperadminInDatabase(targetUser.id)
-        : targetUser.is_active && isRbacSuperadmin(targetUser.id);
-      const wouldDemoteSuperadmin = role !== undefined && primaryRole !== 'Admin GABAH';
+        : targetUser.is_active && isSuperadminActor(targetUser);
+      const wouldDemoteSuperadmin = role !== undefined && primaryRole !== targetUser.role && primaryRole !== 'Admin GABAH';
       const wouldDeactivateSuperadmin = is_active === false;
       const activeSuperadminCount = isPostgresPersistenceActive()
         ? await countActiveSuperadminsInDatabase()
-        : countRbacSuperadmins(db.users.filter(u => u.is_active).map(u => u.id));
+        : db.users.filter(u => u.is_active && isSuperadminActor(u)).length;
       if (targetIsSuperadmin && (wouldDemoteSuperadmin || wouldDeactivateSuperadmin)
         && activeSuperadminCount <= 1) {
         return res.status(409).json({ success: false, message: 'Superadmin aktif terakhir tidak boleh diturunkan atau dinonaktifkan.' });
@@ -1372,7 +1420,7 @@ async function startServer() {
       }
       if (req.body.unit_id !== undefined) {
         const uid = req.body.unit_id ? String(req.body.unit_id).trim() : null;
-        if (uid && !(db.orgUnits || []).some(x => x.id === uid && x.is_active)) {
+        if (uid && uid !== targetUser.unit_id && !(db.orgUnits || []).some(x => x.id === uid && x.is_active && !LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(x.id || '').trim().toUpperCase()))) {
           return res.status(400).json({ success: false, message: `Unit "${uid}" tidak terdaftar atau sedang nonaktif.` });
         }
         orgUnit = uid;
@@ -1419,11 +1467,7 @@ async function startServer() {
           'Auditor': 'Satuan Pengawas Internal (SPI)',
           'Karyawan': 'Karyawan / Pemohon',
         };
-        const existingFunctionLabel = String(targetUser.role_label || '');
-        const hasFunctionLabel = /humas|sekretariat/i.test(existingFunctionLabel);
-        (targetUser as any).role_label = hasFunctionLabel
-          ? existingFunctionLabel
-          : (roleLabels[primaryRole] || primaryRole);
+        (targetUser as any).role_label = roleLabels[primaryRole] || primaryRole;
       }
       if (normalizedDivision !== undefined) targetUser.division = normalizedDivision;
       if (normalizedDepartment !== undefined) targetUser.department = normalizedDepartment;
@@ -1461,8 +1505,7 @@ async function startServer() {
         targetUser.id
       );
 
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       if (role !== undefined) await syncPrimaryRbacRole(targetUser.id, targetUser.role);
       await refreshRbacPolicy();
 
@@ -1512,23 +1555,23 @@ async function startServer() {
       // operator otherwise leaves an active queue item pointing at a user who
       // can no longer authenticate; deleting a reporter removes their
       // self-service close/reopen path and audit identity from the live roster.
-      const activeTickets = (db.tickets || []).filter(ticket =>
-        (ticket.reporter_id === targetId || ticket.assigned_agent_id === targetId)
-        && String(ticket.status).toLowerCase() !== 'closed'
+      const activeLegacyServiceRecords = (db.tickets || []).filter(record =>
+        (record.reporter_id === targetId || record.assigned_agent_id === targetId)
+        && String(record.status).toLowerCase() !== 'closed'
       );
-      if (activeBorrowerLoans.length > 0 || assignedAssets.length > 0 || activeTickets.length > 0) {
+      if (activeBorrowerLoans.length > 0 || assignedAssets.length > 0 || activeLegacyServiceRecords.length > 0) {
         return res.status(409).json({
           success: false,
-          message: `Akun tidak dapat dihapus: ${activeBorrowerLoans.length} pinjaman aktif, ${assignedAssets.length} aset masih tercatat, dan ${activeTickets.length} tiket belum ditutup terkait pengguna. Selesaikan pinjaman, alihkan aset, dan tutup atau alihkan tiket terlebih dahulu.`,
+          message: `Akun tidak dapat dihapus: ${activeBorrowerLoans.length} pinjaman aktif, ${assignedAssets.length} aset masih tercatat, dan ${activeLegacyServiceRecords.length} referensi riwayat layanan legacy terkait pengguna. Selesaikan pinjaman dan alihkan aset terlebih dahulu.`,
         });
       }
 
       const targetIsSuperadmin = isPostgresPersistenceActive()
         ? await isActiveSuperadminInDatabase(targetId)
-        : targetUser.is_active && isRbacSuperadmin(targetUser.id);
+        : targetUser.is_active && isSuperadminActor(targetUser);
       const activeSuperadminCount = isPostgresPersistenceActive()
         ? await countActiveSuperadminsInDatabase()
-        : countRbacSuperadmins(db.users.filter(u => u.is_active).map(u => u.id));
+        : db.users.filter(u => u.is_active && isSuperadminActor(u)).length;
       if (targetIsSuperadmin && activeSuperadminCount <= 1) {
         return res.status(409).json({ success: false, message: 'Superadmin aktif terakhir tidak boleh dihapus.' });
       }
@@ -1554,8 +1597,7 @@ async function startServer() {
         targetId
       );
 
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       await refreshRbacPolicy();
 
       res.json({
@@ -1603,8 +1645,7 @@ async function startServer() {
         targetUser.id
       );
 
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
 
       res.json({ success: true, data: { temp_password: tempPassword, user_id: targetUser.id } });
     } catch (err: any) {
@@ -1706,8 +1747,7 @@ async function startServer() {
       );
       AssetNumberingEngine.upsertRule(result.rows[0]);
       GabahDomainService.recordAudit('NUMBERING_RULE_CREATED', 'Asset Numbering', `Membuat aturan penomoran ${owner}/${code}; pemisah "${separator}", digit ${digits}.`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: { ...result.rows[0], usage_count: 0 } });
     } catch (err: any) {
       const duplicate = err.code === '23505';
@@ -1778,8 +1818,7 @@ async function startServer() {
       );
       AssetNumberingEngine.upsertRule(updated.rows[0]);
       GabahDomainService.recordAudit('NUMBERING_RULE_UPDATED', 'Asset Numbering', `Memperbarui aturan ${current.owner_division}/${current.asset_code} (terpakai: ${usageCount}); nomor yang telah terbit tidak diubah.`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: { ...updated.rows[0], usage_count: usageCount } });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message || 'Gagal memperbarui aturan penomoran.' });
@@ -1824,8 +1863,7 @@ async function startServer() {
       await queryRbac('DELETE FROM asset_numbering_rules WHERE id = $1', [rule.id]);
       AssetNumberingEngine.removeRule(rule.owner_division, rule.asset_code);
       GabahDomainService.recordAudit('NUMBERING_RULE_DELETED', 'Asset Numbering', `Menghapus aturan ${expected}. Alasan: ${reason}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: { id: rule.id, deleted: true } });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message || 'Gagal menghapus aturan penomoran.' });
@@ -1898,29 +1936,12 @@ async function startServer() {
       const inputEmail = email.trim().toLowerCase();
       const inPrefix = inputEmail.split('@')[0];
 
-      // Robust Enterprise User Resolver with Alias Mapping.
-      // FIX: two-pass resolution — exact email/prefix matches always win over
-      // role aliases, so a person's address (hendra.w@…) can never be captured
-      // by an earlier account that merely shares the same role.
-      const exactUser = db.users.find(u => {
+      // Resolve only the account's actual email or its exact local-part.
+      // Never infer identity from a role name, department, sample persona, or alias.
+      const user = db.users.find(u => {
         const uEmail = u.email.toLowerCase().trim();
         if (uEmail === inputEmail) return true;
-        const uPrefix = uEmail.split('@')[0];
-        return uPrefix === inPrefix;
-      });
-      const user = exactUser ?? db.users.find(u => {
-        // Role-based Alias Matching (fallback only — e.g. `karyawan@`, `it@`, `sc@`)
-        if (u.role === 'Admin GABAH' && ['admin', 'admin.gabah', 'budi.santoso', 'superadmin'].includes(inPrefix)) return true;
-        if (u.role === 'IT' && ['it', 'it.support', 'dani', 'dani.setiawan'].includes(inPrefix)) return true;
-        if (u.role === 'GA' && ['ga', 'ga.officer', 'siti', 'siti.rahmawati'].includes(inPrefix)) return true;
-        if (u.role === 'Sekretaris Direksi' && ['sekdir', 'sekretariat.direksi', 'dewi', 'dewi.anggraini'].includes(inPrefix)) return true;
-        if (u.role === 'Humas' && ['humas', 'rina', 'rina.kartika'].includes(inPrefix)) return true;
-        if (u.role === 'Supply Chain' && ['sc', 'sc.warehouse', 'supplychain', 'agus', 'agus.pratama'].includes(inPrefix)) return true;
-        if (u.role === 'PIBC' && ['pibc', 'pibc.admin', 'pasar', 'bambang', 'bambang.h'].includes(inPrefix)) return true;
-        if (u.role === 'Karyawan' && ['karyawan', 'pegawai', 'hendra', 'hendra.w'].includes(inPrefix)) return true;
-        if (u.role === 'Auditor' && ['auditor', 'spi', 'maya', 'maya.indriani'].includes(inPrefix)) return true;
-
-        return false;
+        return uEmail.split('@')[0] === inPrefix;
       });
 
       // Use the resolved immutable user ID when possible so legacy login aliases
@@ -2092,96 +2113,8 @@ async function startServer() {
     }
   });
 
-  /**
-   * SECURITY (CR-01): role/account switching is a privileged operation.
-   * - Requires an authenticated session (anonymous ⇒ 401).
-   * - Identity comes EXCLUSIVELY from the server-side session token; client
-   *   role / userId / x-user-id can never select or forge the actor.
-   * - Only Admin GABAH may switch into another account or role; every other
-   *   principal receives 403. The "SIM-*" virtual persona mechanism is removed.
-   * - Every successful switch is audit-logged and produces a NEW token
-   *   (session rotation) bound to the real target user.
-   */
-  app.post('/api/auth/switch-role', async (req, res) => {
-    try {
-      let actor: ServerUser;
-      try {
-        actor = getActor(req);
-      } catch {
-        // No valid session — never fall back to db.users[0] or any default admin.
-        return res.status(401).json({
-          success: false,
-          message: 'Autentikasi diperlukan. Role switching memerlukan sesi yang valid.',
-        });
-      }
-
-      if (!isSuperadminActor(actor)) {
-        GabahDomainService.recordAudit(
-          'AUTH_SWITCH_ROLE_DENIED',
-          'Auth',
-          `Percobaan role switch oleh principal tanpa kewenangan: ${actor.name} (${actor.role})`,
-          actor
-        );
-        return res.status(403).json({
-          success: false,
-          message: 'Akses ditolak: Hanya Admin GABAH yang berwenang melakukan alih peran ke akun/peran lain.',
-        });
-      }
-
-      const { userId, role } = req.body || {};
-      if (!userId && !role) {
-        return res.status(400).json({ success: false, message: 'Target alih peran wajib diisi (userId atau role).' });
-      }
-
-      let targetUser = userId
-        ? db.users.find(u => u.id === userId || u.email?.toLowerCase() === String(userId).toLowerCase() || u.name?.toLowerCase() === String(userId).toLowerCase())
-        : null;
-
-      if (!targetUser && role) {
-        targetUser = db.users.find(u => u.role === role);
-      }
-
-      if (!targetUser) {
-        return res.status(404).json({ success: false, message: 'User atau role target tidak ditemukan.' });
-      }
-      if (!targetUser.is_active) {
-        return res.status(403).json({ success: false, message: 'Akun target tidak aktif.' });
-      }
-
-      const currentSession = (req as any).session as ServerSession | undefined;
-      const originalAdminId = currentSession?.original_admin_id || actor.id;
-
-      // Rotate: the previous admin session is revoked; a fresh token is issued
-      // for the target identity (new token per authentication event — CR-03).
-      if (currentSession?.token) {
-        destroySession(currentSession.token);
-      }
-
-      const session = createSession(targetUser.id, req, undefined, originalAdminId);
-
-      GabahDomainService.recordAudit(
-        'AUTH_SWITCH_ROLE',
-        'Auth',
-        `Admin ${actor.name} beralih identitas aktif ke ${targetUser.name} (${targetUser.role})`,
-        actor,
-        targetUser.id
-      );
-
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
-
-      setSessionCookie(res, session.token);
-      res.json({
-        success: true,
-        data: {
-          user: serializeAuthenticatedUser(targetUser),
-          expires_at: session.expires_at,
-        },
-      });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
+  // Account impersonation / role switching is intentionally not exposed in GABAH V2.
+  // Superadmin manages accounts and permissions through Administration; each user authenticates as themselves.
 
   // Master Taxonomy
   // T2B-3: master kategori & aset tetap — respons selalu dinormalkan (kode
@@ -2276,8 +2209,7 @@ async function startServer() {
 
       db.categories.push(newCategory);
       GabahDomainService.recordAudit('CATEGORY_CREATED', 'MasterData', `Menambahkan master kategori ${newCategory.code} - ${newCategory.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
 
       res.status(201).json({ success: true, data: newCategory });
     } catch (err: any) {
@@ -2354,8 +2286,7 @@ async function startServer() {
         `Memperbarui master kategori ${target.code} - ${target.name}${is_active !== undefined ? (target.is_active ? ' (diaktifkan)' : ' (dinonaktifkan)') : ''}`,
         actor,
       );
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: target });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2385,8 +2316,7 @@ async function startServer() {
       }
 
       GabahDomainService.recordAudit('CATEGORY_DELETED', 'MasterData', `Menghapus master kategori ${code}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, message: `Kategori ${code} berhasil dihapus.` });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2426,8 +2356,7 @@ async function startServer() {
       };
       db.locations.push(newLoc);
       GabahDomainService.recordAudit('LOCATION_CREATED', 'MasterData', `Menambahkan master lokasi ${newLoc.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: newLoc });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2468,8 +2397,7 @@ async function startServer() {
       if (body.capacity !== undefined) target.capacity = body.capacity.trim();
 
       GabahDomainService.recordAudit('LOCATION_UPDATED', 'MasterData', `Memperbarui master lokasi ${target.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: target });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2488,8 +2416,7 @@ async function startServer() {
 
       db.locations = db.locations.filter(l => l.id !== req.params.id);
       GabahDomainService.recordAudit('LOCATION_DELETED', 'MasterData', `Menghapus master lokasi ${loc.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, message: `Lokasi ${loc.name} berhasil dihapus.` });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2498,7 +2425,9 @@ async function startServer() {
 
   // Master Organization Divisions API
   app.get('/api/master/divisions', (req, res) => {
-    res.json({ success: true, data: db.divisions || [] });
+    const activeDivisions = (db.divisions || []).filter(d => d.is_active !== false
+      && !LOCATION_ONLY_LEGACY_DIVISION_CODES.has(String(d.code || '').trim().toUpperCase()));
+    res.json({ success: true, data: activeDivisions });
   });
 
   app.post('/api/master/divisions', async (req, res) => {
@@ -2512,6 +2441,9 @@ async function startServer() {
         return res.status(400).json({ success: false, message: 'Kode divisi dan nama divisi wajib diisi.' });
       }
       const normCode = code.trim().toUpperCase();
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normCode)) {
+        return res.status(409).json({ success: false, message: 'Kode SC/RPC dan PIBC adalah lokasi kantor, bukan kode divisi.' });
+      }
       if (!/^[A-Z0-9_-]{2,20}$/.test(normCode)) {
         return res.status(400).json({ success: false, message: 'Kode owner harus 2–20 karakter dan hanya boleh berisi huruf, angka, tanda hubung, atau garis bawah.' });
       }
@@ -2528,8 +2460,7 @@ async function startServer() {
       };
       db.divisions.push(newDiv);
       GabahDomainService.recordAudit('DIVISION_CREATED', 'Organization', `Menambahkan divisi baru ${newDiv.code} - ${newDiv.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: newDiv });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2543,6 +2474,9 @@ async function startServer() {
         return res.status(403).json({ success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang mengubah struktur divisi.' });
       }
       const code = req.params.code.trim().toUpperCase();
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(code)) {
+        return res.status(409).json({ success: false, message: 'Kode SC/RPC dan PIBC adalah lokasi kantor, bukan divisi yang dapat diubah.' });
+      }
       if (!db.divisions) db.divisions = [];
       const div = db.divisions.find(d => d.code.toUpperCase() === code);
       if (!div) return res.status(404).json({ success: false, message: 'Divisi tidak ditemukan.' });
@@ -2553,8 +2487,7 @@ async function startServer() {
       if (Array.isArray(depts)) div.depts = depts;
 
       GabahDomainService.recordAudit('DIVISION_UPDATED', 'Organization', `Memperbarui divisi ${div.code} - ${div.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: div });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2568,6 +2501,9 @@ async function startServer() {
         return res.status(403).json({ success: false, message: 'Akses ditolak: Hanya Super Admin yang berwenang menghapus divisi.' });
       }
       const code = req.params.code.trim().toUpperCase();
+      if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(code)) {
+        return res.status(409).json({ success: false, message: 'Referensi divisi legacy SC/PIBC dipertahankan untuk histori dan tidak boleh dihapus.' });
+      }
       const assetsCount = db.assets.filter(a => String(a.owner_division || '').toUpperCase() === code).length;
       const categoriesCount = (db.categories || []).filter(c => String(c.owner_division || '').toUpperCase() === code).length;
       const usersCount = db.users.filter(u => String(u.division || '').toUpperCase() === code).length;
@@ -2576,14 +2512,14 @@ async function startServer() {
       const contractsCount = (db.contracts || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
       const maintenanceCount = (db.maintenances || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
       const loanCount = (db.loans || []).filter(item => String(item.owner_division || '').toUpperCase() === code).length;
-      // Tickets retain their routing category as a historical business reference.
-      // A division cannot be deleted while tickets still target that queue.
-      const ticketsCount = (db.tickets || []).filter(item => String(item.category || '').trim().toUpperCase() === code).length;
-      const references = assetsCount + categoriesCount + usersCount + unitsCount + vendorsCount + contractsCount + maintenanceCount + loanCount + ticketsCount;
+      // Historical service records may reference an owner domain. Keep that master
+      // record until legacy references are reviewed and safely archived.
+      const legacyServiceReferenceCount = (db.tickets || []).filter(item => String(item.category || '').trim().toUpperCase() === code).length;
+      const references = assetsCount + categoriesCount + usersCount + unitsCount + vendorsCount + contractsCount + maintenanceCount + loanCount + legacyServiceReferenceCount;
       if (references > 0) {
         return res.status(400).json({
           success: false,
-          message: `Tidak dapat menghapus owner "${code}". Referensi: aset (${assetsCount}), kategori (${categoriesCount}), pegawai (${usersCount}), unit (${unitsCount}), vendor (${vendorsCount}), kontrak (${contractsCount}), maintenance (${maintenanceCount}), peminjaman (${loanCount}), tiket (${ticketsCount}).`
+          message: `Tidak dapat menghapus owner "${code}". Referensi: aset (${assetsCount}), kategori (${categoriesCount}), pegawai (${usersCount}), unit (${unitsCount}), vendor (${vendorsCount}), kontrak (${contractsCount}), maintenance (${maintenanceCount}), peminjaman (${loanCount}), referensi legacy (${legacyServiceReferenceCount}).`
         });
       }
 
@@ -2593,8 +2529,7 @@ async function startServer() {
 
       db.divisions = db.divisions.filter(d => d.code.toUpperCase() !== code);
       GabahDomainService.recordAudit('DIVISION_DELETED', 'Organization', `Menghapus struktur divisi ${code} (${div.name})`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, message: `Divisi ${code} berhasil dihapus.` });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 500).json({ success: false, message: err.message });
@@ -2628,8 +2563,7 @@ async function startServer() {
       const level = { code, label, order: Number(req.body.order) || maxOrder + 1, is_active: true };
       db.jobLevels.push(level);
       GabahDomainService.recordAudit('JOB_LEVEL_CREATED', 'Organization', `Menambahkan master jabatan ${level.code} (${level.label})`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: level });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2652,8 +2586,7 @@ async function startServer() {
       if (req.body.order !== undefined) level.order = Number(req.body.order);
       if (req.body.is_active !== undefined) level.is_active = req.body.is_active;
       GabahDomainService.recordAudit('JOB_LEVEL_UPDATED', 'Organization', `Memperbarui master jabatan ${level.code} (${level.label}) — aktif: ${level.is_active}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: level });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2661,7 +2594,8 @@ async function startServer() {
   });
 
   app.get('/api/master/org-units', (req, res) => {
-    res.json({ success: true, data: db.orgUnits || [] });
+    const activeOrgUnits = (db.orgUnits || []).filter(unit => !LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase()));
+    res.json({ success: true, data: activeOrgUnits });
   });
 
   app.post('/api/master/org-units', async (req, res) => {
@@ -2674,7 +2608,7 @@ async function startServer() {
       const requestedDivisionCode = String(req.body.division_code || 'Umum').trim();
       const configuredDivision = (db.divisions || []).find(d => String(d.code || '').trim().toLowerCase() === requestedDivisionCode.toLowerCase());
       if (!name) return res.status(400).json({ success: false, message: 'Nama unit wajib diisi.' });
-      if (!configuredDivision) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar pada Master Divisi.` });
+      if (!configuredDivision || configuredDivision.is_active === false || LOCATION_ONLY_LEGACY_DIVISION_CODES.has(requestedDivisionCode.toUpperCase())) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar/aktif pada Master Divisi.` });
       const divisionCode = String(configuredDivision.code);
       if (!db.orgUnits) db.orgUnits = [];
       if (db.orgUnits.some(u => u.name.toLowerCase() === name.toLowerCase())) {
@@ -2683,8 +2617,7 @@ async function startServer() {
       const unit = { id: `UNIT-${Date.now().toString(36).toUpperCase()}`, name, division_code: divisionCode as any, is_active: true };
       db.orgUnits.push(unit);
       GabahDomainService.recordAudit('ORG_UNIT_CREATED', 'Organization', `Menambahkan master unit ${unit.name} (divisi ${unit.division_code})`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: unit });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2700,6 +2633,9 @@ async function startServer() {
       if (!db.orgUnits) db.orgUnits = [];
       const unit = db.orgUnits.find(u => u.id === req.params.id);
       if (!unit) return res.status(404).json({ success: false, message: 'Unit tidak ditemukan.' });
+      if (LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase())) {
+        return res.status(409).json({ success: false, message: 'Unit legacy yang merepresentasikan lokasi dipertahankan untuk histori dan tidak dapat diaktifkan/diubah.' });
+      }
       if (req.body?.is_active !== undefined && typeof req.body.is_active !== 'boolean') {
         return res.status(400).json({ success: false, message: 'is_active harus berupa boolean true atau false.' });
       }
@@ -2710,7 +2646,7 @@ async function startServer() {
       if (req.body.division_code !== undefined) {
         const requestedDivisionCode = String(req.body.division_code || '').trim();
         const configuredDivision = (db.divisions || []).find(d => String(d.code || '').trim().toLowerCase() === requestedDivisionCode.toLowerCase());
-        if (!configuredDivision) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar pada Master Divisi.` });
+        if (!configuredDivision || configuredDivision.is_active === false || LOCATION_ONLY_LEGACY_DIVISION_CODES.has(requestedDivisionCode.toUpperCase())) return res.status(400).json({ success: false, message: `Divisi "${requestedDivisionCode}" tidak terdaftar/aktif pada Master Divisi.` });
         resolvedDivisionCode = String(configuredDivision.code);
       }
       if (req.body.name !== undefined) {
@@ -2725,8 +2661,7 @@ async function startServer() {
       if (resolvedDivisionCode !== undefined) unit.division_code = resolvedDivisionCode as any;
       if (req.body.is_active !== undefined) unit.is_active = req.body.is_active;
       GabahDomainService.recordAudit('ORG_UNIT_UPDATED', 'Organization', `Memperbarui master unit ${unit.name} — aktif: ${unit.is_active}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: unit });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2752,8 +2687,7 @@ async function startServer() {
       const loc = { id: `OFF-${Date.now().toString(36).toUpperCase()}`, name, is_active: true };
       db.officeLocations.push(loc);
       GabahDomainService.recordAudit('OFFICE_LOCATION_CREATED', 'Organization', `Menambahkan master lokasi kantor ${loc.name}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: loc });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2775,8 +2709,7 @@ async function startServer() {
       if (req.body.name !== undefined) loc.name = String(req.body.name).trim() || loc.name;
       if (req.body.is_active !== undefined) loc.is_active = req.body.is_active;
       GabahDomainService.recordAudit('OFFICE_LOCATION_UPDATED', 'Organization', `Memperbarui master lokasi kantor ${loc.name} — aktif: ${loc.is_active}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: loc });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2814,8 +2747,7 @@ async function startServer() {
       const loc = { id: `ALOC-${Date.now().toString(36).toUpperCase()}`, name, parent_id: parentId, is_active: true };
       db.assetLocations.push(loc);
       GabahDomainService.recordAudit('ASSET_LOCATION_CREATED', 'Assets', `Menambahkan master lokasi fisik aset ${getAssetLocationPath(loc)}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: loc });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2858,8 +2790,7 @@ async function startServer() {
       }
       if (req.body.is_active !== undefined) loc.is_active = req.body.is_active;
       GabahDomainService.recordAudit('ASSET_LOCATION_UPDATED', 'Assets', `Memperbarui master lokasi fisik aset ${getAssetLocationPath(loc)} — aktif: ${loc.is_active}`, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: loc });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -2964,7 +2895,9 @@ async function startServer() {
 
       const VALID_CONDITIONS = ['new', 'good', 'fair', 'poor', 'broken', 'excellent', 'damaged'];
       const VALID_ASSET_STATUSES = ['active', 'assigned', 'available', 'reserved', 'in_repair', 'damaged', 'cannibalized', 'pending_disposal', 'pending_auction', 'auctioned', 'disposed', 'lost', 'inactive', 'in_use', 'loaned', 'maintenance'];
-      const VALID_DIVISIONS = (db.divisions || []).map(d => String(d.code).trim().toUpperCase());
+      const VALID_DIVISIONS = (db.divisions || []).filter(d => d.is_active !== false
+        && !LOCATION_ONLY_LEGACY_DIVISION_CODES.has(String(d.code || '').trim().toUpperCase()))
+        .map(d => String(d.code).trim().toUpperCase());
       // CR-06: allowlist identik dengan PATCH /api/assets/:id
       const UPDATE_FIELDS = ['name', 'brand', 'model', 'serial_number', 'specifications', 'location', 'condition', 'notes', 'is_loanable', 'corporate_asset_number'];
 
@@ -3401,9 +3334,8 @@ async function startServer() {
     // with every explicit dynamic role scope. Do not re-filter by legacy
     // primary-role labels here: that would hide scoped assets from employees
     // who hold additional operational roles.
-    const employeeBaselineRoles = ['Karyawan', 'Sekretaris Direksi', 'Humas', 'Supply Chain', 'PIBC'];
-    const isEmployeeBaseline = employeeBaselineRoles.includes(actor.role)
-      && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga');
+    const isEmployeeBaseline = actor.role === 'Karyawan'
+      && !isSuperadminActor(actor) && !isAuditorActor(actor);
     const scopedAssets = GabahDomainService.getScopedAssets(actor);
     // Employee baseline may see unassigned loanable assets in the asset catalogue
     // to request a loan, but that catalogue visibility must not expose their
@@ -3437,9 +3369,7 @@ async function startServer() {
       ? db.loans
       : db.loans.filter(loan =>
           loan.borrower_id === actor.id
-          || (isPostgresPersistenceActive()
-            ? hasRbacScope(String(actor.id), 'division', loan.owner_division, 'loans')
-            : hasApplicationRole(actor, String(loan.owner_division || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')))
+          || hasActorRbacScope(actor, 'division', loan.owner_division, 'loans')
         );
 
     // Return server-authoritative action capabilities with each visible loan.
@@ -3488,8 +3418,7 @@ async function startServer() {
             ...req.body,
             asset_ids: normalizedAssetIds,
           }, actor);
-          await persistDataStore();
-      (req as any).__gabahPersisted = true;
+          if (!(await persistBeforeSuccess(req, res))) return;
           return res.status(201).json({
             success: true,
             data: createdLoans[0],
@@ -3610,410 +3539,7 @@ async function startServer() {
     }
   });
 
-  // Helpdesk Tickets
-  app.get('/api/tickets', (req, res) => {
-    if (!requireRbacPermission(req, res, 'tickets.read')) return;
-    const actor = getActor(req);
-    const isReporter = (ticket: any) => ticket.reporter_id === actor.id;
-    const canReadTicketOwner = (owner: string) =>
-      isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', owner, 'tickets')
-        : hasApplicationRole(actor, owner.toLowerCase());
-    const canReadTicketUnit = (unitId?: string) =>
-      Boolean(unitId && isPostgresPersistenceActive()
-        && hasRbacScope(String(actor.id), 'unit', unitId, 'tickets'));
-    const withAllowedActions = (ticket: any) => {
-      const hasTicketUpdatePermission = !isPostgresPersistenceActive()
-        || hasRbacPermission(String(actor.id), 'tickets.update');
-      const isOperationalHandler = hasTicketUpdatePermission && (
-        isSuperadminActor(actor)
-        || ticket.assigned_agent_id === actor.id
-        || canReadTicketOwner(String(ticket.category))
-        || canReadTicketUnit(ticket.assigned_unit_id)
-      );
-      const isReporterOfTicket = isReporter(ticket);
-      const canMutate = !isReadOnlyActor(actor);
-      return {
-        ...ticket,
-        allowed_actions: {
-          start: canMutate && isOperationalHandler && ['open', 'assigned', 'pending_vendor'].includes(String(ticket.status)),
-          wait_vendor: canMutate && isOperationalHandler && ticket.status === 'in_progress',
-          resolve: canMutate && isOperationalHandler && ticket.status === 'in_progress',
-          close: canMutate && (isOperationalHandler || isReporterOfTicket) && ticket.status === 'resolved',
-          reopen: canMutate && (isOperationalHandler || isReporterOfTicket) && ticket.status === 'closed',
-        },
-      };
-    };
-
-    if (isSuperadminActor(actor) || isAuditorActor(actor)) {
-      return res.json({ success: true, data: db.tickets.map(withAllowedActions) });
-    }
-    const data = db.tickets.filter(ticket =>
-      isReporter(ticket)
-      || ticket.assigned_agent_id === actor.id
-      || canReadTicketOwner(String(ticket.category))
-      || canReadTicketUnit(ticket.assigned_unit_id)
-    ).map(withAllowedActions);
-    return res.json({ success: true, data });
-  });
-
-  // Manual assignment is permission + object-scope driven. Job titles and
-  // display labels never qualify an operator for a ticket queue.
-  const canManageTicketAssignment = (ticket: any, actor: ServerUser): boolean => {
-    if (isReadOnlyActor(actor)) return false;
-    if (isSuperadminActor(actor)) return true;
-    if (isPostgresPersistenceActive()) {
-      return hasRbacPermission(String(actor.id), 'tickets.assign')
-        && (hasRbacScope(String(actor.id), 'division', String(ticket.category), 'tickets')
-          || Boolean(ticket.assigned_unit_id && hasRbacScope(String(actor.id), 'unit', String(ticket.assigned_unit_id), 'tickets')));
-    }
-    return actor.role === ticket.category || hasApplicationRole(actor, String(ticket.category || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-  };
-
-  const getEligibleTicketAssignees = (ticket: any): ServerUser[] => db.users.filter(user => {
-    if (user.is_active === false || isReadOnlyActor(user) || isSuperadminActor(user)) return false;
-    if (!isPostgresPersistenceActive()) return user.role === ticket.category || hasApplicationRole(user, String(ticket.category || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-    if (!hasRbacPermission(String(user.id), 'tickets.update')) return false;
-    if (ticket.assigned_unit_id) {
-      return hasRbacScope(String(user.id), 'unit', String(ticket.assigned_unit_id), 'tickets');
-    }
-    return hasRbacScope(String(user.id), 'division', String(ticket.category), 'tickets');
-  });
-
-  app.get('/api/tickets/:id/assignees', (req, res) => {
-    if (!requireRbacPermission(req, res, 'tickets.assign')) return;
-    const actor = getActor(req);
-    const ticket = db.tickets.find(item => item.id === req.params.id);
-    if (!ticket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan.' });
-    if (!canManageTicketAssignment(ticket, actor)) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: Anda tidak memiliki kewenangan penugasan pada tiket ini.' });
-    }
-    const data = getEligibleTicketAssignees(ticket).map(user => ({
-      id: user.id,
-      name: user.name,
-      department: user.department,
-    }));
-    return res.json({ success: true, data });
-  });
-
-  app.patch('/api/tickets/:id/assignment', async (req, res) => {
-    try {
-      if (!requireRbacPermission(req, res, 'tickets.assign')) return;
-      const actor = getActor(req);
-      if (isReadOnlyActor(actor)) {
-        return res.status(403).json({ success: false, message: 'Akun ini memiliki kebijakan read-only.' });
-      }
-      const ticket = db.tickets.find(item => item.id === req.params.id);
-      if (!ticket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan.' });
-      if (!canManageTicketAssignment(ticket, actor)) {
-        return res.status(403).json({ success: false, message: 'Akses ditolak: tiket di luar cakupan penugasan Anda.' });
-      }
-      if (!['open', 'assigned'].includes(String(ticket.status))) {
-        return res.status(409).json({ success: false, message: 'Penugasan hanya dapat diubah sebelum pekerjaan dimulai.' });
-      }
-      const ticketBefore = structuredClone(ticket);
-      const notificationIdsBefore = new Set(db.notifications.map(item => item.id));
-      const auditIdsBefore = new Set(db.auditLogs.map(item => item.id));
-      const previousAssignedAgentId = ticket.assigned_agent_id;
-      const assigneeId = req.body?.assigned_agent_id;
-      if (assigneeId !== null && (typeof assigneeId !== 'string' || !assigneeId.trim())) {
-        return res.status(400).json({ success: false, message: 'ID petugas tidak valid.' });
-      }
-      if (assigneeId === null) {
-        ticket.assigned_agent_id = undefined;
-        ticket.assigned_agent_name = undefined;
-        ticket.status = 'open';
-      } else {
-        const eligible = getEligibleTicketAssignees(ticket);
-        const assignee = eligible.find(user => user.id === assigneeId.trim());
-        if (!assignee) {
-          return res.status(400).json({ success: false, message: 'Petugas tidak aktif atau tidak memiliki permission dan cakupan antrean tiket ini.' });
-        }
-        ticket.assigned_agent_id = assignee.id;
-        ticket.assigned_agent_name = assignee.name;
-        ticket.status = 'assigned';
-      }
-      ticket.updated_at = new Date().toISOString();
-      GabahDomainService.recordAudit(
-        'TICKET_ASSIGNMENT_UPDATED',
-        'Tickets',
-        ticket.assigned_agent_id
-          ? `Menugaskan tiket ${ticket.ticket_number} kepada ${ticket.assigned_agent_name}.`
-          : `Melepas penugasan tiket ${ticket.ticket_number}.`,
-        actor,
-        ticket.id,
-        false,
-      );
-      if (ticket.assigned_agent_id && ticket.assigned_agent_id !== previousAssignedAgentId) {
-        GabahDomainService.notify({
-          recipient_user_id: ticket.assigned_agent_id,
-          title: `Tiket Ditugaskan: ${ticket.ticket_number}`,
-          message: `Anda ditugaskan menangani tiket "${ticket.title}" dengan prioritas ${String(ticket.priority).toUpperCase()}.`,
-          severity: ticket.priority === 'urgent' ? 'critical' : ticket.priority === 'high' ? 'action_required' : 'info',
-          category: 'sla',
-          link_type: 'ticket',
-          link_id: ticket.id,
-        });
-      }
-      const ticketAfter = structuredClone(ticket);
-      const createdNotificationIds = new Set(db.notifications.filter(item => !notificationIdsBefore.has(item.id)).map(item => item.id));
-      const createdAuditIds = new Set(db.auditLogs.filter(item => !auditIdsBefore.has(item.id)).map(item => item.id));
-      if (!(await persistBeforeSuccess(req, res))) {
-        if (JSON.stringify(ticket) === JSON.stringify(ticketAfter)) {
-          for (const key of Object.keys(ticket)) {
-            if (!Object.prototype.hasOwnProperty.call(ticketBefore, key)) delete (ticket as any)[key];
-          }
-          Object.assign(ticket, ticketBefore);
-        }
-        db.notifications.splice(0, db.notifications.length, ...db.notifications.filter(item => !createdNotificationIds.has(item.id)));
-        db.auditLogs.splice(0, db.auditLogs.length, ...db.auditLogs.filter(item => !createdAuditIds.has(item.id)));
-        return;
-      }
-      return res.json({ success: true, data: ticket });
-    } catch (error: any) {
-      return res.status(typeof error?.statusCode === 'number' ? error.statusCode : 400)
-        .json({ success: false, message: error?.message || 'Penugasan tiket gagal diperbarui.' });
-    }
-  });
-
-  // Ticket discussion is stored in the normalized PostgreSQL ticket_comments table.
-  // Access follows the same per-ticket reporter / assignee / owner-division / unit boundary
-  // as the ticket queue. No client-supplied user identity is trusted.
-  const canAccessTicketRecord = (ticket: any, actor: ServerUser): boolean => {
-    if (isSuperadminActor(actor) || isAuditorActor(actor)) return true;
-    if (ticket.reporter_id === actor.id || ticket.assigned_agent_id === actor.id) return true;
-    if (isPostgresPersistenceActive()) {
-      return hasRbacScope(String(actor.id), 'division', String(ticket.category), 'tickets')
-        || Boolean(ticket.assigned_unit_id && hasRbacScope(String(actor.id), 'unit', String(ticket.assigned_unit_id), 'tickets'));
-    }
-    return actor.role === ticket.category || hasApplicationRole(actor, String(ticket.category || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-  };
-
-  app.get('/api/tickets/:id/comments', async (req, res) => {
-    if (!requireRbacPermission(req, res, 'tickets.read')) return;
-    try {
-      const actor = getActor(req);
-      const ticket = db.tickets.find(item => item.id === req.params.id);
-      if (!ticket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan.' });
-      if (!canAccessTicketRecord(ticket, actor)) {
-        return res.status(403).json({ success: false, message: 'Akses ditolak: tiket di luar cakupan Anda.' });
-      }
-      if (!isPostgresPersistenceActive()) {
-        return res.status(503).json({ success: false, code: 'TICKET_COMMENTS_REQUIRE_POSTGRES', message: 'Diskusi tiket memerlukan penyimpanan PostgreSQL aktif.' });
-      }
-      const result = await queryRbac(
-        `SELECT c.id, c.ticket_id, c.user_id, u.name AS user_name, c.body, c.created_at
-         FROM ticket_comments c
-         INNER JOIN users u ON u.id = c.user_id
-         WHERE c.ticket_id = $1
-         ORDER BY c.created_at ASC, c.id ASC`,
-        [ticket.id],
-      );
-      return res.json({ success: true, data: result.rows });
-    } catch (error: any) {
-      return res.status(503).json({ success: false, code: 'TICKET_COMMENTS_UNAVAILABLE', message: 'Komentar tiket belum dapat dibaca.' });
-    }
-  });
-
-  app.post('/api/tickets/:id/comments', async (req, res) => {
-    if (!requireRbacPermission(req, res, 'tickets.read')) return;
-    try {
-      const actor = getActor(req);
-      if (isReadOnlyActor(actor)) {
-        return res.status(403).json({ success: false, message: 'Akun ini memiliki kebijakan read-only.' });
-      }
-      const ticket = db.tickets.find(item => item.id === req.params.id);
-      if (!ticket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan.' });
-      if (!canAccessTicketRecord(ticket, actor)) {
-        return res.status(403).json({ success: false, message: 'Akses ditolak: tiket di luar cakupan Anda.' });
-      }
-      const isReporter = ticket.reporter_id === actor.id;
-      const hasUpdate = !isPostgresPersistenceActive() || hasRbacPermission(String(actor.id), 'tickets.update');
-      const canCommentAsHandler = hasUpdate && (
-        isSuperadminActor(actor)
-        || ticket.assigned_agent_id === actor.id
-        || (isPostgresPersistenceActive()
-          && (hasRbacScope(String(actor.id), 'division', String(ticket.category), 'tickets')
-            || Boolean(ticket.assigned_unit_id && hasRbacScope(String(actor.id), 'unit', String(ticket.assigned_unit_id), 'tickets'))))
-        || (!isPostgresPersistenceActive() && (actor.role === ticket.category || hasApplicationRole(actor, String(ticket.category || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'))))
-      );
-      if (!isReporter && !canCommentAsHandler) {
-        return res.status(403).json({ success: false, message: 'Hanya pelapor atau petugas berwenang yang dapat menambahkan komentar.' });
-      }
-      const body = req.body?.body;
-      if (typeof body !== 'string' || !body.trim() || body.trim().length > 4000) {
-        return res.status(400).json({ success: false, message: 'Komentar wajib diisi dan maksimal 4.000 karakter.' });
-      }
-      if (!isPostgresPersistenceActive()) {
-        return res.status(503).json({ success: false, code: 'TICKET_COMMENTS_REQUIRE_POSTGRES', message: 'Diskusi tiket memerlukan penyimpanan PostgreSQL aktif.' });
-      }
-      const saved = await withRbacTransaction(async client => {
-        const result = await client.query(
-          `INSERT INTO ticket_comments (ticket_id, user_id, body)
-           VALUES ($1, $2, $3)
-           RETURNING id, ticket_id, user_id, body, created_at`,
-          [ticket.id, actor.id, body.trim()],
-        );
-        return result.rows[0];
-      });
-      // The comment transaction is already committed; prevent the global JSON persistence gate from writing a second, unrelated snapshot.
-      (req as any).__gabahPersisted = true;
-      return res.status(201).json({ success: true, data: { ...saved, user_name: actor.name } });
-    } catch (error: any) {
-      return res.status(503).json({ success: false, code: 'TICKET_COMMENT_SAVE_FAILED', message: 'Komentar belum dapat disimpan.' });
-    }
-  });
-
-  app.post('/api/tickets', async (req, res) => {
-    try {
-      const requestedCategory = String(req.body?.category || '').trim().toUpperCase();
-      const createPermission = requestedCategory === 'ME' ? 'tickets.create.me' : 'tickets.create';
-      if (!requireRbacPermission(req, res, createPermission)) return;
-      const actor = getActor(req);
-      const notificationIdsBefore = new Set(db.notifications.map(item => item.id));
-      const auditIdsBefore = new Set(db.auditLogs.map(item => item.id));
-      const newTicket = GabahDomainService.createTicket(req.body, actor, false);
-      const createdNotificationIds = new Set(db.notifications.filter(item => !notificationIdsBefore.has(item.id)).map(item => item.id));
-      const createdAuditIds = new Set(db.auditLogs.filter(item => !auditIdsBefore.has(item.id)).map(item => item.id));
-      if (!(await persistBeforeSuccess(req, res))) {
-        db.tickets.splice(0, db.tickets.length, ...db.tickets.filter(item => item.id !== newTicket.id));
-        db.notifications.splice(0, db.notifications.length, ...db.notifications.filter(item => !createdNotificationIds.has(item.id)));
-        db.auditLogs.splice(0, db.auditLogs.length, ...db.auditLogs.filter(item => !createdAuditIds.has(item.id)));
-        return;
-      }
-      res.status(201).json({ success: true, data: newTicket });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  // SECURITY (CR-06): authoritative ticket status state machine.
-  // open → in_progress → resolved → closed; open/reopened work may be
-  // assigned. Arbitrary status strings and skipped transitions are rejected.
-  const TICKET_TRANSITIONS: Record<string, string[]> = {
-    // Work must enter the active queue before an operator can resolve it;
-    // closing is reserved for an already-resolved ticket (reporter or handler).
-    open: ['in_progress'],
-    assigned: ['in_progress'],
-    in_progress: ['pending_vendor', 'resolved', 'open'],
-    pending_vendor: ['in_progress'],
-    resolved: ['closed', 'open'],
-    closed: ['open'],
-  };
-
-  app.patch('/api/tickets/:id/status', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'tickets.read')) return;
-    const actor = getActor(req);
-      if (isReadOnlyActor(actor)) {
-        return res.status(403).json({ success: false, message: 'Akses ditolak: akun ini memiliki kebijakan read-only.' });
-      }
-      const ticket = db.tickets.find(t => t.id === req.params.id);
-      if (!ticket) return res.status(404).json({ success: false, message: 'Tiket tidak ditemukan' });
-
-      // A broad tickets.update permission is not sufficient to mutate every
-      // ticket. Match the same object-level boundary used by the ticket list.
-      const isReporter = ticket.reporter_id === actor.id;
-      const canReadTicketOwner = isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', String(ticket.category), 'tickets')
-        : (actor.role === ticket.category || hasApplicationRole(actor, String(ticket.category || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')));
-      const canReadTicketUnit = Boolean(ticket.assigned_unit_id && isPostgresPersistenceActive()
-        && hasRbacScope(String(actor.id), 'unit', ticket.assigned_unit_id, 'tickets'));
-      const hasTicketUpdatePermission = !isPostgresPersistenceActive()
-        || hasRbacPermission(String(actor.id), 'tickets.update');
-      const isOperationalTicketHandler = hasTicketUpdatePermission && (
-        isSuperadminActor(actor)
-        || ticket.assigned_agent_id === actor.id
-        || canReadTicketOwner
-        || canReadTicketUnit
-      );
-      const canUpdateTicket = isOperationalTicketHandler || isReporter;
-      if (!canUpdateTicket) {
-        return res.status(403).json({
-          success: false,
-          message: 'Akses ditolak: tiket ini bukan milik Anda dan tidak termasuk cakupan penugasan/divisi Anda.',
-        });
-      }
-
-      const { status, resolutionNotes } = req.body || {};
-      if (resolutionNotes !== undefined
-        && (typeof resolutionNotes !== 'string' || resolutionNotes.length > 4000)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Catatan penyelesaian harus berupa teks maksimal 4000 karakter.',
-        });
-      }
-      const currentStatus = String(ticket.status);
-      const nextStatus = String(status || '');
-
-      if (!nextStatus) {
-        return res.status(400).json({ success: false, message: 'Status tujuan wajib diisi.' });
-      }
-      const allowed = TICKET_TRANSITIONS[currentStatus] || [];
-      if (!isOperationalTicketHandler) {
-        // Pelapor boleh mengonfirmasi penyelesaian atau membuka kembali tiket
-        // yang sudah ditutup, tetapi tidak boleh mengubah tiket menjadi selesai
-        // atau mengelola progres operasional petugas.
-        const reporterTransitions: Record<string, string[]> = {
-          resolved: ['closed'],
-          closed: ['open'],
-        };
-        const reporterAllowed = reporterTransitions[currentStatus] || [];
-        if (!reporterAllowed.includes(nextStatus)) {
-          return res.status(403).json({
-            success: false,
-            message: 'Pelapor hanya dapat menutup tiket yang sudah selesai atau membuka kembali tiket yang telah ditutup.',
-          });
-        }
-      }
-
-      if (!allowed.includes(nextStatus)) {
-        return res.status(400).json({
-          success: false,
-          message: `Transisi status tiket tidak valid: '${currentStatus}' → '${nextStatus}'. Transisi diizinkan: ${allowed.join(', ') || '(tidak ada)'}.`,
-        });
-      }
-
-      // Snapshot after authorization and transition validation, before mutation.
-      const ticketBefore = structuredClone(ticket);
-      const auditIdsBefore = new Set(db.auditLogs.map(item => item.id));
-      // Object-level authorization already enforced by middleware for scoped
-      // roles; Admin GABAH handles everything.
-      ticket.status = nextStatus as any;
-      if (resolutionNotes !== undefined) ticket.resolution_notes = resolutionNotes.trim();
-      if (nextStatus === 'resolved' || nextStatus === 'closed') {
-        ticket.resolved_at = new Date().toISOString();
-      } else {
-        // Preserve a completion timestamp for both terminal work states;
-        // clear it only when the ticket is reopened or returned to progress.
-        ticket.resolved_at = undefined as any;
-      }
-      ticket.updated_at = new Date().toISOString();
-
-      GabahDomainService.recordAudit('TICKET_STATUS_UPDATED', 'Tickets', `Mengubah status tiket ${ticket.ticket_number} dari ${currentStatus} menjadi ${nextStatus}`, actor, ticket.id, false);
-      const ticketAfter = structuredClone(ticket);
-      const createdAuditIds = new Set(db.auditLogs.filter(item => !auditIdsBefore.has(item.id)).map(item => item.id));
-      if (!(await persistBeforeSuccess(req, res))) {
-        if (JSON.stringify(ticket) === JSON.stringify(ticketAfter)) {
-          for (const key of Object.keys(ticket)) {
-            if (!Object.prototype.hasOwnProperty.call(ticketBefore, key)) delete (ticket as any)[key];
-          }
-          Object.assign(ticket, ticketBefore);
-        }
-        db.auditLogs.splice(0, db.auditLogs.length, ...db.auditLogs.filter(item => !createdAuditIds.has(item.id)));
-        return;
-      }
-
-      res.json({ success: true, data: ticket });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  // Server-side maintenance lifecycle: valid enum values alone are not enough.
-  // New schedules begin scheduled; operational completion must follow work start.
-  const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
+const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     scheduled: ['in_progress', 'overdue', 'cancelled'],
     overdue: ['in_progress', 'cancelled'],
     in_progress: ['completed', 'cancelled'],
@@ -4060,8 +3586,7 @@ async function startServer() {
       const dynamicallyScopedScheduleIds = new Set(
         filterMaintenanceSchedulesByDynamicScopes(db.maintenances, actor).map(schedule => schedule.id)
       );
-      const employeeBaselineRoles = ['Karyawan', 'Sekretaris Direksi', 'Humas', 'Supply Chain', 'PIBC'];
-      const personalAssetIds = new Set(employeeBaselineRoles.includes(actor.role)
+      const personalAssetIds = new Set(actor.role === 'Karyawan'
         ? db.assets.filter(asset => asset.assigned_to?.id === actor.id).map(asset => asset.id)
         : []);
       const filtered = db.maintenances.filter(schedule =>
@@ -4070,21 +3595,12 @@ async function startServer() {
       return res.json({ success: true, data: filtered });
     }
 
-    // File-store compatibility must honor the secondary operational roles
-    // carried by canonical Karyawan profiles. IT and GA maintenance queues are
-    // restricted to their owner domains; ordinary employees see assigned assets only.
-    const canReadItMaintenance = hasApplicationRole(actor, 'it');
-    const canReadGaMaintenance = hasApplicationRole(actor, 'ga');
-    const hasOperationalMaintenanceRole = canReadItMaintenance || canReadGaMaintenance;
-    const employeeBaseline = !hasOperationalMaintenanceRole
-      && ['Karyawan', 'Sekretaris Direksi', 'Humas', 'Supply Chain', 'PIBC'].includes(actor.role);
+    // File-store has no authoritative owner-scope catalogue. Fail closed for
+    // operational queues; employees retain only maintenance records for assets
+    // assigned directly to them. PostgreSQL handles all configurable scopes.
+    const employeeBaseline = actor.role === 'Karyawan';
     const visibleAssetIds = new Set(GabahDomainService.getScopedAssets(actor)
-      .filter(asset => {
-        const owner = String(asset.owner_division || '').trim().toUpperCase();
-        if (canReadItMaintenance && owner === 'IT') return true;
-        if (canReadGaMaintenance && owner === 'GA') return true;
-        return employeeBaseline && asset.assigned_to?.id === actor.id;
-      })
+      .filter(asset => employeeBaseline && asset.assigned_to?.id === actor.id)
       .map(asset => asset.id));
     const filtered = db.maintenances.filter(item => visibleAssetIds.has(item.asset_id));
     return res.json({ success: true, data: filtered });
@@ -4116,14 +3632,7 @@ async function startServer() {
 
   app.post('/api/maintenances', async (req, res) => {
     const actor = getActor(req);
-    // RBAC: mode file-store mempertahankan allowlist legacy (Admin GABAH / IT /
-    // GA) secara eksplisit; mode PostgreSQL beralih ke permission dinamis
-    // `maintenances.create` (Stage 13F, seed 020 mirror daftar yang sama).
-    if (isPostgresPersistenceActive()) {
-      if (!requireRbacPermission(req, res, 'maintenances.create')) return;
-    } else if (!isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang mengelola jadwal servis.' });
-    }
+    if (!requireRbacPermission(req, res, 'maintenances.create')) return;
     const validationError = validateMaintenanceInput(req.body);
     if (validationError) return res.status(400).json({ success: false, message: validationError });
     if (req.body?.status !== undefined && req.body.status !== 'scheduled') {
@@ -4179,13 +3688,7 @@ async function startServer() {
 
   app.patch('/api/maintenances/:id', async (req, res) => {
     const actor = getActor(req);
-    // RBAC: file-store mempertahankan allowlist legacy; PostgreSQL beralih ke
-    // permission dinamis `maintenances.update` (Stage 13F, seed 020 mirror).
-    if (isPostgresPersistenceActive()) {
-      if (!requireRbacPermission(req, res, 'maintenances.update')) return;
-    } else if (!isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang mengubah jadwal servis.' });
-    }
+    if (!requireRbacPermission(req, res, 'maintenances.update')) return;
     const schedule = db.maintenances.find(m => m.id === req.params.id);
     if (!schedule) return res.status(404).json({ success: false, message: 'Jadwal servis tidak ditemukan' });
 
@@ -4265,7 +3768,7 @@ async function startServer() {
       if (!owner) return false;
       return isPostgresPersistenceActive()
         ? hasRbacScope(String(actor.id), 'division', owner, 'vendors')
-        : hasApplicationRole(actor, owner.toLowerCase());
+        : false;
     });
     return res.json({ success: true, data: data.map(v => ({ ...v, active_contracts_count: getActiveVendorContractCount(v.name) })) });
   });
@@ -4273,9 +3776,6 @@ async function startServer() {
   app.post('/api/vendors', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'vendors.create')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang dapat mengelola vendor.' });
-    }
     const requestedCategory = String(req.body?.category || '').trim();
     if (!requestedCategory || requestedCategory.includes('\u0000') || Array.from(requestedCategory).length > 80) {
       return res.status(400).json({ success: false, message: 'Kategori vendor wajib diisi (maksimal 80 karakter).' });
@@ -4289,8 +3789,7 @@ async function startServer() {
     }
     const requestedOwner = String(ownerMaster.code).trim().toUpperCase();
     const canManageRequestedOwner = isSuperadminActor(actor) || (isPostgresPersistenceActive()
-      ? hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors')
-      : (actor.role === requestedOwner || hasApplicationRole(actor, requestedOwner.toLowerCase().replace(/[^a-z0-9]+/g, '_'))));
+      && hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors'));
     if (!canManageRequestedOwner) {
       return res.status(403).json({ success: false, message: 'Akses ditolak: scope pengguna tidak mencakup domain vendor yang dipilih.' });
     }
@@ -4339,9 +3838,6 @@ async function startServer() {
   app.patch('/api/vendors/:id', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'vendors.update')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang dapat mengelola vendor.' });
-    }
     const existingVendor = db.vendors.find(v => v.id === req.params.id);
     if (!existingVendor) return res.status(404).json({ success: false, message: 'Vendor tidak ditemukan.' });
     const existingOwner = String(existingVendor.owner_division || '').trim().toUpperCase();
@@ -4389,11 +3885,9 @@ async function startServer() {
       return res.status(400).json({ success: false, message: 'Rating vendor harus berada pada rentang 1 sampai 5.' });
     }
     const canManageExisting = isSuperadminActor(actor) || (isPostgresPersistenceActive()
-      ? hasRbacScope(String(actor.id), 'division', existingOwner, 'vendors')
-      : (actor.role === existingOwner || hasApplicationRole(actor, existingOwner.toLowerCase().replace(/[^a-z0-9]+/g, '_'))));
+      && hasRbacScope(String(actor.id), 'division', existingOwner, 'vendors'));
     const canManageRequested = isSuperadminActor(actor) || (isPostgresPersistenceActive()
-      ? hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors')
-      : (actor.role === requestedOwner || hasApplicationRole(actor, requestedOwner.toLowerCase().replace(/[^a-z0-9]+/g, '_'))));
+      && hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors'));
     if (!canManageExisting || !canManageRequested) {
       return res.status(403).json({ success: false, message: 'Akses ditolak: scope pengguna tidak mencakup domain vendor ini.' });
     }
@@ -4425,9 +3919,6 @@ async function startServer() {
   app.post('/api/knowledge', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'knowledge.create')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang menulis artikel panduan.' });
-    }
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
     const content = typeof req.body.content === 'string' ? req.body.content : '';
     if (!title || !content) {
@@ -4453,9 +3944,6 @@ async function startServer() {
   app.patch('/api/knowledge/:id', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'knowledge.update')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang mengubah artikel.' });
-    }
     const article = db.knowledgeArticles.find(a => a.id === req.params.id);
     if (!article) return res.status(404).json({ success: false, message: 'Artikel tidak ditemukan' });
     // SECURITY (CR-06): explicit allowlist — view_count/helpful_votes only via dedicated endpoints.
@@ -4489,14 +3977,12 @@ async function startServer() {
 
   // Notifications
   const isNotificationRecipient = (actor: ServerUser, notification: any): boolean => {
+    // Historical ticket/SLA notifications are retained in storage but are not part of V2.
+    if (notification.link_type === 'ticket') return false;
     if (isSuperadminActor(actor)) return true;
     // Explicit user recipient takes precedence over role/division fallbacks.
     if (notification.recipient_user_id) return notification.recipient_user_id === actor.id;
-    if (notification.recipient_unit_id) {
-      return isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'unit', notification.recipient_unit_id, 'tickets')
-        : notification.recipient_unit_id === 'UNIT-PIBC-ME' && hasApplicationRole(actor, 'me');
-    }
+    if (notification.recipient_unit_id) return false;
     // A user may hold additional RBAC roles beyond the primary profile role.
     if (notification.recipient_role) {
       return hasApplicationRole(actor, notificationRoleKey(notification.recipient_role));
@@ -4509,9 +3995,8 @@ async function startServer() {
     
     if (!requireRbacPermission(req, res, 'notifications.read')) return;
     const actor = getActor(req);
-    // Recipient metadata is authoritative. Do not infer Humas-only access from
-    // title/message keywords: an explicit user or division recipient must remain
-    // visible even when the notification text mentions photo documentation.
+    // Recipient metadata is authoritative. Never infer access from a job title,
+    // department label, role display name or notification text.
     const filtered = db.notifications.filter(n => isNotificationRecipient(actor, n));
     res.json({ success: true, data: filtered });
   });
@@ -4552,29 +4037,16 @@ async function startServer() {
     const loanableAssets = assets.filter(a => a.is_loanable && a.status === 'available').length;
     const inRepairAssets = assets.filter(a => a.status === 'in_repair').length;
 
-    const canReadOwnerScope = (owner: string, module: 'loans' | 'tickets') =>
-      isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', owner, module)
-        : hasApplicationRole(actor, owner.toLowerCase());
+    const canReadOwnerScope = (owner: string, module: 'loans') =>
+      isPostgresPersistenceActive() && hasRbacScope(String(actor.id), 'division', owner, module);
     const visibleLoans = isSuperadminActor(actor) || isAuditorActor(actor)
       ? db.loans
       : db.loans.filter(loan =>
         loan.borrower_id === actor.id
         || canReadOwnerScope(loan.owner_division, 'loans')
       );
-    const visibleTickets = isSuperadminActor(actor) || isAuditorActor(actor)
-      ? db.tickets
-      : db.tickets.filter(ticket =>
-        ticket.reporter_id === actor.id
-        || ticket.assigned_agent_id === actor.id
-        || canReadOwnerScope(ticket.category, 'tickets')
-        || Boolean(ticket.assigned_unit_id && isPostgresPersistenceActive()
-          && hasRbacScope(String(actor.id), 'unit', ticket.assigned_unit_id, 'tickets'))
-      );
-
     const activeLoans = visibleLoans.filter(l => l.status === 'borrowed').length;
     const pendingLoans = visibleLoans.filter(l => l.status === 'pending_approval').length;
-    const openTickets = visibleTickets.filter(t => ['open', 'assigned', 'in_progress'].includes(t.status)).length;
 
     res.json({
       success: true,
@@ -4585,7 +4057,6 @@ async function startServer() {
         in_repair: inRepairAssets,
         active_loans: activeLoans,
         pending_loans: pendingLoans,
-        open_tickets: openTickets,
       },
     });
   });
@@ -4597,16 +4068,15 @@ async function startServer() {
     if (isPostgresPersistenceActive()) {
       try {
         const settings = await queryRbac<{ rule_id: string; is_active: boolean }>(
-          "SELECT rule_id, is_active FROM gabah_notification_rule_settings WHERE rule_id IN ('rule-warranty', 'rule-loan', 'rule-sla')",
+          "SELECT rule_id, is_active FROM gabah_notification_rule_settings WHERE rule_id IN ('rule-warranty', 'rule-loan')",
         );
-        if (settings.rows.length !== 3) {
+        if (settings.rows.length !== 2) {
           return res.status(503).json({ success: false, code: 'NOTIFICATION_RULE_SETTINGS_UNAVAILABLE', message: 'Konfigurasi aturan notifikasi belum lengkap; pusat perhatian tidak dapat diverifikasi.' });
         }
         const enabled = new Map(settings.rows.map(setting => [setting.rule_id, setting.is_active === true]));
         items = items.filter(item => {
           if (item.type === 'warranty_expiring') return enabled.get('rule-warranty') === true;
           if (item.type === 'loan_pending' || item.type === 'loan_overdue') return enabled.get('rule-loan') === true;
-          if (item.type === 'sla_breach' || item.type === 'sla_warning') return enabled.get('rule-sla') === true;
           return true;
         });
       } catch (error: any) {
@@ -4616,20 +4086,14 @@ async function startServer() {
     }
     const isGlobalReader = isSuperadminActor(actor) || isAuditorActor(actor);
     const visibleAssets = isGlobalReader ? db.assets : GabahDomainService.getScopedAssets(actor);
-    const canReadOwnerScope = (module: 'loans' | 'tickets', owner: string) =>
-      isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', owner, module)
-        : hasApplicationRole(actor, owner.toLowerCase());
+    const canReadOwnerScope = (module: 'loans', owner: string) =>
+      isPostgresPersistenceActive() && hasRbacScope(String(actor.id), 'division', owner, module);
     const visibleItems = filterDashboardAttentionItems(items, {
       actorId: String(actor.id),
       isGlobalReader,
       visibleAssetIds: new Set(visibleAssets.map(asset => asset.id)),
       loans: db.loans,
-      tickets: db.tickets,
       canReadOwnerScope,
-      canReadTicketUnit: (unitId: string) => isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'unit', unitId, 'tickets')
-        : unitId === 'UNIT-PIBC-ME' && hasApplicationRole(actor, 'me'),
     });
     res.json({ success: true, data: visibleItems });
   });
@@ -4683,7 +4147,7 @@ async function startServer() {
   });
 
   // ==========================================
-  // CONTRACT MANAGEMENT API (separate domain — NOT helpdesk)
+  // CONTRACT MANAGEMENT API (separate business domain)
   // ==========================================
   app.get('/api/contracts', (req, res) => {
     try {
@@ -4716,8 +4180,7 @@ async function startServer() {
     if (!requireRbacPermission(req, res, 'contracts.create')) return;
     const actor = getActor(req);
       const created = await ContractDomainService.createContract(req.body, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.status(201).json({ success: true, data: created });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -4730,8 +4193,7 @@ async function startServer() {
     if (!requireRbacPermission(req, res, 'contracts.update')) return;
     const actor = getActor(req);
       const updated = ContractDomainService.updateContract(req.params.id, req.body, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: updated });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -4860,8 +4322,7 @@ async function startServer() {
         uploaded_at: new Date().toISOString(),
       });
       contract.updated_at = new Date().toISOString();
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
 
       return res.json({
         success: true,
@@ -4928,8 +4389,7 @@ async function startServer() {
     if (!requireRbacPermission(req, res, 'contracts.documents.upload')) return;
     const actor = getActor(req);
       const updated = ContractDomainService.addDocument(req.params.id, req.body, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: updated });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -4942,8 +4402,7 @@ async function startServer() {
     if (!requireRbacPermission(req, res, 'contracts.milestones.manage')) return;
     const actor = getActor(req);
       const updated = ContractDomainService.addMilestone(req.params.id, req.body, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: updated });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -4957,8 +4416,7 @@ async function startServer() {
     const actor = getActor(req);
       const { outcome, notes, replacement_contract_id } = req.body;
       const updated = ContractDomainService.decideRenewal(req.params.id, outcome, notes, replacement_contract_id || null, actor);
-      await persistDataStore();
-      (req as any).__gabahPersisted = true;
+      if (!(await persistBeforeSuccess(req, res))) return;
       res.json({ success: true, data: updated });
     } catch (err: any) {
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
@@ -5044,15 +4502,13 @@ async function startServer() {
     // by explicit capabilities, never by the employee's primary role label.
     if (!isSuperadminActor(actor) && !isAuditorActor(actor)) {
       const canOperateRooms = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.approve')
-          || hasRbacPermission(String(actor.id), 'room_reservations.reject')
-        : hasApplicationRole(actor, 'ga');
+        && (hasRbacPermission(String(actor.id), 'room_reservations.approve')
+          || hasRbacPermission(String(actor.id), 'room_reservations.reject'));
       const canReadITFacilityQueue = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')
-        : hasApplicationRole(actor, 'it');
+        && hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read');
       const canReadDocumentationQueue = isPostgresPersistenceActive()
         ? hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')
-        : hasApplicationRole(actor, 'humas');
+        : false;
       if (canOperateRooms) {
         data = data.map(item => item.organizer_id === actor.id ? item : ({
           ...item,
@@ -5087,8 +4543,8 @@ async function startServer() {
             interruption_reason: undefined,
           }));
       } else if (canReadDocumentationQueue) {
-        // Humas needs the schedule and documentation brief, not the meeting's
-        // private attendee/contact/consumption or internal operational details.
+        // Explicit documentation permission exposes only the schedule and brief,
+        // not private attendee/contact/consumption or operational details.
         data = data.filter(item => Boolean(item.documentation_requested))
           .map(item => item.organizer_id === actor.id ? item : ({
             ...item,
@@ -5122,7 +4578,7 @@ async function startServer() {
       res.status(201).json({ success: true, data: created });
     } catch (err: any) {
       // RBAC: preserve domain-service status codes — 403 for override/interupsi
-      // denial (GA / Sekretaris Direksi non-HIGH), 409 for running (in_use)
+      // denial (missing explicit permission or non-HIGH priority), 409 for running (in_use)
       // protection, 400 for ordinary validation/conflict errors.
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({
         success: false,
@@ -5160,7 +4616,7 @@ async function startServer() {
   app.post('/api/room-reservations/:id/checkin', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkin')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedIn = await GabahDomainService.checkinRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedIn });
@@ -5172,7 +4628,7 @@ async function startServer() {
   app.post('/api/room-reservations/:id/checkout', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkout')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedOut = await GabahDomainService.checkoutRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedOut });
@@ -5277,6 +4733,17 @@ async function startServer() {
     } catch (err: any) {
       res.status(400).json({ success: false, message: err.message });
     }
+  });
+
+  // Unknown API paths must never fall through to the SPA shell (which returns
+  // index.html with HTTP 200 in development and production). This also keeps
+  // retired V2 endpoint families definitively unavailable.
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      success: false,
+      code: 'API_ROUTE_NOT_FOUND',
+      message: 'API route tidak ditemukan atau tidak tersedia dalam GABAH V2.',
+    });
   });
 
   // ==========================================

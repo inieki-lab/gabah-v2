@@ -23,13 +23,13 @@ This is a source-tree inventory only. Presence of a file or route does not prove
 
 ## 3. Confirmed V2 exclusion dependencies
 
-The following legacy artifacts prove that excluded workflows are implemented beyond navigation and therefore require dependency-led removal from V2:
+The following legacy artifacts prove that these workflows are implemented beyond navigation and therefore require dependency-led retention or integration decisions:
 
 | Domain | Frontend evidence | Migration / test evidence | V2 action |
 |---|---|---|---|
-| Helpdesk tickets | `TicketsView.tsx`, `CreateTicketModal.tsx`, ticket-related actions/components | `036_dynamic_rbac_auditor_ticket_create_deny.sql`, `044_pibc_me_helpdesk_queue.sql`, `046_dynamic_me_queue_capability.sql`, `047_me_ticket_assignment_permission.sql`; multiple `ticket-*-verify` scripts | Exclude native ticket intake, queue, assignment, SLA and ticket notifications; inspect cross-domain references before removing |
-| Meeting / room reservation | `MeetingRoomsView.tsx`, `CreateRoomReservationModal.tsx`, `MeetingMasterSettingsModal.tsx`, reservation slip UI | `015_room_reservations.sql`, `034_dynamic_rbac_room_reservation_capabilities.sql`, `099_room_reservation_collision_lock.sql`, `105_room_reservation_exclusion_constraint.sql`; room/reservation verification scripts | Exclude native meeting booking and meeting documentation; preserve legacy records separately |
-| Ticket-linked contract action | `ContractsView.tsx` is a known cross-domain integration point from prior source inspection | Contract domain and ticket domain coexist | Remove ticket action from contract UI/service only after exact reference and tests are inventoried |
+| Helpdesk tickets (legacy/out of scope) | `TicketsView.tsx`, `CreateTicketModal.tsx`, ticket-related actions/components | `036_dynamic_rbac_auditor_ticket_create_deny.sql`, `044_pibc_me_helpdesk_queue.sql`, `046_dynamic_me_queue_capability.sql`, `047_me_ticket_assignment_permission.sql`; multiple `ticket-*-verify` scripts | Exclude all ticket/helpdesk/SLA workflows from GABAH V2 runtime, menus, APIs, permissions and acceptance tests. Preserve historical schema/records only for compatibility and retention; do not add new ticket data or workflow paths. |
+| Meeting / room reservation | `MeetingRoomsView.tsx`, `CreateRoomReservationModal.tsx`, `MeetingMasterSettingsModal.tsx`, reservation slip UI | `015_room_reservations.sql`, `034_dynamic_rbac_room_reservation_capabilities.sql`, `099_room_reservation_collision_lock.sql`, `105_room_reservation_exclusion_constraint.sql`; room/reservation verification scripts | May remain as an optional lifecycle-controlled GABAH V2 module with explicit Dynamic RBAC permissions. It must coexist safely with the existing application; do not claim integration or duplicate system-of-record data until boundaries are approved and verified. |
+| Ticket-linked contract action (legacy/out of scope) | `ContractsView.tsx` is a known historical cross-domain integration point | Contract domain and ticket domain coexist in the legacy source | Do not retain ticket-linked contract actions in GABAH V2. Contract/vendor lifecycle remains a standalone business domain with its own permissions, scope and audit trail. |
 
 The source also contains `SlaTimer.tsx`. Do not delete SLA-related code solely by filename: determine whether it is exclusively helpdesk SLA or shared with asset/maintenance service commitments.
 
@@ -44,21 +44,21 @@ The source also contains `SlaTimer.tsx`. Do not delete SLA-related code solely b
 
 ## 5. Required extraction sequence
 
-Do not remove a workflow by deleting only its menu entry. For each excluded domain, complete this sequence:
+Do not remove a workflow by deleting only its menu entry. For each retained, optional or external-integration domain, complete this sequence:
 
 1. Build a symbol-level dependency inventory: frontend routes/views/modals, API route mounts, controllers, service methods, validators, permission keys and notification templates.
 2. Identify database tables, constraints, triggers, migrations and cross-domain foreign keys/references. Preserve migration history; do not rewrite or delete historical migrations.
 3. Identify dashboard/report aggregates, search indexing, global search, audit event types, scheduled jobs, email/Telegram notifications and external integrations.
 4. Identify tests, scripts, fixtures, seeds, demo records and documentation references.
 5. Decide separately whether legacy data is retained in the old repository, exported, or migrated. No destructive deletion by default.
-6. Remove the domain from the V2 working tree in a controlled branch and add negative tests proving its API routes and menu entries are absent.
+6. Implement the approved module lifecycle and access boundary in a controlled branch; add positive and negative API/menu tests for enabled and disabled assignments.
 7. Run fresh-install and upgrade migration tests, build, security checks and role-based browser UAT.
 
 ## 6. V2 scope guardrails reaffirmed
 
 - In scope: asset register/lifecycle, employee asset self-service, asset loans and BAST, approved maintenance register, licence inventory, vendors/contracts, scoped reports, dynamic administration and audit.
-- Out of scope: native helpdesk/ticketing, meeting-room booking/documentation and vehicle booking.
-- All employees may remain GABAH users; removing a workflow does not remove employee accounts.
+- Product boundary: IT helpdesk is core; GA/PIBC ME queues are optional. Meeting-room booking remains a separate coexistence/integration workstream; vehicle booking is future scope.
+- All employees remain eligible GABAH users; module availability and permissions are independent of account status.
 - A role is dynamic and distinct from job title, organizational unit, physical location and asset owner.
 - IT/GA category visibility is configurable by role and category. Initial defaults are proposals, not hard-coded permanent rules.
 - The company asset-numbering standard is still pending formal confirmation.
@@ -74,7 +74,7 @@ Do not remove a workflow by deleting only its menu entry. For each excluded doma
 ## 8. Next work items
 
 - [ ] Inspect actual route mount table and map every route to auth middleware, permission checks and service authorization.
-- [ ] Inspect schema migration inventory and classify ticket/meeting dependencies versus shared infrastructure.
+- [ ] Inspect schema migration inventory and classify ticket dependencies for historical retention only, optional meeting-room module dependencies, and shared infrastructure.
 - [ ] Inspect frontend menu registry and dashboard routing against the V2 scope.
 - [ ] Build role/persona × module × action × data-scope acceptance matrix.
 - [ ] Prepare a source-copy manifest that excludes secrets, generated state, local DBs, uploads and build artifacts.

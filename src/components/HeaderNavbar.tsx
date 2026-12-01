@@ -5,7 +5,6 @@ import {
   Bell, 
   ChevronDown, 
   UserCheck, 
-  AlertTriangle, 
   CheckCircle2, 
   Laptop, 
   Clock,
@@ -16,62 +15,46 @@ import {
   CalendarClock,
   KeyRound
 } from 'lucide-react';
-import { UserProfile, Ticket, Loan, RoomReservation } from '../types';
+import { UserProfile, Loan, RoomReservation } from '../types';
 import { GabahService } from '../services/gabahService';
 
 interface HeaderNavbarProps {
   currentUser: UserProfile;
-  allUsers?: UserProfile[];
-  onSelectUser: (user: UserProfile) => void;
   onOpenScannerModal: () => void;
   onOpenGlobalSearch: () => void;
   onLogout: () => void;
   onChangePassword?: () => void;
   pendingLoans?: Loan[];
-  urgentTickets?: Ticket[];
   roomReservations?: RoomReservation[];
   onNavigateToLoans: () => void;
-  onNavigateToTickets: () => void;
   onNavigateToMeetingRooms?: (categoryFilter?: 'all' | 'consumption' | 'documentation' | 'it_facilities' | 'ga_facilities') => void;
 }
 
 export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   currentUser,
-  allUsers = [],
-  onSelectUser,
   onOpenScannerModal,
   onOpenGlobalSearch,
   onLogout,
   onChangePassword,
   pendingLoans = [],
-  urgentTickets = [],
   roomReservations = [],
   onNavigateToLoans,
-  onNavigateToTickets,
   onNavigateToMeetingRooms,
 }) => {
-  const [showRoleDropdown, setShowRoleDropdown] = useState(false);
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
 
   const safeLoans = Array.isArray(pendingLoans) ? pendingLoans : [];
-  const safeTickets = Array.isArray(urgentTickets) ? urgentTickets : [];
   const isSuperadmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true;
   const hasEffectivePermission = (permission: string) => isSuperadmin
     || currentUser.permission_keys?.includes('*') === true
     || currentUser.permission_keys?.includes(permission) === true;
-  const hasLegacyRole = (...roles: string[]) => roles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
-  const isHumas = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.documentation.read')
-    : currentUser.role_keys?.includes('humas') === true || hasLegacyRole('Humas');
-  const isIT = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.it_facilities.read')
-    : hasLegacyRole('IT', 'Admin GABAH');
-  const isGA = Array.isArray(currentUser.permission_keys)
-    ? hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject')
-    : hasLegacyRole('GA', 'Admin GABAH');
+  const canReadDocumentationQueue = hasEffectivePermission('room_reservations.documentation.read');
+  const isIT = hasEffectivePermission('room_reservations.it_facilities.read');
+  const isGA = hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject');
 
-  // 1. Photo & documentation request notifications - strictly for Humas capability (and Superadmin)
-  const docReservations = (isHumas || isSuperadmin)
+  // 1. Documentation request notifications require an explicit permission grant.
+  const docReservations = (canReadDocumentationQueue || isSuperadmin)
     ? (roomReservations || []).filter(
         r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)
       )
@@ -97,8 +80,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
 
   const totalNotifications =
     safeLoans.length +
-    safeTickets.length +
-    (isHumas || isSuperadmin ? docReservations.length : 0) +
+    (canReadDocumentationQueue || isSuperadmin ? docReservations.length : 0) +
     (isIT ? itFacilityReservations.length : 0) +
     (isGA ? gaReservations.length : 0);
 
@@ -118,7 +100,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                 FOOD STATION
               </span>
             </div>
-            <p className="text-xs text-slate-500 hidden sm:block">General Asset, Business &amp; Automated Helpdesk</p>
+            <p className="text-xs text-slate-500 hidden sm:block">General Asset &amp; Business Administration Hub</p>
           </div>
         </div>
 
@@ -131,7 +113,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
             >
               <div className="flex items-center gap-2.5">
                 <Search className="w-4 h-4 text-slate-400 group-hover:text-[#218653] transition-colors" />
-                <span>Cari nomor aset, tiket, atau peminjaman...</span>
+                <span>Cari nomor aset atau peminjaman...</span>
               </div>
               <div className="flex items-center gap-1 font-mono text-[10px] font-bold bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-600">
                 <span>Ctrl</span>
@@ -265,8 +247,8 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                     );
                   })}
 
-                  {/* Photo / Documentation Requests - Strictly for Humas employees only (or Admin GABAH) */}
-                  {(isHumas || isSuperadmin) && docReservations.map(res => (
+                  {/* Documentation requests are permission-scoped. */}
+                  {(canReadDocumentationQueue || isSuperadmin) && docReservations.map(res => (
                     <div 
                       key={`doc-${res.id}`}
                       onClick={() => {
@@ -293,25 +275,6 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                     </div>
                   ))}
 
-                  {urgentTickets.map(ticket => (
-                    <div 
-                      key={ticket.id}
-                      onClick={() => {
-                        setShowNotifications(false);
-                        onNavigateToTickets();
-                      }}
-                      className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100/70 cursor-pointer transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-bold text-rose-700 flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> SLA URGENT ({ticket.ticket_code})
-                        </span>
-                        <span className="text-slate-500 font-medium">SLA 4 Jam</span>
-                      </div>
-                      <p className="text-xs text-slate-800 line-clamp-2">{ticket.title}</p>
-                    </div>
-                  ))}
-
                   {pendingLoans.map(loan => (
                     <div 
                       key={loan.id}
@@ -335,7 +298,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                   {totalNotifications === 0 && (
                     <div className="text-center py-6 text-slate-500 text-xs flex flex-col items-center gap-2">
                       <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                      Semua antrean tiket dan peminjaman dalam kondisi bersih.
+                      Semua aktivitas peminjaman dalam kondisi bersih.
                     </div>
                   )}
                 </div>
@@ -343,17 +306,19 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
             )}
           </div>
 
-          {/* Granular RBAC Role Switcher (Clean White) */}
+          {/* Authenticated user profile menu; account impersonation is not available. */}
           <div className="relative">
             <button
-              id="btn-user-role-dropdown"
-              onClick={() => setShowRoleDropdown(!showRoleDropdown)}
+              id="btn-user-profile-dropdown"
+              onClick={() => setShowProfileDropdown(!showProfileDropdown)}
               className="flex items-center gap-2.5 p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-all text-left shadow-xs"
+              aria-expanded={showProfileDropdown}
+              aria-label="Profil akun"
             >
-              <img 
-                src={currentUser.avatar} 
-                alt={currentUser.name} 
-                className="w-8 h-8 rounded-lg object-cover ring-1 ring-emerald-600" 
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="w-8 h-8 rounded-lg object-cover ring-1 ring-emerald-600"
               />
               <div className="hidden lg:block">
                 <div className="flex items-center gap-1.5">
@@ -367,82 +332,19 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
               <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
             </button>
 
-            {/* Dropdown Menu for Roles & Simulation */}
-            {showRoleDropdown && (
-              <div 
-                className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 z-50 max-h-[85vh] overflow-y-auto"
-              >
+            {showProfileDropdown && (
+              <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 z-50">
                 <div className="px-3 py-2 border-b border-slate-100 mb-2">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      Akun Terdaftar
-                    </p>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Pilih akun pengujian untuk memeriksa hak akses aktual.</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Profil Saya</p>
+                  <p className="text-xs font-semibold text-slate-900 mt-1">{currentUser.name}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{currentUser.email}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{currentUser.role_label} · {currentUser.department}</p>
                 </div>
-
-                {/* The account directory is private and only available to Superadmin. */}
-                {isSuperadmin ? (
-                  <>
-                    <div className="px-3 py-2 border-b border-slate-100 mb-2">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                          Akun Terdaftar
-                        </p>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Pilih akun pengujian untuk memeriksa hak akses aktual.</p>
-                    </div>
-                    <div className="mb-3">
-                      <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-2 mb-1.5">
-                        Akun Terdaftar ({(allUsers || []).length})
-                      </div>
-                      <div className="space-y-1">
-                        {(allUsers || []).map(user => {
-                          const isSelected = user.id === currentUser.id;
-                          return (
-                            <button
-                              key={user.id}
-                              onClick={() => {
-                                onSelectUser(user);
-                                setShowRoleDropdown(false);
-                              }}
-                              className={`w-full text-left p-2 rounded-xl flex items-center gap-2.5 transition-colors ${
-                                isSelected
-                                  ? 'bg-emerald-50 border border-emerald-300 text-emerald-900'
-                                  : 'hover:bg-slate-50 text-slate-700 hover:text-slate-900'
-                              }`}
-                            >
-                              <img src={user.avatar} alt={user.name} className="w-7 h-7 rounded-lg object-cover border border-slate-200 shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-bold truncate text-slate-900">{user.name}</span>
-                                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                                  <span className="text-emerald-700 font-bold">{user.role}</span>
-                                  <span>•</span>
-                                  <span className="truncate">{user.department}</span>
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="px-3 py-3 mb-2 border-b border-slate-100">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Akun aktif</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Direktori akun hanya dapat diakses Superadmin.</p>
-                  </div>
-                )}
-
-                {/* Account actions */}
-                <div className="mt-2.5 pt-2 border-t border-slate-100">
+                <div className="mt-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => {
-                      setShowRoleDropdown(false);
+                      setShowProfileDropdown(false);
                       onChangePassword?.();
                     }}
                     className="w-full py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-2"

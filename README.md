@@ -1,146 +1,321 @@
-# GABAH — General Asset, Business & Automated Helpdesk
+# GABAH — General Asset & Business Administration Hub
 
-> **GABAH** (*General Asset, Business & Automated Helpdesk*)  
-> Portal internal enterprise terpadu PT Food Station Tjipinang Jaya (Perseroda) — BUMD Pangan DKI Jakarta.  
-> Mengelola inventaris aset dengan owner fungsional IT/GA dan lokasi operasional HO, PIBC, RPC, Pangsub, serta Kantor Perawatan, peminjaman barang dinas anti-bentrok jadwal dengan Berita Acara Serah Terima (BAST), pelaporan helpdesk kendala operasional berbasis SLA otomatis, pemeliharaan berkala (*preventive maintenance* & tera timbangan 60 ton), reservasi ruang rapat VIP dengan koordinasi fasilitas multi-divisi (IT, GA, Pantry, Humas), serta audit trail kepatuhan BUMD.
+> **GABAH** (*General Asset & Business Administration Hub*) — Aplikasi internal terpadu untuk tata kelola aset dan administrasi bisnis pendukung.
 
 ---
 
 ## 🛠️ Current Tech Stack
 
-- **Frontend**: React 19, TypeScript (~5.8), Vite 6, Tailwind CSS v4, Lucide React, Motion.
-- **Backend / API**: Node.js 20, Express 4.21, TSX (development runtime), esbuild (production bundler).
-- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema (16 tabel/model) dengan migrasi SQL otomatis dan trigger anti-bentrok.
-- **Resilience Layer**: PostgreSQL authoritative; snapshot `server/data/gabah_state.json` ditulis setelah commit sebagai recovery copy. File-store fallback hanya untuk development saat PostgreSQL tidak tersedia sejak startup.
-- **Containerization**: Docker Compose (`gabah_database` + `gabah_app`).
+- **Frontend**: React 19.0+, TypeScript (~5.8), Vite 6, Tailwind CSS v4, Lucide React, Motion.
+- **Backend / API**: Node.js 22 (runtime), TypeScript (~5.8), Express 4.21, esbuild (production bundler).
+- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, 52 migrations SQL otomatis.
+- **Containerization**: Docker Compose V2 (`gabah-v2` project, fully isolated from legacy GABAH-GAS).
+- **Entry point (runtime)**: `server.ts` → compiled to `dist/server.cjs` via `scripts/build-server.cjs` (production). In development, `npm run dev` runs Docker Compose.
+
+### V2 runtime isolation
+
+| | V2 (gabah-v2) | Legacy (gabah-gas) |
+|---|---|---|
+| Compose project | `gabah-v2` | `gabah-gas` |
+| Web port | `8080` (host) → `3000` (container) | (legacy) |
+| DB port | `15432` (host) → `5432` (container) | (legacy) |
+| Image | `gabah-v2` | (legacy) |
+| Network | `gabah_network` | (legacy) |
+| Volumes | `postgres_data`, `uploads_data` | (legacy) |
+| `container_name` | none | none |
 
 ---
 
-## 🌾 Fitur Utama (Core Modules)
+## 🌾 Core Modules
 
-1. **Katalog Aset Multi-Divisi**: Pencatatan aset berdasarkan owner domain yang disahkan (antara lain IT dan GA), kategori PSAK 16, serta lokasi fisik operasional. RPC dan PIBC adalah konteks lokasi, bukan owner aset otomatis.
-2. **Penomoran Aset Otomatis**: Nomor diterbitkan backend berdasarkan aturan aktif dan direkonsiliasi dengan Accurate ERP. Standar nomor aset korporat masih menunggu pengesahan.
-3. **Peminjaman Barang Anti-Bentrok**: Validasi ketersediaan aset per tanggal berbasis server, alur persetujuan divisi pemilik, dan cetak BAST digital.
-4. **Helpdesk & Tiket SLA**: Pelaporan kendala operasional dengan kalkulasi tenggat waktu SLA otomatis (Urgent 4h, High 8h, Medium 24h, Low 48h).
-5. **Preventive Maintenance**: Penjadwalan servis rutin armada logistik, AC ruang server, serta kalibrasi tera berkala jembatan timbang 60 ton PIBC.
-6. **Reservasi Ruang Rapat VIP**: Prioritas dan auto-approval mengikuti capability sekretariat yang dikonfigurasi; notifikasi diarahkan ke fungsi IT Support, GA Sarpras, GA Pantry, dan Humas sesuai jenis kebutuhan.
-7. **Dynamic Role-Based Access Control**: hanya ada dua profil utama (Admin GABAH dan Karyawan); role fungsi dapat dibuat dan dikelola dinamis. Permission dan data scope terpisah dari jabatan, unit organisasi, dan lokasi. Backend PostgreSQL menjadi otoritas permission dan scope.
-8. **Label & Scanner QR Code**: Pembuatan label aset untuk inventaris fisik dan pemindai kamera web terintegrasi.
-9. **Omnibox Quick Search (`Ctrl + K` / `Cmd + K`)**: Pencarian instan lintas aset, tiket kendala, peminjaman, dan nama pegawai.
+### A. Core modules (always available)
+
+1. **Dashboard sesuai hak akses** — role-based home screen.
+2. **Administrasi pengguna dan role** — create, edit, assign, archive dynamic roles.
+3. **Dynamic RBAC** — permission and data scope engine on PostgreSQL.
+4. **Master organisasi dan lokasi** — HO, PIBC, RPC/SC, Pangsub, Kantor Perawatan.
+5. **Manajemen aset** — register, ownership, location, mutation, category, stock opname, history.
+6. **Peminjaman dan pengembalian** — availability validation, approval workflow, BAST.
+7. **Notifikasi** — pemberitahuan operasional sesuai aturan aktif dan kanal yang benar-benar dikonfigurasi.
+8. **Audit trail** — immutable audit log.
+9. **Administration Control Panel** — konfigurasi akun, assignment, role, permission, scope, menu, modul, dan master data.
+
+### B. Modules per assignment and configuration
+
+1. **Pemeliharaan aset** — maintenance schedule, work order, service history.
+2. **Akses lintas owner** — GA dapat diberi akses baca terbatas ke kategori aset IT tertentu; hak baca tidak memberikan hak mutasi atau pengelolaan aset IT.
+3. **ME / Perawatan** — pengelolaan pemeliharaan aset sesuai penugasan dan lokasi; ini bukan helpdesk atau antrean tiket.
+4. **Administrasi vendor & kontrak** — vendor management dan contract lifecycle.
+
+### C. Pengembangan mendatang (scope forthcoming)
+
+1. Booking kendaraan.
+2. Integrasi aplikasi ruang rapat.
+3. Agent inventaris endpoint Windows/Linux.
+4. Integrasi sistem eksternal lainnya.
+
+> **Note on meeting room**: the existing meeting room booking app is a separate module that can integrate. Do not assume it is part of a single unified application.
 
 ---
 
-## 🚀 Panduan Menjalankan Sistem
+## 🔐 Model Pengguna dan RBAC
 
-### 1. Prasyarat Lingkungan
-- Docker Engine / Docker Desktop dan Docker Compose v2.
-- Port host 80 (web) dan 5432 (PostgreSQL admin lokal); keduanya dapat diubah di `.env`.
+Role bersifat **dinamis**, bukan statis hard-coded.
 
-### 2. Runtime tunggal: Docker Compose
-Development, UAT, dan deployment menggunakan arsitektur yang sama: app + PostgreSQL berjalan di Docker Compose. Jangan menjalankan server TSX/Node langsung di host; `npm run dev` dan `npm start` juga diarahkan ke Docker Compose agar tidak ada dua instance dengan konfigurasi database berbeda.
+- **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
+- `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
+- Role operasional dibuat sesuai kebutuhan administrator dan tidak dibatasi katalog tetap (misalnya fungsi pengelolaan aset, keuangan, audit, atau pemeliharaan).
+- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
+- HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
+- GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
+
+### 1. Role
+
+- Setiap user dapat memiliki **beberapa role**.
+- Ketika role berubah, seluruh sesi aktif untuk pengguna tersebut **diresikan ulang** (all sessions invalidated).
+- Only the `Superadmin` can create and configure roles and permissions.
+- Superadmin cannot be archived, disabled, or lose the last active Superadmin (recovery protection).
+
+### 2. Permission
+
+- Coarse-grained resource permission: `view`, `create`, `update`, `delete`, `approve`, `reject`, `assign`, `transfer`, `export`, `manage`.
+- Centralized in `permissions` table.
+- Grant per role (role_permissions) or directly (user_permission).
+- Enforced on all API endpoints.
+
+### 3. Data scope
+
+- Fine-grained record restriction: `resource_type` + `target_type` + `target_id`.
+- Example: user A can only see asset AST-001, user B can see all IT assets, etc.
+
+### 4. Location scope
+
+- `location_scopes` table: which physical office locations a user can access.
+- Locations: HO, PIBC, RPC/SC, Pangsub, Kantor Perawatan.
+
+### 5. Menu and module visibility
+
+- Menu visibility controlled by `modules`, `menu_items`, and `menu_items_assignment` tables.
+- This is **display only** — the backend always enforces permission and data scope.
+- A hidden menu does not mean access is disallowed; a visible menu does not mean access is granted.
+
+### 6. Ownership and data scope
+
+- Asset ownership is separate from location: `asset.owner_division` (domain), `asset.asset_location_id` (physical), user role assignment, `data_scopes`.
+- Asset availability checks (loan, return, approval) enforce ownership, permission, and scope.
+
+### 7. Superadmin
+
+- Superadmin has full administrative access.
+- **Last active superadmin cannot be archived, disabled, or deleted** — protects recovery.
+
+### Jabatan, unit organisasi, lokasi — independent concepts
+
+- Jabatan, unit organisasi, lokasi kerja, role, permission, dan data scope adalah dimensi berbeda.
+- Role/permission harus dapat dikonfigurasi dan tidak ditentukan otomatis dari jabatan, unit, atau lokasi.
+
+### Lokasi aktif
+
+- HO — Head Office.
+- PIBC — Pangkalan Inspeksi dan Bisnis Cabang.
+- RPC/SC — Supply Chain / Regional Procurement Center.
+- Pangsub — Payroll Subdistrict.
+- Kantor Perawatan — maintenance workshop.
+
+---
+
+## 🏢 Organisasi dan Lokasi
+
+Active locations for RBAC:
+
+- **HO** — Head Office.
+- **PIBC** — Pangkalan Inspeksi dan Bisnis Cabang.
+- **RPC/SC** — Supply Chain / Regional Procurement Center.
+- **Pangsub** — Payroll Subdistrict.
+- **Kantor Perawatan** — maintenance workshop.
+
+The current online **Supply Chain** uses the name **RPC** per project decision. RPC/SC and PIBC are operational locations, not organizational roles or divisions.
+
+---
+
+## 📦 Kepemilikan aset
+
+- **IT** owns IT computing assets across locations — create, update, and manage IT assets anywhere.
+- **GA** owns GA assets (admin) and receives **configurable read-only visibility** of selected IT asset categories (programming, not management rights).
+- **Karyawan biasa** receive access per assignment.
+- Asset ownership, physical location, management, and user are independent attributes.
+
+---
+
+## 🚀 Menjalankan Sistem
+
+### Prerequisites
+
+- Docker Engine / Docker Desktop with Docker Compose v2.
+- `.env` file created from `.env.example`.
+
+### Configuration
 
 ```bash
 cp .env.example .env
-# Isi PGADMIN_PASSWORD (akun admin DB), PGPASSWORD (akun aplikasi DB), dan kredensial bootstrap aplikasi. Keduanya harus berbeda. Untuk UAT lokal saja, set GABAH_APP_MODE=uat dan GABAH_TEST_PASSWORD yang sama untuk semua akun kanonik; jangan gunakan mode/password UAT pada deployment live.
-docker compose config
-docker compose up -d --build
-docker compose ps
-docker compose logs -f --tail=200 app
+# Edit .env:
+# - PGADMIN_PASSWORD: secure bootstrap admin password
+# - PGAPP_PASSWORD: app connection password (non-superuser)
+# - GABAH_INITIAL_ADMIN_PASSWORD: admin bootstrap password (unique, strong)
+# - GABAH_INITIAL_USER_PASSWORD: initial user bootstrap password
+# - GABAH_RATE_LIMIT_SECRET: independent 32+ byte secret shared by replicas
+# - For isolated UAT only: GABAH_APP_MODE=uat and GABAH_TEST_PASSWORD=<temporary-shared-test-password>
+# - Development/test/UAT modes may seed synthetic persona and workflow fixtures; production mode does not.
+- Never enable shared test credentials in production.
 ```
 
-Buka `http://localhost` (host port default 80).
+### Running
 
-Kontrak koneksi internal:
-- Browser → host port `GABAH_WEB_PORT` (default 80) → app container port 3000.
-- App → PostgreSQL melalui hostname service `database:5432` memakai role aplikasi non-superuser (`PGUSER`).
-- Akun bootstrap PostgreSQL (`PGADMIN_USER`) hanya dipakai service database, backup/administrasi, dan one-shot `database-provisioner`; password admin tidak diteruskan ke container aplikasi.
-- Rate limit API/login disimpan bersama di PostgreSQL; `GABAH_RATE_LIMIT_SECRET` sebaiknya diisi dengan secret acak yang sama pada seluruh replika agar hash bucket stabil dan tidak bisa ditebak dari dump database. Jika kosong, app memakai `PGPASSWORD`.
-- Untuk volume lama, set `PGADMIN_USER` dan `PGADMIN_PASSWORD` sesuai akun bootstrap yang sudah ada; `PGUSER`/`PGPASSWORD` menjadi login aplikasi baru. Provisioner memindahkan ownership objek database sebelum app dinyalakan.
-- PostgreSQL host port `127.0.0.1:GABAH_DB_PORT` (default 5432) hanya untuk administrasi; app tidak menggunakannya.
-- App menunggu healthcheck PostgreSQL dan berjalan fail-fast jika database/migrasi gagal. Tidak ada file-store fallback pada runtime Compose.
-- Container aplikasi berjalan sebagai user non-root, root filesystem read-only, seluruh Linux capabilities dibuang, `no-new-privileges` aktif, PID dibatasi, dan hanya `/tmp` serta volume upload yang writable.
-- Jika port host bentrok, ubah `GABAH_WEB_PORT` atau `GABAH_DB_PORT`; jangan ubah `PGHOST=database` / `PGPORT=5432` internal.
-
-### 3. Operasional Harian
 ```bash
-npm run docker:up     # start / rebuild
-npm run docker:ps     # status container
-npm run docker:logs   # log app + database
-npm run docker:down   # stop; named volumes tetap tersimpan
+docker compose config          # validate config
+# Optional isolated UAT only (never use in production):
+# GABAH_APP_MODE=uat GABAH_TEST_PASSWORD='temporary-test-only' docker compose up -d --build
+docker compose up -d --build   # start
+docker compose ps              # status
+docker compose logs -f --tail=200 app   # app logs
 ```
 
-**Jangan** gunakan `docker compose down -v` untuk operasional normal karena menghapus volume database dan uploads.
+#### Health check and startup
 
-### 4. Pengecekan Kualitas Kode
+App waits for PostgreSQL healthcheck. If migration or DB is unavailable, then fails immediately.
+
+#### Stop without deleting data
+
 ```bash
-npm run lint
-npm run build
+docker compose down          # named volumes persist
+docker compose up -d --build # restart
 ```
 
-### 5. Deployment
-Server Linux menggunakan Docker Compose yang sama. Jalankan `chmod +x deploy.sh && ./deploy.sh` setelah `.env` production disiapkan.
+**Never use `docker compose down -v` for normal operations** (would delete PostgreSQL data and uploads).
+
+### Build and test
+
+```bash
+npm ci
+npm run build          # build frontend + server
+npm run lint           # TypeScript typecheck
+npm test               # run relevant suites
+```
+
+### Deployment
+
+Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing production `.env`.
 
 ---
-## 📁 Struktur Direktori Utama
 
-```text
-/
-├── server.ts                    # Server Express terpadu (Vite middleware dev / Static prod)
-├── server/                      # Modul backend & business logic
-│   ├── auth.ts                  # Autentikasi sesi cookie/Bearer, rate limiting, hashing
-│   ├── crypto.ts                # SHA-256 + salt password hashing & token generation
-│   ├── db.ts                    # In-memory store, seeder, legacy-compatible users normalized by Dynamic RBAC
-│   ├── migrations/              # Skema SQL PostgreSQL (DDL, Auth, Trigger)
-│   ├── numbering.ts             # Generator nomor aset server-side berdasarkan aturan aktif
-│   ├── persistence.ts           # PostgreSQL authoritative, recovery snapshot, dev file-store
-│   ├── runtime-hardening.ts     # Middleware keamanan API, anti-spoofing, legacy Auditor deny-write guard
-│   ├── services.ts              # GabahDomainService (logika aset, pinjam, tiket, ruang rapat)
-│   └── taxonomy.ts              # Master taksonomi aset PSAK 16 BUMD
-├── src/                         # Frontend React 19 SPA
-│   ├── components/
-│   │   ├── auth/                # Halaman autentikasi dan pemulihan sesi
-│   │   ├── landing/             # Halaman publik profil sistem
-│   │   ├── modals/              # 14 modal dialog (CreateAsset, BAST, Reservation, dll)
-│   │   ├── views/               # 11 tampilan modul utama
-│   │   ├── HeaderNavbar.tsx     # Top bar, menu profil pengguna, notifikasi
-│   │   └── Sidebar.tsx          # Navigasi tab & Administration Control Panel
-│   ├── data/mockData.ts         # Data inisial sinkron
-│   ├── services/gabahApi.ts     # Klien API browser dengan cookie same-origin; Bearer untuk API clients
-│   ├── types.ts                 # Definisi tipe data & antarmuka TypeScript
-│   ├── App.tsx                  # Root controller aplikasi
-│   └── main.tsx                 # Bootstrap entry point React DOM
-├── scripts/
-│   ├── build-server.cjs         # Script kompilasi server ke dist/server.cjs
-│   └── reset-temporary-users.mjs# Script utility database seeder
-├── docs/                        # Dokumentasi teknis terpusat (Source of Truth)
-├── docker-compose.yml           # Konfigurasi container produksi
-├── deploy.sh                    # Skrip deploy otomatis server Linux
-└── package.json                 # Dependensi & script eksekusi
+## 📁 Struktur Direktori Utama (Runtime Active)
+
 ```
+/
+├── server.ts                  # Server Express entry (production)
+├── server/
+│   ├── app/                   # Express app factory and routes
+│   ├── auth/                  # Authentication (sessions, password hashing, refresh)
+│   ├── authorization/         # Dynamic RBAC engine (permission, data scope, location scope)
+│   ├── infrastructure/        # DB, session store, password hashing, logging
+│   ├── adapters/              # Express middleware
+│   ├── module-menu/           # Module / menu engine
+│   ├── config/                # Environment validation
+│   ├── migrations/            # 52 SQL migrations
+│   ├── server.ts              # Thin HTTP entry (create app + listen)
+│   └── ...
+├── src/                       # Frontend React 19 SPA
+│   ├── components/
+│   │   ├── ui/                # Form, table, dialog, toast primitives
+│   │   ├── layout/            # Sidebar, Header, PageLayout, ResponsiveDrawer
+│   │   ├── common/            # Skeleton, EmptyState, ErrorState
+│   │   └── views/             # Role-scoped views
+│   ├── services/              # gabahApi, gabahService, rbacService
+│   ├── dashboard/             # Dynamic role dashboard
+│   ├── navigation/            # Dynamic role navigation
+│   ├── styles/design-tokens.css
+│   └── main.tsx
+├── scripts/                   # Tests, build scripts, CI verification scripts
+├── docs/                      # Documentation
+└── .github/workflows/         # CI/CD
+```
+
+**Runtime and modules**
+
+- `server.ts` is the **current runtime entry point**.
+- `server/server.ts` and `server/app/routes.ts` are an incomplete, inactive scaffold. Their login route returns HTTP 501; do not use them as runtime or treat them as production-ready.
+- The active application remains a legacy-shaped Express application being stabilized; a layered scaffold is not proof that the migration is complete.
+- Modules (identity, RBAC, asset, loan, maintenance, contracts, and approved business capabilities) are implemented in the active runtime; implementation maturity must be verified by source and test evidence.
 
 ---
 
 ## 📚 Dokumentasi Utama & Peta Acuan
 
-Mulai dari [Documentation Authority & AI Handoff Guide](./docs/GABAH-DOCUMENTATION-CONTROL.md). Dokumentasi GABAH dikelola sebagai spesifikasi hidup. Tidak ada satu file yang sendirian menjadi sumber kebenaran untuk seluruh aspek: keputusan bisnis, implementasi, dan bukti tes memiliki fungsi serta otoritas berbeda. **Jangan menganggap semua dokumen otomatis sinkron**; status implementasi harus dibuktikan dari kode, migrasi, dan pengujian pada commit yang disebutkan.
+| Dokumen | Status | Otoritas |
+|---|---|---|
+| [PROJECT-CONTEXT.md](./docs/PROJECT-CONTEXT.md) | Produk | Business decisions |
+| [v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md](./docs/v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md) | V2 source inventory | Legacy source evidence and known conflicts (not current test proof) |
+| [IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) | Legacy archive | Historical 24-Nov GABAH-GAS baseline; not V2 implementation truth |
+| [AI-CHANGE-GUARDRAILS.md](./docs/AI-CHANGE-GUARDRAILS.md) | Eng | Change guardrails |
+| [v2/PRD.md](./docs/v2/PRD.md) | Produk | Full V2 scope |
 
-- **Produk & Kebutuhan**:
-  - [docs/PROJECT-CONTEXT.md](./docs/PROJECT-CONTEXT.md) — keputusan dan batasan bisnis yang disetujui pemilik produk; bukan bukti implementasi
-  - [docs/IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) — perilaku yang ditemukan pada source baseline, status parsial, dan gap implementasi; bukan bukti tes
-  - [PRD.md](./PRD.md) — Product Requirements Document lengkap
-  - [PROJECT-RULES.md](./PROJECT-RULES.md) — Aturan proyek, standar kode, dan kebijakan zero-Laravel
-  - [docs/product/REQUIREMENTS.md](./docs/product/REQUIREMENTS.md) — Spesifikasi kebutuhan fungsional & non-fungsional
-  - [docs/product/BUSINESS-RULES.md](./docs/product/BUSINESS-RULES.md) — Matriks aturan bisnis otoritatif
-- **Arsitektur & Keamanan**:
-  - [docs/architecture/ARCHITECTURE.md](./docs/architecture/ARCHITECTURE.md) — Arsitektur sistem fullstack & alur data
-  - [docs/architecture/RBAC.md](./docs/architecture/RBAC.md) — model Dynamic RBAC, permission, data scope, dan titik penegakan kode
-  - [docs/architecture/DATABASE-DESIGN.md](./docs/architecture/DATABASE-DESIGN.md) — Skema tabel PostgreSQL, relasi, indeks, & trigger
-  - [docs/architecture/API-DESIGN.md](./docs/architecture/API-DESIGN.md) — baseline kontrak API; endpoint dan auth wajib diverifikasi ke exact commit
-  - [docs/architecture/DECISIONS.md](./docs/architecture/DECISIONS.md) — Architectural Decision Records (ADRs) yang telah diterapkan
-- **Desain, Aset & Pengujian**:
-  - [docs/design/DESIGN-SYSTEM.md](./docs/design/DESIGN-SYSTEM.md) — Tipografi, palet warna korporat, tombol, form, dan modal
-  - [docs/asset/ASSET-NUMBERING.md](./docs/asset/ASSET-NUMBERING.md) — catatan implementasi generator dan kebijakan penomoran yang masih menunggu standar korporat
-  - [docs/testing/UAT.md](./docs/testing/UAT.md) — Skenario pengujian penerimaan pengguna (UAT) dan uji keamanan negatif
-- **Riwayat pekerjaan**: gunakan dokumen WORKLOG bertanggal di `docs/progress/`. Laporan audit snapshot lama yang tidak lagi mencerminkan baseline aktif telah dihapus; jangan gunakan salinan audit lama sebagai acuan sistem.
+### Arsitektur & keamanan
+
+- [docs/architecture/ARCHITECTURE.md](./docs/architecture/ARCHITECTURE.md)
+- [docs/architecture/RBAC.md](./docs/architecture/RBAC.md)
+- [docs/architecture/DATABASE-DESIGN.md](./docs/architecture/DATABASE-DESIGN.md)
+- [docs/architecture/API-DESIGN.md](./docs/architecture/API-DESIGN.md)
+- [docs/architecture/DECISIONS.md](./docs/architecture/DECISIONS.md)
+- [docs/architecture/OWASP-TOP10.md](./docs/architecture/OWASP-TOP10.md)
+
+### Desain & pengujian
+
+- [docs/design/DESIGN-SYSTEM.md](./docs/design/DESIGN-SYSTEM.md)
+- [docs/testing/UAT.md](./docs/testing/UAT.md)
+
+### Riwayat pekerjaan
+
+- [docs/progress/WORKLOG-2026-11-30.md](./docs/progress/WORKLOG-2026-11-30.md) — daily work log
+- [docs/progress/WORKLOG-2026-11-30-RUNTIME.md](./docs/progress/WORKLOG-2026-11-30-RUNTIME.md) — runtime and CI recovery worklog
 
 ---
+
+## 🛠️ Toolbox
+
+| Task | Command |
+|---|---|
+| Install / start | `docker compose up -d --build` |
+| Status | `docker compose ps` |
+| Logs | `docker compose logs -f --tail=200 app` |
+| Restart | `docker compose up -d --build` |
+| Build | `npm run build` |
+| Lint | `npm run lint` |
+| Test | `npm run test*` |
+
+---
+
+## 🔒 Security Baseline
+
+- Protected API endpoints in the active runtime must enforce authentication and authorization; coverage must be demonstrated by endpoint tests, not assumed from documentation.
+- Password hashing with bcrypt.
+- `HttpOnly`, `Secure`, `SameSite=strict` session cookies.
+- HTTPS and HSTS in production.
+- CSP header (report-only initial rollout).
+- Rate limiting on login and public endpoints.
+- Audit trail and immutable logs.
+- Secrets never committed (`.env` excluded, `*.session` and `*.token` denied).
+- Secrets and debug data never persist to `server/data/`.
+
+---
+
+## ⚠️ Known limitations
+
+- Dynamic asset numbering format is still under standardization.
+- Desktop client (endpoints Windows/Linux) is not yet delivered.
+- Multi-region deployment requires external reference and testing.
+
+---
+
+## 🙏 Credits
+
+GABAH is developed by the engineering team. All rights reserved.

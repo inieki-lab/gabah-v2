@@ -8,7 +8,6 @@ import {
   ShieldAlert,
   Building,
   RefreshCw,
-  Link2,
   History,
   CheckCircle2,
   XCircle,
@@ -27,7 +26,6 @@ interface ContractsViewProps {
   onRefresh: () => void;
   showToast: (msg: string, type?: 'success' | 'warning' | 'info') => void;
   onCreateContract: () => void;
-  onCreateLinkedTicket: (contract: Contract) => void;
 }
 
 const STATUS_META: Record<ContractStatus, { label: string; className: string }> = {
@@ -61,7 +59,6 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
   onRefresh,
   showToast,
   onCreateContract,
-  onCreateLinkedTicket,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
@@ -78,18 +75,10 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
   const isAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const isReadOnly = GabahService.isReadOnly(currentUser);
-  const hasPermission = (permission: string, legacyRoles: string[] = []) => {
-    if (isAdmin) return true;
-    if (Array.isArray(currentUser.permission_keys)) {
-      return currentUser.permission_keys.includes('*') || currentUser.permission_keys.includes(permission);
-    }
-    return legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
-  };
-  // Legacy file-store compatibility is restricted to actual IT/GA roles.
-  // Supply Chain and PIBC are office/location labels, not application roles.
-  const canManage = !isReadOnly && hasPermission('contracts.create', ['IT', 'GA']);
-  const canCreateLinkedTicket = !isReadOnly && hasPermission('tickets.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
-  const canUploadDocuments = !isReadOnly && hasPermission('contracts.documents.upload', ['IT', 'GA']);
+  const hasPermission = (permission: string) => !isReadOnly && (isAdmin
+    || (hasPermissionMetadata && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission))));
+  const canManage = hasPermission('contracts.create');
+  const canUploadDocuments = hasPermission('contracts.documents.upload');
 
   const vendors = useMemo(() => Array.from(new Set(contracts.map(c => c.vendor_name))).sort(), [contracts]);
   const types = useMemo(() => Array.from(new Set(contracts.map(c => c.contract_type))).sort(), [contracts]);
@@ -202,7 +191,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
             Contract Management
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Register kontrak lintas divisi — domain tersendiri, bukan kategori helpdesk. Ticket dapat ditautkan untuk tindak lanjut.
+            Register kontrak lintas divisi sebagai domain administrasi bisnis tersendiri.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -285,7 +274,7 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
           const rb = reminderBadge(contract);
           const st = STATUS_META[contract.status] || STATUS_META.active;
           const isOpen = expandedId === contract.id;
-          const canDecide = !isReadOnly && hasPermission('contracts.renewal.decide', ['IT', 'GA']);
+          const canDecide = !isReadOnly && hasPermission('contracts.renewal.decide');
 
           return (
             <div key={contract.id} className="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden">
@@ -333,15 +322,6 @@ export const ContractsView: React.FC<ContractsViewProps> = ({
                   >
                     <History className="w-3.5 h-3.5" /> Log Notifikasi ({contract.id in notifLogs ? notifLogs[contract.id].length : '…'})
                   </button>
-                  {canCreateLinkedTicket && (
-                    <button
-                      onClick={() => onCreateLinkedTicket(contract)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-[11px] font-semibold text-slate-700"
-                      title="Buat tiket tindak lanjut yang tertaut ke kontrak ini"
-                    >
-                      <Link2 className="w-3.5 h-3.5" /> Buat Tiket Terkait
-                    </button>
-                  )}
                   {canDecide && ['active', 'expiring', 'renewal_in_progress'].includes(contract.status) && (
                     <>
                       <button

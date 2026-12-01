@@ -69,11 +69,10 @@ export const LoansView: React.FC<LoansViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[] = []) =>
+  const hasEffectivePermission = (permission: string) =>
     !isReadOnly && (isSuperAdmin || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role))));
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission))));
+  const canCreateLoan = hasEffectivePermission('loans.create');
   const safeLoans = Array.isArray(loans) ? loans : [];
   const safeAssets = Array.isArray(assets) ? assets : [];
 
@@ -90,13 +89,13 @@ export const LoansView: React.FC<LoansViewProps> = ({
   });
 
   const canApprove = (loan: Loan) => loan.allowed_actions?.approve
-    ?? hasEffectivePermission('loans.approve', ['Admin GABAH', 'IT', 'GA']);
+    ?? hasEffectivePermission('loans.approve');
   const canReject = (loan: Loan) => loan.allowed_actions?.reject
-    ?? hasEffectivePermission('loans.reject', ['Admin GABAH', 'IT', 'GA']);
+    ?? hasEffectivePermission('loans.reject');
   const canHandover = (loan: Loan) => loan.allowed_actions?.handover
-    ?? hasEffectivePermission('loans.handover', ['Admin GABAH', 'IT', 'GA']);
+    ?? hasEffectivePermission('loans.handover');
   const canReturn = (loan: Loan) => loan.allowed_actions?.return
-    ?? (!isReadOnly && (hasEffectivePermission('loans.return', ['Admin GABAH', 'IT', 'GA']) || loan.borrower_id === currentUser.id));
+    ?? (!isReadOnly && (hasEffectivePermission('loans.return') || loan.borrower_id === currentUser.id));
 
   return (
     <div className="space-y-6">
@@ -276,7 +275,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
 
               </div>
 
-              {/* Action buttons per status & RBAC role */}
+              {/* Action buttons per status & effective permission */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <div className="text-xs text-slate-500 flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-slate-400" />

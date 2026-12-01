@@ -2,14 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Asset, 
   Loan, 
-  Ticket, 
   Vendor, 
   KnowledgeArticle, 
   AuditLog, 
   UserProfile, 
-  TicketStatus,
-  AssetCategoryType,
-  TicketPriority,
   MaintenanceSchedule,
   MaintenanceStatus,
   MeetingRoom,
@@ -29,7 +25,6 @@ import { DashboardView } from './components/views/DashboardView';
 import { AssetsView } from './components/views/AssetsView';
 import { MaintenanceView } from './components/views/MaintenanceView';
 import { LoansView } from './components/views/LoansView';
-import { TicketsView } from './components/views/TicketsView';
 import { LicensesView } from './components/views/LicensesView';
 import { VendorsView } from './components/views/VendorsView';
 import { KnowledgeBaseView } from './components/views/KnowledgeBaseView';
@@ -41,7 +36,6 @@ import { MeetingRoomsView } from './components/views/MeetingRoomsView';
 
 import { CreateAssetModal } from './components/modals/CreateAssetModal';
 import { CreateLoanModal } from './components/modals/CreateLoanModal';
-import { CreateTicketModal } from './components/modals/CreateTicketModal';
 import { AssetDetailModal } from './components/modals/AssetDetailModal';
 import { QRCodeModal } from './components/modals/QRCodeModal';
 import { QRScannerModal } from './components/modals/QRScannerModal';
@@ -59,7 +53,6 @@ export default function App() {
   // Authoritative server-backed state
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>(INITIAL_VENDORS);
@@ -69,7 +62,6 @@ export default function App() {
   const [roomReservations, setRoomReservations] = useState<RoomReservation[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [isCreateContractModalOpen, setIsCreateContractModalOpen] = useState(false);
-  const [contractForLinkedTicket, setContractForLinkedTicket] = useState<Contract | null>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isAssetImportOpen, setIsAssetImportOpen] = useState(false);
   const [movements, setMovements] = useState<AssetMovement[]>([]);
@@ -92,10 +84,7 @@ export default function App() {
   // Modals state
   const [isCreateAssetModalOpen, setIsCreateAssetModalOpen] = useState(false);
   const [isCreateLoanModalOpen, setIsCreateLoanModalOpen] = useState(false);
-  const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
-  const [preselectedTicketAssetId, setPreselectedTicketAssetId] = useState<string | undefined>(undefined);
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
-  const [linkedTicketContractId, setLinkedTicketContractId] = useState<string | undefined>(undefined);
   const [selectedAssetForDetail, setSelectedAssetForDetail] = useState<Asset | null>(null);
   const [selectedAssetForEdit, setSelectedAssetForEdit] = useState<Asset | null>(null);
   const [selectedAssetForQr, setSelectedAssetForQr] = useState<Asset | null>(null);
@@ -103,16 +92,6 @@ export default function App() {
   const [selectedAssetForBast, setSelectedAssetForBast] = useState<Asset | null>(null);
   const [isAdministrationModalOpen, setIsAdministrationModalOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
-
-  const handleOpenNewTicketModal = () => {
-    setPreselectedTicketAssetId(undefined);
-    setIsCreateTicketModalOpen(true);
-  };
-
-  const handleReportAssetTicket = (ast: Asset) => {
-    setPreselectedTicketAssetId(ast.id);
-    setIsCreateTicketModalOpen(true);
-  };
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
@@ -140,7 +119,6 @@ export default function App() {
   const clearRoleScopedData = () => {
     setAssets([]);
     setLoans([]);
-    setTickets([]);
     setAuditLogs([]);
     setAllUsers([]);
     setVendors([]);
@@ -157,12 +135,8 @@ export default function App() {
     setSelectedAssetForQr(null);
     setSelectedLoanForBast(null);
     setSelectedAssetForBast(null);
-    setPreselectedTicketAssetId(undefined);
-    setContractForLinkedTicket(null);
-    setLinkedTicketContractId(undefined);
     setIsCreateAssetModalOpen(false);
     setIsCreateLoanModalOpen(false);
-    setIsCreateTicketModalOpen(false);
     setIsCreateContractModalOpen(false);
     setIsChangePasswordOpen(false);
     setIsAssetImportOpen(false);
@@ -175,10 +149,9 @@ export default function App() {
     const generation = dataRefreshGeneration.current;
     try {
       setIsLoading(true);
-      const [fetchedAssets, fetchedLoans, fetchedTickets, fetchedLogs, fetchedUsers, fetchedRooms, fetchedReservations, fetchedContracts, fetchedMaintenances, fetchedVendors, fetchedKnowledge, fetchedMovements] = await Promise.all([
+      const [fetchedAssets, fetchedLoans, fetchedLogs, fetchedUsers, fetchedRooms, fetchedReservations, fetchedContracts, fetchedMaintenances, fetchedVendors, fetchedKnowledge, fetchedMovements] = await Promise.all([
         gabahApi.getAssets().catch(() => []),
         gabahApi.getLoans().catch(() => []),
-        gabahApi.getTickets().catch(() => []),
         gabahApi.getAuditLogs().catch(() => []),
         gabahApi.getUsers().catch(() => []),
         gabahApi.getMeetingRooms().catch(() => []),
@@ -196,7 +169,6 @@ export default function App() {
 
       if (Array.isArray(fetchedAssets)) setAssets(fetchedAssets);
       if (Array.isArray(fetchedLoans)) setLoans(fetchedLoans);
-      if (Array.isArray(fetchedTickets)) setTickets(fetchedTickets);
       if (Array.isArray(fetchedLogs)) setAuditLogs(fetchedLogs);
       if (Array.isArray(fetchedUsers)) setAllUsers(fetchedUsers);
       if (Array.isArray(fetchedRooms)) setMeetingRooms(fetchedRooms);
@@ -242,29 +214,6 @@ export default function App() {
     }
     initAuth();
   }, [refreshData]);
-
-  // Handle Role Switch (SECURITY CR-01: identity changes ONLY when the server
-  // confirms the switch and returns a fresh session token; no local fallback
-  // that would simulate a role change the server refused.)
-  const handleSelectUser = async (user: UserProfile) => {
-    try {
-      const res = await gabahApi.switchRole(user.id);
-      const targetUser = res?.user || res?.data?.user;
-      if (!targetUser) {
-        showToast('Alih peran ditolak oleh server.', 'warning');
-        return;
-      }
-      dataRefreshGeneration.current += 1;
-      clearRoleScopedData();
-      setCurrentUser(targetUser);
-      setCurrentTab('dashboard');
-      setMeetingCategoryFilter('all');
-      showToast(`Berpindah akun aktif: ${targetUser.name} (${targetUser.role_label || targetUser.role})`, 'info');
-      await refreshData();
-    } catch (err: any) {
-      showToast(err?.message || 'Alih peran ditolak oleh server.', 'warning');
-    }
-  };
 
   const refreshModuleStatuses = useCallback(async () => {
     setModuleStatusLoadFailed(false);
@@ -389,7 +338,7 @@ export default function App() {
           due_date: data.due_date,
           borrower_phone: data.borrower_phone,
         });
-        showToast(`${res.count || data.asset_ids.length} Permohonan pinjaman berhasil diajukan! Tiket diteruskan independen ke divisi terkait (IT/GA).`);
+        showToast(`${res.count || data.asset_ids.length} permohonan pinjaman berhasil diajukan melalui alur persetujuan aset.`);
       } else {
         const targetAssetId = data.asset_ids?.[0] || data.asset_id || '';
         const newLoan = await gabahApi.requestLoan({
@@ -482,65 +431,12 @@ export default function App() {
     setSelectedAssetForBast(ast);
   };
 
-  // 8. Create Ticket (SLA Engine Server-Side)
-  const handleCreateTicket = async (data: {
-    title: string;
-    description: string;
-    category: AssetCategoryType;
-    priority: TicketPriority;
-    related_asset_id?: string;
-  }) => {
-    try {
-      const newTicket = await gabahApi.createTicket({
-        title: data.title,
-        description: data.description,
-        category: data.category,
-        priority: data.priority,
-        related_asset_id: data.related_asset_id,
-        contract_id: linkedTicketContractId,
-      });
-
-      showToast(`Tiket ${newTicket.ticket_number} berhasil dibuat! Target SLA: ${newTicket.sla_hours} jam.`);
-      setIsCreateTicketModalOpen(false);
-      setPreselectedTicketAssetId(undefined);
-      await refreshData();
-    } catch (err: any) {
-      showToast(err.message || 'Gagal membuat tiket', 'warning');
-    }
-  };
-
-  // 9. Update Ticket Status
-  const handleUpdateTicketStatus = async (ticketId: string, status: TicketStatus, notes?: string) => {
-    try {
-      const updated = await gabahApi.updateTicketStatus(ticketId, status, notes);
-      showToast(`Tiket ${updated.ticket_number} diperbarui ke status: ${status}.`);
-      await refreshData();
-    } catch (err: any) {
-      showToast(err.message || 'Gagal memperbarui status tiket', 'warning');
-    }
-  };
-
-  const handleUpdateTicketAssignment = async (ticketId: string, assignedAgentId: string | null) => {
-    const updated = await gabahApi.updateTicketAssignment(ticketId, assignedAgentId);
-    showToast(assignedAgentId
-      ? `Tiket ${updated.ticket_number} berhasil ditugaskan kepada ${updated.assigned_agent_name}.`
-      : `Penugasan tiket ${updated.ticket_number} dilepas.`);
-    await refreshData();
-  };
-
   // 10b. Contract Management (separate domain)
   const handleCreateContract = async (payload: any) => {
     const created = await gabahApi.createContract(payload);
     showToast(`Kontrak ${created.contract_number} berhasil didaftarkan.`);
     await refreshData();
     return created;
-  };
-
-  const handleCreateLinkedTicket = (contract: Contract) => {
-    setContractForLinkedTicket(contract);
-    setLinkedTicketContractId(contract.id);
-    setPreselectedTicketAssetId(undefined);
-    setIsCreateTicketModalOpen(true);
   };
 
   // 10. Meeting Rooms Operations
@@ -632,13 +528,10 @@ export default function App() {
   // permission + module-specific data scope. Do not apply a second, stale
   // role-name filter in the browser: a Karyawan may hold additional job roles.
   const pendingLoans = loans.filter(l => l.status === 'pending');
-  const visibleTickets = currentUser ? tickets : [];
   const visibleAssets = currentUser ? assets : [];
   const visibleLoans = currentUser ? loans : [];
   const visibleMaintenanceSchedules = currentUser ? maintenanceSchedules : [];
   const visibleContracts = currentUser ? contracts : [];
-  const urgentTickets = visibleTickets.filter(t => t.priority === 'urgent' && t.status !== 'resolved' && t.status !== 'closed');
-  const openTickets = visibleTickets.filter(t => t.status === 'open' || t.status === 'in_progress');
   const pendingReservations = roomReservations.filter(r => r.status === 'pending_approval');
 
   if (viewMode === 'landing') {
@@ -734,8 +627,6 @@ export default function App() {
       {/* Top Header Navbar with Account Menu & Scan Barcode */}
       <HeaderNavbar
         currentUser={currentUser}
-        allUsers={allUsers}
-        onSelectUser={handleSelectUser}
         onOpenScannerModal={() => setIsScannerModalOpen(true)}
         onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
         onChangePassword={() => setIsChangePasswordOpen(true)}
@@ -757,10 +648,8 @@ export default function App() {
           showToast('Sesi selesai, berhasil logout.', 'info');
         }}
         pendingLoans={pendingLoans}
-        urgentTickets={urgentTickets}
         roomReservations={roomReservations}
         onNavigateToLoans={() => navigateToTab('loans')}
-        onNavigateToTickets={() => navigateToTab('tickets')}
         onNavigateToMeetingRooms={(category) => {
           if (category) {
             setMeetingCategoryFilter(category);
@@ -777,7 +666,6 @@ export default function App() {
           currentTab={activeTab || 'dashboard'}
           onTabChange={navigateToTab}
           pendingLoansCount={pendingLoans.length}
-          openTicketsCount={openTickets.length}
           pendingReservationsCount={pendingReservations.length}
           documentationRequestsCount={roomReservations.filter(r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)).length}
           itFacilitiesCount={roomReservations.filter(r => !['cancelled', 'rejected'].includes(r.status) && GabahService.getITFacilities(r).length > 0).length}
@@ -823,13 +711,11 @@ export default function App() {
             <DashboardView
               assets={visibleAssets}
               loans={visibleLoans}
-              tickets={visibleTickets}
               currentUser={currentUser}
               auditLogs={auditLogs}
               roomReservations={roomReservations}
               onNavigate={navigateToTab}
               onOpenNewLoanModal={() => setIsCreateLoanModalOpen(true)}
-              onOpenNewTicketModal={handleOpenNewTicketModal}
               onOpenNewAssetModal={() => setIsCreateAssetModalOpen(true)}
             />
           )}
@@ -840,9 +726,7 @@ export default function App() {
               loans={visibleLoans}
               currentUser={currentUser}
               onSelectAsset={setSelectedAssetForDetail}
-              onReportAsset={handleReportAssetTicket}
               onOpenNewLoanModal={() => setIsCreateLoanModalOpen(true)}
-              onOpenNewTicketModal={handleOpenNewTicketModal}
               onReturnLoan={(loanId) => handleReturnLoan(loanId, 'good', 'Diajukan pengembalian oleh peminjam via Portal Aset Saya')}
             />
           )}
@@ -877,7 +761,6 @@ export default function App() {
                 setSelectedAssetForDetail(ast);
                 setIsCreateLoanModalOpen(true);
               }}
-              onReportAsset={handleReportAssetTicket}
               onOpenImportModal={() => setIsAssetImportOpen(true)}
             />
           )}
@@ -928,16 +811,6 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'tickets' && (
-            <TicketsView
-              tickets={visibleTickets}
-              assets={visibleAssets}
-              currentUser={currentUser}
-              onOpenNewTicketModal={handleOpenNewTicketModal}
-              onUpdateTicketStatus={handleUpdateTicketStatus}
-              onUpdateTicketAssignment={handleUpdateTicketAssignment}
-            />
-          )}
 
           {activeTab === 'licenses' && (
             <LicensesView
@@ -980,7 +853,6 @@ export default function App() {
             <ReportsView
               assets={visibleAssets}
               loans={visibleLoans}
-              tickets={visibleTickets}
               auditLogs={auditLogs}
               maintenanceSchedules={visibleMaintenanceSchedules}
             />
@@ -993,7 +865,6 @@ export default function App() {
               onRefresh={refreshData}
               showToast={showToast}
               onCreateContract={() => setIsCreateContractModalOpen(true)}
-              onCreateLinkedTicket={handleCreateLinkedTicket}
             />
           )}
         </main>
@@ -1017,22 +888,6 @@ export default function App() {
         onRequestLoan={handleRequestLoan}
       />
 
-      <CreateTicketModal
-        isOpen={isCreateTicketModalOpen}
-        onClose={() => {
-          setIsCreateTicketModalOpen(false);
-          setPreselectedTicketAssetId(undefined);
-          setContractForLinkedTicket(null);
-          setLinkedTicketContractId(undefined);
-        }}
-        assets={visibleAssets}
-        loans={visibleLoans}
-        currentUser={currentUser}
-        preselectedAssetId={preselectedTicketAssetId}
-        linkedContract={contractForLinkedTicket}
-        onCreateTicket={handleCreateTicket}
-      />
-
       <CreateContractModal
         isOpen={isCreateContractModalOpen}
         onClose={() => setIsCreateContractModalOpen(false)}
@@ -1047,7 +902,6 @@ export default function App() {
         onOpenQrModal={setSelectedAssetForQr}
         onOpenBastModal={handleGenerateBastForAsset}
         assetLoans={(visibleLoans || []).filter(l => l.asset_id === selectedAssetForDetail?.id)}
-        assetTickets={(visibleTickets || []).filter(t => t.related_asset_id === selectedAssetForDetail?.id)}
         assetMovements={(movements || []).filter(m => m.asset_id === selectedAssetForDetail?.id)}
         onEditThisAsset={(ast) => {
           setSelectedAssetForEdit(ast);
@@ -1055,9 +909,6 @@ export default function App() {
         onLoanThisAsset={(ast) => {
           setSelectedAssetForDetail(ast);
           setIsCreateLoanModalOpen(true);
-        }}
-        onReportThisAsset={(ast) => {
-          handleReportAssetTicket(ast);
         }}
         onUpdateAsset={handleUpdateAsset}
         currentUser={currentUser}
@@ -1137,7 +988,6 @@ export default function App() {
         auditLogs={auditLogs}
         assets={assets}
         loans={loans}
-        tickets={tickets}
         currentUser={currentUser}
         activeRole={currentUser.role}
         onUpdateUser={(updated) => {
@@ -1170,7 +1020,6 @@ export default function App() {
         onClose={() => setIsGlobalSearchOpen(false)}
         assets={isNavTabAllowedForRole(currentUser.role, 'assets', currentUser.permission_keys) || isNavTabAllowedForRole(currentUser.role, 'my_assets', currentUser.permission_keys) ? visibleAssets : []}
         loans={isNavTabAllowedForRole(currentUser.role, 'loans', currentUser.permission_keys) ? visibleLoans : []}
-        tickets={isNavTabAllowedForRole(currentUser.role, 'tickets', currentUser.permission_keys) ? visibleTickets : []}
         onSelectAsset={(ast) => {
           if (!isNavTabAllowedForRole(currentUser.role, 'assets', currentUser.permission_keys) && !isNavTabAllowedForRole(currentUser.role, 'my_assets', currentUser.permission_keys)) {
             showToast('Akses pencarian aset tidak tersedia untuk peran Anda.', 'warning');
@@ -1181,9 +1030,6 @@ export default function App() {
         }}
         onSelectLoan={(_loan) => {
           navigateToTab('loans');
-        }}
-        onSelectTicket={(_ticket) => {
-          navigateToTab('tickets');
         }}
       />
     </div>

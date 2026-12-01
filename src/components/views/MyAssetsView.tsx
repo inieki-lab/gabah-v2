@@ -5,7 +5,6 @@ import {
   Monitor,
   Car,
   CalendarClock,
-  LifeBuoy,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -27,9 +26,7 @@ interface MyAssetsViewProps {
   loans: Loan[];
   currentUser: UserProfile;
   onSelectAsset?: (asset: Asset) => void;
-  onReportAsset?: (asset: Asset) => void;
   onOpenNewLoanModal?: () => void;
-  onOpenNewTicketModal?: () => void;
   onReturnLoan?: (loanId: string) => void;
 }
 
@@ -38,9 +35,7 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
   loans = [],
   currentUser,
   onSelectAsset,
-  onReportAsset,
   onOpenNewLoanModal,
-  onOpenNewTicketModal,
   onReturnLoan,
 }) => {
   const [filterType, setFilterType] = useState<'all' | 'assigned' | 'loaned'>('all');
@@ -48,15 +43,11 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[]): boolean => !isReadOnly && (
-    isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role)))
+  const hasEffectivePermission = (permission: string): boolean => !isReadOnly && (
+    isSuperAdmin || (hasPermissionMetadata
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)))
   );
-  const canCreateTicket = hasEffectivePermission('tickets.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
-  const canCreateAnyTicket = canCreateTicket || hasEffectivePermission('tickets.create.me', []);
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
+  const canCreateLoan = hasEffectivePermission('loans.create');
 
   // Find assets assigned to this user
   const assignedAssets = assets.filter((asset) => {
@@ -118,15 +109,6 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {canCreateAnyTicket && onOpenNewTicketModal && (
-              <button
-                onClick={onOpenNewTicketModal}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold transition-all shadow-xs"
-            >
-              <LifeBuoy className="w-4 h-4 text-rose-600" />
-              Lapor Kendala Baru
-              </button>
-            )}
             {canCreateLoan && onOpenNewLoanModal && (
               <button
                 onClick={onOpenNewLoanModal}
@@ -260,17 +242,8 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
                 <Package className="w-10 h-10 text-slate-400 mx-auto" />
                 <h4 className="text-sm font-bold text-slate-800">Belum Ada Perangkat Tetap yang Ditugaskan</h4>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Jika Anda membutuhkan laptop atau komputer kerja baru, silakan ajukan tiket permohonan inventaris ke Divisi IT atau GA.
+                  Jika Anda membutuhkan perangkat kerja baru, hubungi unit pengelola aset sesuai prosedur internal perusahaan.
                 </p>
-                {canCreateAnyTicket && onOpenNewTicketModal && (
-                  <button
-                    onClick={onOpenNewTicketModal}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors mt-2"
-                >
-                  <LifeBuoy className="w-3.5 h-3.5 text-rose-600" />
-                  Ajukan Permohonan Perangkat
-                  </button>
-                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -352,15 +325,6 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
                         Detail Spesifikasi
                       </button>
 
-                      {canCreateTicket && onReportAsset && (
-                        <button
-                          onClick={() => onReportAsset(asset)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors shadow-2xs"
-                      >
-                        <LifeBuoy className="w-3.5 h-3.5" />
-                        Lapor Kendala
-                        </button>
-                      )}
                     </div>
                   </div>
                 ))}
@@ -447,22 +411,6 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
                       </span>
 
                       <div className="flex items-center gap-2">
-                        {canCreateTicket && (
-                          <button
-                            onClick={() => {
-                              const matchedAsset = assets.find(a => a.id === loan.asset_id);
-                            if (matchedAsset && onReportAsset) {
-                              onReportAsset(matchedAsset);
-                            } else if (onOpenNewTicketModal) {
-                              onOpenNewTicketModal();
-                            }
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors shadow-2xs"
-                        >
-                          <LifeBuoy className="w-3.5 h-3.5" />
-                          Lapor Kendala
-                          </button>
-                        )}
 
                         {!isReadOnly && (loan.status === 'borrowed' || loan.status === 'active') && (
                           <button

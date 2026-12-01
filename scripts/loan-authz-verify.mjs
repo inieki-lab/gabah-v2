@@ -32,18 +32,28 @@ function record(test, expected, actual, pass) {
   results.push({ test, expected, actual, pass: Boolean(pass) });
 }
 
-// Guard the loan-list visibility fallback: canonical Karyawan profiles can
-// carry IT/GA custody through role_keys, while PostgreSQL stays scope-based.
+const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
+
+// Guard loan-list visibility: both persistence modes use explicit owner scopes;
+// role_keys and primary profile labels never grant custody visibility.
 const loanListRouteSource = fs.readFileSync('server.ts', 'utf8')
   .split("app.get('/api/loans'")[1]?.split("app.post('/api/loans'")[0] || '';
-assert.match(
+assert.doesNotMatch(
   loanListRouteSource,
-  /hasApplicationRole\(actor, String\(loan\.owner_division \|\| ''\)\.trim\(\)\.toLowerCase\(\)\.replace\(\/\[\^a-z0-9\]\+\/g, '_'\)\)/,
-  'file-store loan list must honor secondary owner capabilities'
+  /hasApplicationRole\(actor,/,
+  'file-store loan list must not infer authorization from fixed role keys'
 );
-record('Loan list file-store scope honors secondary role_keys', 'IT/GA functional capability', 'hasApplicationRole(owner division)', true);
+assert.match(
+  fs.readFileSync('server.ts', 'utf8'),
+  /permissionKeys\.includes\('\*'\) \|\| permissionKeys\.includes\(permissionKey\)/,
+  'file-store permission guard must require explicit permission keys'
+);
+assert.match(loanServiceSource, /hasActorRbacScope\(actor, 'division', owner, 'loans'\)/,
+  'file-store loan custody must require an explicit owner-domain scope snapshot');
+record('Loan list file-store scope does not infer grants from role keys', 'permission/scope only', 'no role-key authorization fallback', true);
+assert.match(loanListRouteSource, /hasActorRbacScope\(actor, 'division', loan\.owner_division, 'loans'\)/,
+  'loan list visibility must use the shared explicit owner-scope resolver in every persistence mode');
 
-const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
 const loanCreateRouteSource = fs.readFileSync('server.ts', 'utf8')
   .split("app.post('/api/loans'")[1]?.split("app.post('/api/loans/:id/approve'")[0] || '';
 assert.match(loanServiceSource, /static requestLoansBatch\([\s\S]*Full read-only preflight[\s\S]*return assetIds\.map/);
@@ -162,10 +172,9 @@ async function main() {
     const it = await login('it.support@foodstation.co.id', userPass);
     const ga = await login('ga@foodstation.co.id', userPass);
     const karyawan = await login('hendra.w@foodstation.co.id', userPass);
-    const humas = await login('humas@foodstation.co.id', userPass);
-    record('Setup: custodian & staff logins (IT/GA/Karyawan/Humas)', '4 tokens', [it, ga, karyawan, humas].filter(x => x.token).length + ' tokens',
-      [it, ga, karyawan, humas].every(x => x.token));
-    if (!admin.token || !it.token || !ga.token || !karyawan.token || !humas.token) {
+    record('Setup: custodian & staff logins (IT/GA/Karyawan)', '4 tokens', [it, ga, karyawan].filter(x => x.token).length + ' tokens',
+      [it, ga, karyawan].every(x => x.token));
+    if (!admin.token || !it.token || !ga.token || !karyawan.token) {
       throw new Error('Missing sessions — cannot continue.');
     }
 
@@ -464,9 +473,6 @@ async function main() {
     // Custodian of the WRONG division (GA on an IT loan).
     const hWrongDivision = await req(base, 'POST', `/api/loans/${L1.id}/handover`, { token: ga.token, body: { handoverNotes: 'x' } });
     record('Unauthorized handover: GA custodian on IT loan', '403', `HTTP ${hWrongDivision.status}`, hWrongDivision.status === 403);
-    // Plain staff (Humas) who merely knows the loan ID.
-    const hHumas = await req(base, 'POST', `/api/loans/${L1.id}/handover`, { token: humas.token, body: { handoverNotes: 'x' } });
-    record('Unauthorized handover: Humas (knows loan ID only)', '403', `HTTP ${hHumas.status}`, hHumas.status === 403);
     // Unauthenticated caller.
     const hAnon = await req(base, 'POST', `/api/loans/${L1.id}/handover`, { body: { handoverNotes: 'x' } });
     record('Unauthorized handover: anonymous', '401', `HTTP ${hAnon.status}`, hAnon.status === 401);
@@ -543,8 +549,6 @@ async function main() {
     record('User A cannot handover user B loan (L5)', '403', `HTTP ${aL5cross.status}`, aL5cross.status === 403);
     const rCross = await req(base, 'POST', `/api/loans/${L5.id}/return`, { token: karyawan.token, body: { condition: 'good', returnNotes: 'x' } });
     record('User A cannot return user B loan (L5)', '403', `HTTP ${rCross.status}`, rCross.status === 403);
-    const rCross2 = await req(base, 'POST', `/api/loans/${L5.id}/return`, { token: humas.token, body: { condition: 'good', returnNotes: 'x' } });
-    record('Unauthorized return: Humas on user B loan (L5)', '403', `HTTP ${rCross2.status}`, rCross2.status === 403);
     const l5StatusAfterDenied = await loanStatus(L5.id);
     record('Denied attempts never mutate the loan (L5 still borrowed)', 'borrowed', l5StatusAfterDenied, l5StatusAfterDenied === 'borrowed');
 

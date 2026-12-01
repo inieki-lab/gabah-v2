@@ -1,3 +1,5 @@
+> **LEGACY REFERENCE — NOT AUTHORITATIVE FOR GABAH V2.** This document describes historical GABAH-GAS requirements and implementation. Where it conflicts with `docs/PROJECT-CONTEXT.md`, `docs/v2/PRD.md`, or `docs/v2/DECISIONS.md`, the approved V2 documents take precedence. IT Helpdesk/ticketing is outside GABAH V2 scope; do not implement ticket workflows from this document. Revalidate every retained rule against the V2 source and owner-approved requirements.
+
 # GABAH — Role-Based Access Control (RBAC) Specification
 
 **Dokumen:** `docs/architecture/RBAC.md`  
@@ -95,30 +97,11 @@ Sumber implementasi yang harus ditinjau bersama sebelum perubahan RBAC:
 
 Setiap perubahan harus memeriksa route, domain service, policy, persistence/migration, API client, UI, dan test yang terdampak. Jangan mengandalkan nomor baris dokumentasi karena kode terus berubah.
 
-## 4. Legacy Seed/Test Accounts (Not an HR Roster or Canonical Role List)
+## 4. Legacy Account Fixtures — Retired as Documentation
 
-> **Status:** Tabel berikut adalah fixture akun/alias dari seed lama untuk kompatibilitas dan pengujian. Nama, jabatan, unit, role primer, dan email harus diverifikasi sebelum digunakan dalam UAT; tabel ini bukan roster HR atau sumber assignment produksi.
->
-> **SECURITY (CR-02):** Tidak ada password default yang ditulis di dokumentasi.
-> Kredensial awal diprovision dari environment secrets saat boot:
-> `GABAH_INITIAL_ADMIN_PASSWORD` (akun Admin GABAH) dan
-> `GABAH_INITIAL_USER_PASSWORD` (akun non-admin), atau di-generate acak CSPRNG
-> per akun pada mode development (disimpan sekali di file yang di-gitignore).
-> Placeholder dalam tabel di bawah hanyalah penanda, bukan nilai nyata.
+This legacy reference intentionally does not publish employee names, email addresses, credentials, or a canonical role roster. Historical seed identities are not an HR directory and must not be copied into new environments or UAT.
 
-| Peran | Nama Pegawai | Email Kanonikal | Password | Divisi & Jabatan |
-|:---|:---|:---|:---|:---|
-| **Admin GABAH** | Budi Santoso | `admin@foodstation.co.id` | `<INITIAL_ADMIN_PASSWORD>` | IT / Super Administrator |
-| **Karyawan + role IT** | Dani Setiawan | `it.support@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | IT / IT Technical Support |
-| **Karyawan + role GA** | Siti Rahmawati | `ga@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / General Affairs & Sarpras |
-| **Karyawan + role Sekretariat Direksi** | Dewi Anggraini, S.Sos | `sekretariat.direksi@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / Staf Sekretariat Direksi |
-| **Karyawan + role Humas** | Rina Kartika, M.I.Kom | `humas@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / Staf Humas & Protokoler |
-| **Karyawan** | Agus Pratama | `sc.warehouse@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Unit Supply Chain / lokasi RPC/SC |
-| **Karyawan** | Bambang Hermawan | `pibc.admin@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Unit PIBC / lokasi PIBC |
-| **Karyawan** | Hendra Wijaya | `hendra.w@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Komersial / Staf Komersial |
-| **Karyawan + role Auditor** | Maya Indriani, SE, Ak, CA | `auditor@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Audit / Auditor Internal (SPI) |
-
----
+Use the current UAT runbook and environment-provisioned synthetic accounts. Production must not create synthetic demo users or operational demo records. All operational capabilities are assigned through Dynamic RBAC.
 
 ## 5. Otorisasi Dinamis — Progres Enforcement Permission
 

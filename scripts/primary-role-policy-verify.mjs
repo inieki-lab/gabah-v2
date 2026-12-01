@@ -6,6 +6,8 @@ const modal = fs.readFileSync('src/components/modals/AdministrationModal.tsx', '
 const service = fs.readFileSync('src/services/gabahService.ts', 'utf8');
 const navigation = fs.readFileSync('src/navigation/roleNavigation.ts', 'utf8');
 const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
+const app = fs.readFileSync('src/App.tsx', 'utf8');
+const api = fs.readFileSync('src/services/gabahApi.ts', 'utf8');
 const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
 const migration = fs.readFileSync('server/migrations/048_dynamic_employee_profile_normalization.sql', 'utf8');
 
@@ -21,22 +23,23 @@ const bulk = routeBody("app.post('/api/users/bulk-import'", ["app.patch('/api/us
 const patch = routeBody("app.patch('/api/users/:id'", ["app.delete('/api/users/:id'"]);
 
 const applicationRoleStart = server.indexOf('const hasApplicationRole');
-const applicationRoleEnd = server.indexOf('// Permission guard for migrated endpoints', applicationRoleStart);
+const applicationRoleEnd = server.indexOf('const requireDynamicRbacPermission', applicationRoleStart);
 assert.ok(applicationRoleStart >= 0 && applicationRoleEnd > applicationRoleStart, 'Dynamic RBAC role resolver exists');
 const applicationRole = server.slice(applicationRoleStart, applicationRoleEnd);
 assert.ok(applicationRole.includes('return getEffectiveRoleKeys(String(actor.id)).includes(roleKey);'));
-assert.ok(applicationRole.includes('return actor.role === legacyLabels[roleKey]'));
+assert.ok(!applicationRole.includes('legacyLabels'));
+assert.ok(!applicationRole.includes('actor.role ==='), 'display/profile labels must never grant an operational role');
 assert.ok(applicationRole.includes('actor.role_keys?.includes(roleKey) === true'));
-assert.ok(applicationRole.includes("me: ['admin_tiket_me']"));
-assert.ok(applicationRole.includes('(secondaryRoleAliases[roleKey] || []).some(alias => actor.role_keys?.includes(alias) === true)'));
+assert.doesNotMatch(applicationRole, /secondaryRoleAliases|admin_tiket_me/);
 
 assert.ok(create.includes("const validPrimaryRoles = ['Admin GABAH', 'Karyawan'];"));
 assert.ok(patch.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];"));
 assert.ok(bulk.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];"));
 assert.ok(bulk.includes('Role primer "${roleRaw}" adalah role tambahan, bukan profil utama. Gunakan role profil utama yang valid.'));
 assert.ok(bulk.includes("const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';"));
-assert.ok(bulk.includes('Tetapkan role fungsi melalui Administrasi > Role & Hak Akses setelah impor'));
-assert.ok(bulk.includes("const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : '';"));
+assert.ok(bulk.includes('Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor'));
+assert.ok(bulk.includes("const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';"));
+assert.ok(bulk.includes("const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;"));
 
 const roleCatalogue = modal.slice(modal.indexOf('export const SYSTEM_ROLES'), modal.indexOf('// T2B-3'));
 assert.ok(roleCatalogue.includes("value: 'Admin GABAH'") && roleCatalogue.includes("value: 'Karyawan'"));
@@ -75,7 +78,10 @@ assert.ok(modal.includes('office_location_id'));
 assert.ok(service.includes("'Kode Jabatan', 'ID Unit', 'ID Lokasi Kantor'"));
 
 assert.doesNotMatch(navigation, /ROLE_NAVIGATION|nine-role|9 roles/i);
-assert.doesNotMatch(header, /9 Peran|Role Simulation|Switch Role & Persona|onSwitchRoleSimulation/);
+assert.doesNotMatch(header, /9 Peran|Role Simulation|Switch Role & Persona|onSwitchRoleSimulation|Akun Terdaftar|Pilih akun pengujian|onSelectUser|allUsers/);
+assert.doesNotMatch(app, /handleSelectUser|onSelectUser|gabahApi\.switchRole/);
+assert.doesNotMatch(api, /switchRole|\/api\/auth\/switch-role/);
+assert.doesNotMatch(server, /\/api\/auth\/switch-role|AUTH_SWITCH_ROLE/);
 assert.doesNotMatch(server, /const validPrimaryRoles = \['Admin GABAH', 'IT', 'GA'/);
 
 assert.ok(migration.includes("SET role = 'Karyawan'"));

@@ -230,22 +230,22 @@ async function main() {
       process.exit(1);
     }
 
-    // ---------- CR-01: switch-role authentication bypass ----------
+    // ---------- CR-01: account impersonation endpoint is removed ----------
     {
       const anon = await req(base, 'POST', '/api/auth/switch-role', { body: { role: 'Admin GABAH' } });
-      record('CR-01 anonymous switch-role', '401/403', `HTTP ${anon.status}`, [401, 403].includes(anon.status));
+      record('CR-01 anonymous account impersonation is blocked', '401/403/404', `HTTP ${anon.status}`, [401, 403, 404].includes(anon.status));
 
       const spoof = await req(base, 'POST', '/api/auth/switch-role', {
         body: { role: 'Admin GABAH' },
         headers: { 'x-user-id': 'USR-01' },
       });
-      record('CR-01 switch-role with x-user-id spoof (no token)', '401/403', `HTTP ${spoof.status}`, [401, 403].includes(spoof.status));
+      record('CR-01 spoofed account impersonation is blocked', '401/403/404', `HTTP ${spoof.status}`, [401, 403, 404].includes(spoof.status));
 
       const badTok = await req(base, 'POST', '/api/auth/switch-role', {
         token: crypto.randomBytes(16).toString('hex'),
         body: { role: 'Admin GABAH' },
       });
-      record('CR-01 switch-role with invalid token', '401/403', `HTTP ${badTok.status}`, [401, 403].includes(badTok.status));
+      record('CR-01 invalid-token account impersonation is blocked', '401/403/404', `HTTP ${badTok.status}`, [401, 403, 404].includes(badTok.status));
 
       const oldTokens = extractOldTokensFromGit();
       if (oldTokens.length > 0) {
@@ -429,29 +429,6 @@ async function main() {
         record('CR-06 room PATCH (setup: list rooms)', '200', `HTTP ${rooms.status}`, false);
       }
 
-      // Ticket status state machine.
-      const ticket = await req(base, 'POST', '/api/tickets', {
-        token: adminToken,
-        body: { title: 'P0 state machine test', description: 'test', category: 'IT', priority: 'medium' },
-      });
-      const tid = ticket.json?.data?.id;
-      if (tid) {
-        const bad1 = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'hacked_status' } });
-        record('CR-06 ticket arbitrary status string', '400', `HTTP ${bad1.status}`, bad1.status === 400);
-        const ok1 = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'in_progress' } });
-        record('CR-06 ticket valid transition open→in_progress', '200', `HTTP ${ok1.status}`, ok1.status === 200);
-        const ok2 = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'resolved', resolutionNotes: 'done' } });
-        record('CR-06 ticket valid transition in_progress→resolved', '200', `HTTP ${ok2.status}`, ok2.status === 200);
-        const reopen = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'in_progress' } });
-        record('CR-06 ticket invalid transition resolved→in_progress', '400', `HTTP ${reopen.status}`, reopen.status === 400);
-        const close = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'closed' } });
-        record('CR-06 ticket valid transition resolved→closed', '200', `HTTP ${close.status}`, close.status === 200);
-        const afterClose = await req(base, 'PATCH', `/api/tickets/${tid}/status`, { token: adminToken, body: { status: 'in_progress' } });
-        record('CR-06 ticket invalid transition closed→in_progress', '400', `HTTP ${afterClose.status}`, afterClose.status === 400);
-      } else {
-        record('CR-06 ticket state machine (setup: create ticket)', '201', `HTTP ${ticket.status}: ${ticket.json?.message || ''}`.slice(0, 80), false);
-      }
-
       // Contract protected fields — create a contract, then try to overwrite governance fields.
       const contract = await req(base, 'POST', '/api/contracts', {
         token: adminToken,
@@ -492,23 +469,19 @@ async function main() {
       record('CR-06 POST /api/users response has no plaintext temp_password', 'absent', respStr.includes('password') && !respStr.includes('temp_password') ? 'no temp_password key' : (respStr.includes('temp_password') ? 'LEAKED' : 'absent'), !respStr.includes('temp_password'));
     }
 
-    // ---------- CR-01: privilege validation (rotates admin session — run last) ----------
+    // ---------- CR-01: account impersonation remains unavailable to every principal ----------
     {
       if (karyawanToken) {
         const denied = await req(base, 'POST', '/api/auth/switch-role', { token: karyawanToken, body: { userId: 'USR-01' } });
-        record('CR-01 ordinary user attempts switch-role', '403', `HTTP ${denied.status}`, denied.status === 403);
+        record('CR-01 ordinary user cannot impersonate another account', '401/403/404', `HTTP ${denied.status}`, [401, 403, 404].includes(denied.status));
         const sim = await req(base, 'POST', '/api/auth/switch-role', { token: karyawanToken, body: { role: 'Admin GABAH' } });
-        record('CR-01 ordinary user requests simulated Admin role', '403', `HTTP ${sim.status}`, sim.status === 403);
+        record('CR-01 ordinary user cannot request simulated Admin identity', '401/403/404', `HTTP ${sim.status}`, [401, 403, 404].includes(sim.status));
       }
 
       const asAdmin = await req(base, 'POST', '/api/auth/switch-role', { token: adminToken, body: { userId: 'USR-04' } });
-      record('CR-01 authorized admin switch-role to real user', '200 (RBAC)', `HTTP ${asAdmin.status}`, asAdmin.status === 200);
-      record('CR-01 switch-role rotates session (old admin token revoked)', '401 on /me', (await req(base, 'GET', '/api/auth/me', { token: adminToken })).status === 401 ? '401' : 'unexpected', (await req(base, 'GET', '/api/auth/me', { token: adminToken })).status === 401);
-      const rotatedToken = asAdmin.setCookie?.split(';', 1)[0] || '';
-      if (rotatedToken) {
-        const me2 = await req(base, 'GET', '/api/auth/me', { token: rotatedToken });
-        record('CR-01 rotated token resolves to target identity', '200 as USR-04', me2.status === 200 && me2.json?.data?.id === 'USR-04' ? '200 as USR-04' : `HTTP ${me2.status}`, me2.status === 200 && me2.json?.data?.id === 'USR-04');
-      }
+      record('CR-01 Superadmin cannot impersonate another account', '401/403/404', `HTTP ${asAdmin.status}`, [401, 403, 404].includes(asAdmin.status));
+      const adminMe = await req(base, 'GET', '/api/auth/me', { token: adminToken });
+      record('CR-01 failed impersonation request does not revoke admin session', '200 as original admin', adminMe.status === 200 ? `200 as ${adminMe.json?.data?.id}` : `HTTP ${adminMe.status}`, adminMe.status === 200 && adminMe.json?.data?.email === adminEmail);
 
       const anonMe = await req(base, 'GET', '/api/auth/me');
       record('Anonymous /api/auth/me', '401', `HTTP ${anonMe.status}`, anonMe.status === 401);

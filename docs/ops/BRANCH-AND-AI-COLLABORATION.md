@@ -1,7 +1,7 @@
 # Branch and AI Collaboration Policy
 
-**Reviewed:** 23 November 2026  
-**Repository:** `inieki-lab/gabah-gas`  
+**Reviewed:** 30 November 2026  
+**Repository:** `inieki-lab/gabah-v2`  
 **Status:** Current workflow policy. PR numbers, branch names, and historical snapshots below are not permanent integration instructions.
 
 ## Canonical collaboration rules
@@ -40,10 +40,9 @@ Every PR must state:
 - Browser UAT and production-readiness gaps.
 - Documentation synchronized and unresolved decisions.
 
-## Historical snapshot — do not use as current branch instructions
+## Current branch selection
 
-The following details belonged to a previous stabilization period and are retained only for traceability: PR #3, #11–#17, branch `fix/role-based-navigation`, the closed/superseded PR dispositions, and the list of historical branches recorded in earlier revisions. Their status must be re-fetched from GitHub before any operational decision. They do not define today's canonical integration branch.
-
-## Current work snapshot
-
-The documentation alignment work is tracked in PR #249 on branch `docs/ai-handoff-source-of-truth-2026-11-23`. A separate security/authentication workstream exists in PR #248 on branch `audit/full-system-hardening-2026-11-23`. Both were observed as open drafts during the 23 November 2026 review; re-check GitHub before relying on this snapshot. Neither PR being open means it is approved to merge.
+- Do not hard-code a branch name, PR number, or old base SHA in agent instructions.
+- Before starting, fetch the repository default branch, the agreed integration target, open PRs, and exact branch HEAD.
+- Each agent must use a unique task branch and submit a PR to the explicitly agreed target.
+- The owner reviews and tests the branch locally before any merge unless the owner explicitly changes that workflow. Never merge to `main` without explicit approval.

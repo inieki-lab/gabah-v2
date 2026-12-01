@@ -11,6 +11,17 @@ import { normalizeAssetAssetLocations } from './asset-location';
 import { normalizeCategoryMaster } from './taxonomy';
 import { parseLoanDateTimestamp } from '../shared/loan-datetime';
 
+export function isDemoSeedMode(): boolean {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  return ['development', 'test', 'uat'].includes(appMode);
+}
+
+function canonicalUsersForCurrentMode() {
+  if (isDemoSeedMode()) return CANONICAL_USERS;
+  return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+}
+
 /**
  * SECURITY (CR-02): initial canonical-account passwords are provisioned from
  * environment secrets — never hardcoded. The Admin GABAH bootstrap account
@@ -23,7 +34,7 @@ import { parseLoanDateTimestamp } from '../shared/loan-datetime';
 export function provisionCanonicalUserPasswords(): void {
   const adminPass = process.env.GABAH_INITIAL_ADMIN_PASSWORD;
   const userPass = process.env.GABAH_INITIAL_USER_PASSWORD;
-  const devFallback = !adminPass && !userPass && process.env.NODE_ENV !== 'production';
+  const devFallback = !adminPass && !userPass && isDemoSeedMode();
 
   // UAT convenience: Docker keeps NODE_ENV=production for production-like
   // builds, so test credentials are gated by an explicit app mode instead.
@@ -36,9 +47,15 @@ export function provisionCanonicalUserPasswords(): void {
   let devNote: string[] | null = devFallback ? [] : null;
   let devFile: string | null = devFallback ? path.join(DATA_DIR, 'initial_credentials_dev.txt') : null;
 
-  for (const cu of CANONICAL_USERS) {
-    const user = db.users.find(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()));
+  for (const cu of canonicalUsersForCurrentMode()) {
+    const user = db.users.find(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()))
+      || (cu.role === 'Admin GABAH' ? db.users.find(u => u.role === 'Admin GABAH') : undefined);
     if (!user) continue;
+
+    if (!isDemoSeedMode() && cu.role === 'Admin GABAH'
+      && !user.password_hash && !user.password_salt && !adminPass) {
+      throw new Error('GABAH_INITIAL_ADMIN_PASSWORD is required to provision the production bootstrap administrator.');
+    }
 
     let plain: string;
     if (testPassword) {
@@ -47,7 +64,7 @@ export function provisionCanonicalUserPasswords(): void {
       // Never clobber an existing credential (e.g. an operator already changed it)
       if (user.password_hash && user.password_salt) continue;
       if (cu.role === 'Admin GABAH') {
-        plain = adminPass || userPass || crypto.randomBytes(18).toString('base64url');
+        plain = adminPass || (isDemoSeedMode() ? userPass : undefined) || crypto.randomBytes(18).toString('base64url');
       } else {
         plain = userPass || crypto.randomBytes(18).toString('base64url');
       }
@@ -181,10 +198,10 @@ function hydrateDbFromState(state: any): void {
   const existingUsers: any[] = Array.isArray(state.users) ? state.users : [];
   const mergedUsers: any[] = [...existingUsers];
 
-  // Guarantee all 9 canonical enterprise users are always present in the datastore.
-  // SECURITY (CR-02): canonical users are merged WITHOUT password material —
-  // provisioning happens in provisionCanonicalUserPasswords() from env secrets.
-  for (const cu of CANONICAL_USERS) {
+  // Canonical synthetic personas are materialized only in development/test/UAT.
+  // Production hydration must not recreate demo users from a persisted snapshot;
+  // the Admin GABAH bootstrap identity is provisioned separately below.
+  for (const cu of canonicalUsersForCurrentMode()) {
     const foundIndex = mergedUsers.findIndex(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()));
     if (foundIndex === -1) {
       mergedUsers.push({
@@ -238,6 +255,19 @@ function hydrateDbFromState(state: any): void {
   );
   if (Array.isArray(state.locations) && state.locations.length > 0) db.locations = state.locations;
   if (Array.isArray(state.divisions) && state.divisions.length > 0) db.divisions = state.divisions;
+  // SC and PIBC remain as legacy FK references only; office locations are
+  // stored independently in officeLocations and must never be active divisions.
+  const LOCATION_ONLY_DIVISION_LABELS: Record<string, string> = {
+    SC: 'RPC/SC (legacy location reference)',
+    PIBC: 'PIBC (legacy location reference)',
+  };
+  for (const division of db.divisions || []) {
+    const code = String(division.code || '').trim().toUpperCase();
+    if (LOCATION_ONLY_DIVISION_LABELS[code]) {
+      division.name = LOCATION_ONLY_DIVISION_LABELS[code];
+      division.is_active = false;
+    }
+  }
 
   // =========================
   // ORG-MODEL migration (aman, idempoten):
@@ -267,10 +297,10 @@ function hydrateDbFromState(state: any): void {
     { id: 'UNIT-IT-MIS', name: 'IT & MIS', division_code: 'IT', is_active: true },
     { id: 'UNIT-GA-SARPRAS', name: 'GA / Sarpras', division_code: 'GA', is_active: true },
     { id: 'UNIT-GA-UMUM', name: 'GA / Urus Rumah Tangga', division_code: 'GA', is_active: true },
-    { id: 'UNIT-SC', name: 'RPC', division_code: 'SC', is_active: true },
-    { id: 'UNIT-PIBC', name: 'PIBC', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME)', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PANGSUB', name: 'Pangsub', division_code: 'SC', is_active: true },
+    { id: 'UNIT-SC', name: 'RPC (legacy location reference)', division_code: 'SC', is_active: false },
+    { id: 'UNIT-PIBC', name: 'PIBC (legacy location reference)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME) (legacy mapping required)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PANGSUB', name: 'Pangsub (legacy location reference)', division_code: 'SC', is_active: false },
     { id: 'UNIT-AUDIT', name: 'Satuan Pengawas Internal', division_code: 'Audit', is_active: true },
   ];
   const stateOrgUnits = Array.isArray(state.orgUnits) ? state.orgUnits : [];
@@ -278,6 +308,15 @@ function hydrateDbFromState(state: any): void {
     const existing = stateOrgUnits.find((u: any) => u && u.id === def.id);
     return existing ? { ...def, ...existing } : { ...def };
   }).concat(stateOrgUnits.filter((u: any) => u && !DEFAULT_ORG_UNITS.some(d => d.id === u.id)) as any[]);
+  // Existing file-store snapshots may still carry these location placeholders
+  // as active units. Preserve IDs and user references, but retire them from
+  // new assignment until a real organizational-unit mapping is approved.
+  const LOCATION_ONLY_LEGACY_UNIT_IDS = new Set(['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB']);
+  for (const unit of db.orgUnits || []) {
+    if (LOCATION_ONLY_LEGACY_UNIT_IDS.has(String(unit.id || '').trim().toUpperCase())) {
+      unit.is_active = false;
+    }
+  }
 
   const DEFAULT_OFFICE_LOCATIONS = [
     { id: 'OFF-KP', name: 'HO', is_active: true },
@@ -327,13 +366,6 @@ function hydrateDbFromState(state: any): void {
   if (Array.isArray(state.vendors) && state.vendors.length > 0) db.vendors = state.vendors;
   if (Array.isArray(state.knowledgeArticles) && state.knowledgeArticles.length > 0) db.knowledgeArticles = state.knowledgeArticles;
 
-  // Ticket category normalization: legacy 'License'/'General' collapse into divisional categories.
-  // Software/License/SaaS → IT; General (facility) → GA. Contract Management is a separate domain.
-  for (const t of db.tickets as any[]) {
-    if (t.category === 'License' || t.category === 'General') {
-      t.category = t.category === 'License' ? 'IT' : 'GA';
-    }
-  }
 }
 
 function loadStateFromFile(): boolean {
@@ -449,11 +481,17 @@ async function ensureNormalizedSchema(): Promise<void> {
  * paths still explicitly recognize Admin GABAH.
  */
 function ensureCanonicalAdministrator(): void {
-  const legacy = db.users.find(u => u.id === 'USR-01');
-  if (legacy) {
-    (legacy as any).role = 'Admin GABAH';
-    (legacy as any).role_label = 'Admin GABAH';
+  const canonicalAdmin = CANONICAL_USERS.find(user => user.role === 'Admin GABAH');
+  if (!canonicalAdmin) throw new Error('Canonical Admin GABAH bootstrap profile is missing.');
+  let administrator = db.users.find(user =>
+    user.id === canonicalAdmin.id || user.email?.toLowerCase() === canonicalAdmin.email.toLowerCase()
+  ) || db.users.find(user => user.role === 'Admin GABAH');
+  if (!administrator) {
+    administrator = { ...canonicalAdmin, authVersion: 1 } as any;
+    db.users.push(administrator);
   }
+  administrator.role = 'Admin GABAH';
+  administrator.role_label = 'Admin GABAH';
 }
 
 async function backfillNormalizedTables(existingClient?: PoolClient): Promise<void> {
@@ -572,15 +610,6 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         [l.id,l.loan_number,l.asset_id,l.borrower_id,l.purpose,new Date(startTimestamp).toISOString(),new Date(dueTimestamp).toISOString(),l.status,approverId,l.approved_at || null,handoverId,l.handover_at || null,l.handover_notes || null,l.actual_returned_at || null,l.return_condition || null,returnInspectorId,l.created_at,l.updated_at],
       );
     }
-    for (const t of db.tickets) {
-      const reporterExists = db.users.some(u => u.id === t.reporter_id);
-      if (!reporterExists) continue;
-      const agentId = (t.assigned_agent_id && db.users.some(u => u.id === t.assigned_agent_id)) ? t.assigned_agent_id : null;
-      await client.query(
-        `INSERT INTO tickets (id,ticket_number,ticket_code,title,description,category,priority,status,reporter_id,assigned_agent_id,assigned_unit_id,related_asset_id,sla_hours,sla_resolution_deadline,resolved_at,resolution_notes,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status,assigned_agent_id=EXCLUDED.assigned_agent_id,assigned_unit_id=EXCLUDED.assigned_unit_id,resolved_at=EXCLUDED.resolved_at,resolution_notes=EXCLUDED.resolution_notes,updated_at=EXCLUDED.updated_at`,
-        [t.id,t.ticket_number,t.ticket_code,t.title,t.description,t.category,t.priority,t.status,t.reporter_id,agentId,t.assigned_unit_id || null,t.related_asset_id || null,t.sla_hours,t.sla_resolution_deadline,t.resolved_at || null,t.resolution_notes || null,t.created_at,t.updated_at],
-      );
-    }
     for (const n of db.notifications) await client.query(
       `INSERT INTO notifications (id,recipient_user_id,recipient_role,recipient_division_id,recipient_unit_id,title,message,severity,category,link_type,link_id,is_read,created_at) VALUES ($1,$2,$3,(SELECT id FROM divisions WHERE code=$4),$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO UPDATE SET is_read=EXCLUDED.is_read`,
       [n.id,n.recipient_user_id || null,n.recipient_role || null,n.recipient_division || null,n.recipient_unit_id || null,n.title,n.message,n.severity,n.category,n.link_type || null,n.link_id || null,n.is_read,n.created_at],
@@ -610,13 +639,6 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         [l.id,l.contract_id,l.notification_type,l.channel,l.recipient,l.scheduled_at,l.sent_at||null,l.status,l.error_message||null],
       );
     }
-    // CR-04: also sync the ticket -> contract linkage so restarts/rebuilds keep it.
-    for (const t of db.tickets) {
-      const contractId = (t as any).contract_id;
-      if (contractId) {
-        await client.query(`UPDATE tickets SET contract_id=$1 WHERE id=$2`, [contractId, t.id]);
-      }
-    }
     for (const log of db.auditLogs) {
       const user = db.users.find(u => u.name === log.user_name);
       await client.query(
@@ -638,12 +660,12 @@ function collectLegacyEmployeeCapabilityAssignments(): Array<{ userId: string; r
     IT: 'it',
     GA: 'ga',
     Auditor: 'auditor',
-    Humas: 'humas',
-    'Sekretaris Direksi': 'sekretaris_direksi',
   };
   return (db.users as any[]).flatMap(user => {
     const legacyRoleKey = legacyFunctionRoles[String(user.role || '').trim()];
-    const roleKeys = Array.isArray(user.role_keys) ? user.role_keys.map((key: unknown) => String(key).trim()) : [];
+    const roleKeys = Array.isArray(user.role_keys)
+      ? user.role_keys.map((key: unknown) => String(key).trim()).filter((key: string) => !['humas', 'sekretaris_direksi'].includes(key.toLowerCase()))
+      : [];
     return [...new Set([...roleKeys, legacyRoleKey].filter((key): key is string => Boolean(key)))]
       .map(roleKey => ({ userId: String(user.id), roleKey }));
   });
@@ -654,14 +676,18 @@ function normalizeLegacyEmployeeProfileRoles(): void {
     IT: 'IT Technical Support',
     GA: 'General Affairs',
     Auditor: 'Auditor Internal',
-    Humas: 'Humas & Protokoler',
-    'Sekretaris Direksi': 'Sekretariat Direksi',
   };
   for (const user of db.users as any[]) {
     const legacyRole = String(user.role || '').trim();
+    // Remove retired function-role assignments and labels for every account,
+    // including users whose primary profile was already normalized to Karyawan.
+    if (Array.isArray(user.role_keys)) {
+      user.role_keys = user.role_keys.filter((key: unknown) => !['humas', 'sekretaris_direksi'].includes(String(key).trim().toLowerCase()));
+    }
+    if (/humas|sekretariat/i.test(String(user.role_label || ''))) user.role_label = 'Pegawai';
     if (legacyRole === 'Admin GABAH' || legacyRole === 'Karyawan') continue;
     if (!['Superadmin', 'IT', 'GA', 'Auditor', 'Humas', 'Sekretaris Direksi', 'Supply Chain', 'SC', 'PIBC'].includes(legacyRole)) continue;
-
+    // Legacy Humas/Sekretariat account labels normalize to ordinary employee profiles.
     if (legacyRole === 'Superadmin') {
       user.role = 'Admin GABAH';
       continue;
@@ -781,10 +807,18 @@ async function backfillDynamicRbacUserRoles(existingClient?: PoolClient): Promis
 export async function initializePersistence(): Promise<void> {
   // If PostgreSQL is not configured with an external address, operate standalone with local persistent file store
   if (!dbConfig.isConfigured) {
+    if (!isDemoSeedMode()) {
+      throw new Error('PostgreSQL DATABASE_URL is required in production; file-store persistence is disabled.');
+    }
     isPostgresAvailable = false;
-    console.log('[GABAH Persistence] Standalone environment active. Utilizing resilient local file storage.');
+    console.log('[GABAH Persistence] Standalone development/UAT environment active. Utilizing local file storage.');
 
     const loaded = loadStateFromFile();
+    if (!loaded && isDemoSeedMode()) {
+      seedInitialData();
+    } else if (!loaded) {
+      console.log('[GABAH Persistence] Production mode: synthetic demo users and operational fixtures are not seeded.');
+    }
     // T2B-1: backfill managing_unit_id (ownership-based, idempoten) untuk aset
     // yang belum punya nilai — nilai eksplisit tidak pernah ditimpa.
     backfillManagingUnits('file store');
@@ -793,12 +827,12 @@ export async function initializePersistence(): Promise<void> {
     if (loaded) {
       console.log('[GABAH Persistence] Successfully hydrated state from local storage file.');
     } else {
-      saveStateToFile(createPayload());
       console.log('[GABAH Persistence] Initialized new persistent local storage file.');
     }
 
     ensureCanonicalAdministrator();
     provisionCanonicalUserPasswords();
+    saveStateToFile(createPayload());
     AssetNumberingEngine.syncFromExistingAssets(db.assets);
     return;
   }
@@ -817,7 +851,11 @@ export async function initializePersistence(): Promise<void> {
         }
       }
       if (!db.assets || db.assets.length === 0) {
-        seedInitialData();
+        if (isDemoSeedMode()) {
+          seedInitialData();
+        } else {
+          console.log('[GABAH Persistence] Production mode: synthetic demo users and operational fixtures are not seeded.');
+        }
       }
       // T2B-1: backfill managing_unit_id sebelum state di-persist (baik dari
       // blob hasil hydrate maupun seed baru); idempoten & ownership-based.

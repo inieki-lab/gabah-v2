@@ -21,6 +21,11 @@ assert.match(server, /const visibleAssets = isSuperadminActor\(actor\) \|\| isAu
 // Global observer behavior remains in place for the attention center, where it
 // is a deliberate data-visibility policy rather than a route permission bypass.
 assert.match(runtime, /if \(isGlobalObserver\(actor\)\) return items/);
+assert.match(runtime, /hasActorRbacScope\(actor, 'division', owner, 'loans'\)/);
+assert.doesNotMatch(runtime, /new Set\(\[actor\.role, \.\.\.\(actor\.role_keys/,
+  'loan attention scope must not infer owner access from role labels or role keys');
+assert.match(runtime, /actor\.permission_keys\?\.includes\('loans\.read'\)/,
+  'file-store loan attention requires the explicit loans.read permission');
 assert.equal(packageJson.scripts['test:observer-route-rbac'], 'node scripts/observer-route-rbac-verify.mjs');
 assert.match(ci, /npm run test:observer-route-rbac/);
 

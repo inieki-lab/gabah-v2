@@ -125,7 +125,6 @@ async function main() {
       ['Servis & Maintenance', '/api/maintenances',             'array'],
       ['Software & SaaS',      '/api/assets',                   'array'],
       ['Peminjaman Barang',    '/api/loans',                    'array'],
-      ['Helpdesk & Tiket',     '/api/tickets',                  'array'],
       ['Reservasi Ruangan',    '/api/meeting-rooms',            'array'],
       ['Reservasi (booking)',  '/api/room-reservations',        'array'],
       ['Vendor Rekanan',       '/api/vendors',                  'array'],
@@ -151,6 +150,18 @@ async function main() {
       const label2 = `${label}  (${ep})`;
       record(label2, `HTTP 200 + ${kind}`, `HTTP ${r.status} + ${Array.isArray(payload) ? `array(${payload.length})` : typeof payload}`,
         r.status === 200 && isKind);
+    }
+
+    // Retired Helpdesk endpoints and arbitrary unknown API paths must return
+    // JSON 404, never the SPA index.html with a misleading HTTP 200.
+    for (const [label, endpoint] of [
+      ['Retired Helpdesk API is unavailable', '/api/tickets'],
+      ['Unknown API path returns 404', '/api/__gabah_route_not_found__'],
+    ]) {
+      const r = await req(base, 'GET', endpoint, { token });
+      record(label, 'HTTP 404 + JSON API_ROUTE_NOT_FOUND',
+        `HTTP ${r.status} + ${r.json?.code || 'non-JSON response'}`,
+        r.status === 404 && r.json?.code === 'API_ROUTE_NOT_FOUND');
     }
 
     let failed = 0;

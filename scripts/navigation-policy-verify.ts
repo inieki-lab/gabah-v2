@@ -4,7 +4,7 @@ import { CORE_NAVIGATION_TABS, getDefaultNavTabForRole, isNavTabAllowedForRole, 
 
 // The application has no fixed role-to-menu matrix. Any Dynamic RBAC role
 // receives exactly the pages authorized by its effective permission keys.
-const customRoles = ['IT', 'GA', 'Auditor', 'Humas', 'Sekretariat Direksi', 'ME Admin', 'RPC Operator', 'PIBC Staff', 'Custom Role'];
+const customRoles = ['IT Operations', 'GA Operations', 'Audit Read Only', 'Documentation Coordinator', 'Priority Override Operator', 'ME Admin', 'RPC Operator', 'PIBC Staff', 'Custom Role'];
 for (const role of customRoles) {
   assert.ok(isNavTabAllowedForRole(role, 'dashboard', ['dashboard.read']), `${role} receives dashboard only when granted`);
   assert.equal(isNavTabAllowedForRole(role, 'dashboard', []), false, `${role} cannot bypass an empty permission set`);
@@ -25,9 +25,9 @@ assert.equal(isNavTabAllowedForRole('Custom Role', 'licenses', ['licenses.read',
   'license workspace appears only when both license capability and backing asset data are readable');
 assert.equal(isNavTabAllowedForRole('Custom Role', 'reports', ['reports.read']), false,
   'reports workspace must not appear without permission to read any underlying report data');
-assert.equal(isNavTabAllowedForRole('Custom Role', 'reports', ['reports.read', 'tickets.read']), true,
+assert.equal(isNavTabAllowedForRole('Custom Role', 'reports', ['reports.read', 'assets.read']), true,
   'reports workspace may show a partial report when at least one source collection is readable');
-assert.equal(isNavTabAllowedForRole('Custom Role', 'reports', ['tickets.read']), false,
+assert.equal(isNavTabAllowedForRole('Custom Role', 'reports', ['assets.read']), false,
   'source data permission alone does not grant the reports workspace');
 
 // A page is visible only when its read contract is satisfied.
@@ -40,15 +40,15 @@ assert.equal(isNavTabAllowedForRole('Any Dynamic Role', 'assets', ['assets.catal
 // Landing page selection follows effective permissions and active module state.
 assert.equal(getDefaultNavTabForRole('Custom Role', ['reports.read', 'assets.read']), 'my_assets',
   'default landing prefers the earlier employee workspace when reports and asset data are both readable');
-assert.equal(getDefaultNavTabForRole('Custom Role', ['tickets.read', 'loans.read']), 'tickets');
+assert.equal(getDefaultNavTabForRole('Custom Role', ['loans.read']), 'loans');
 assert.equal(getDefaultNavTabForRole('Custom Role', ['*']), 'dashboard');
 assert.equal(getDefaultNavTabForRole('Custom Role', []), null);
-assert.equal(getDefaultNavTabForRole('Custom Role', ['dashboard.read', 'tickets.read'], ['tickets']), 'tickets');
-assert.equal(getDefaultNavTabForRole('Custom Role', ['dashboard.read', 'tickets.read'], ['dashboard']), 'dashboard');
-assert.equal(getDefaultNavTabForRole('Custom Role', ['dashboard.read', 'tickets.read'], []), null);
-assert.equal(getDefaultNavTabForRole('Karyawan', undefined, ['tickets']), 'tickets');
+assert.equal(getDefaultNavTabForRole('Custom Role', ['dashboard.read', 'loans.read'], ['loans']), 'loans');
+assert.equal(getDefaultNavTabForRole('Custom Role', ['dashboard.read', 'loans.read'], ['dashboard']), 'dashboard');
+assert.equal(getDefaultNavTabForRole('Custom Role', ['dashboard.read', 'loans.read'], []), null);
+assert.equal(getDefaultNavTabForRole('Karyawan', undefined, ['unknown_module']), null);
 
-assert.deepEqual([...CORE_NAVIGATION_TABS], ['dashboard', 'my_assets', 'loans', 'tickets', 'knowledge']);
+assert.deepEqual([...CORE_NAVIGATION_TABS], ['dashboard', 'my_assets', 'loans', 'knowledge']);
 for (const tab of CORE_NAVIGATION_TABS) {
   assert.equal(isNavTabAllowedForRole('Karyawan', tab, []), false, `Karyawan must not bypass empty PostgreSQL grants for ${tab}`);
 }
@@ -58,14 +58,14 @@ assert.ok(isSuperadminNavigationAllowed('Custom Role', false, ['*']));
 assert.ok(isSuperadminNavigationAllowed('Admin GABAH', false, undefined));
 
 
-assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'tickets.create']), true,
-  'ordinary employees and request-only users keep the staff persona');
-assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'tickets.read', 'tickets.update']), false,
-  'IT/GA/ME operators with operational ticket permissions are not classified as staff-only');
+assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reservations.documentation.read']), true,
+  'ordinary employees and documentation-only users keep the staff persona');
+assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'assets.update', 'loans.approve']), false,
+  'IT/GA/ME operators with operational asset and loan permissions are not classified as staff-only');
 assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'assets.create']), false,
   'asset operators with a canonical Karyawan profile retain operational labels and badges');
 assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reservations.documentation.read']), true,
-  'Humas documentation-only capability remains a staff persona');
+  'documentation-only permission remains a staff persona');
 assert.equal(isStaffNavigationPersona('Karyawan', ['*']), false,
   'Superadmin wildcard permissions are never classified as staff-only');
 for (const legacyLabel of ['Humas', 'Sekretaris Direksi', 'Supply Chain', 'PIBC', 'IT', 'GA', 'Auditor']) {
@@ -76,9 +76,9 @@ assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reser
   'a Karyawan with a special non-operational capability remains an employee persona');
 
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
-assert.match(sidebar, /const isHumas = !isSuperAdmin && hasPermission/,
-  'Superadmin wildcard must not make the sidebar identify Superadmin as Humas');
-assert.match(sidebar, /const isSekdir = !isSuperAdmin && hasPermission/,
-  'Superadmin wildcard must not make the sidebar identify Superadmin as Sekdir');
+assert.match(sidebar, /const canReadDocumentation = !isSuperAdmin && hasPermission/,
+  'Superadmin wildcard must not trigger the documentation-specific sidebar state');
+assert.match(sidebar, /const canOverridePriority = !isSuperAdmin && hasPermission/,
+  'Superadmin wildcard must not trigger the priority-override-specific sidebar state');
 
 console.log('Dynamic navigation policy: PASS (no fixed role catalogue; permissions and landing-page checks)');

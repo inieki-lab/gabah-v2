@@ -17,11 +17,12 @@ Provide one reliable internal platform for asset governance and related business
 - Enforce least privilege consistently in UI, API, queries, exports and background jobs.
 
 ## 3. Non-goals
-- Native helpdesk/ticket workflow.
-- Native meeting-room reservation and meeting-documentation workflow.
-- Vehicle booking.
-- Replacement of ERP/accounting systems or claims of automatic ERP synchronization without a verified interface.
+- Replacing the company's existing ERP/accounting systems or claiming automatic ERP synchronization without a verified interface.
+- Replacing the existing meeting-room/meeting-documentation application or claiming an integration that has not been verified. Meeting-room reservation/documentation may be enabled as an optional GABAH module under module lifecycle controls and must coexist cleanly with the existing application.
+- Building a parallel vehicle-booking system without approved ownership, process boundaries and integration design. Vehicle borrowing may be introduced as a separately approved optional module.
 - A Windows/Linux endpoint inventory agent in the first release. Such an agent may be a later, separately threat-modelled integration.
+
+**Scope clarification:** GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, ticket intake, or ticket workflows. Do not implement ticket tables, APIs, pages, menus, notifications, SLA tracking, or ticket permissions. Asset maintenance is a separate asset lifecycle capability and must not be modeled as ticketing.
 
 ## 4. Users and personas
 All employees may have an account. The account profile is not the same thing as a permission role.
@@ -32,7 +33,7 @@ All employees may have an account. The account profile is not the same thing as 
 | IT asset operator | IT asset lifecycle across locations; only assigned operations |
 | GA asset operator | GA-owned asset lifecycle; configurable read access to selected IT asset categories |
 | Finance | Financial fields, depreciation/reconciliation and reports only when explicitly granted |
-| ME / maintenance operator | Assigned asset maintenance functions; not automatically a ticket queue |
+| ME / maintenance operator | Assigned asset maintenance functions; not automatically an application role |
 | Auditor / SPI | Scoped read-only records and reports |
 | Contract/vendor operator | Vendor and contract operations assigned to the user |
 | GABAH administrator | User, role, permission, menu, module, master data and configuration administration |
@@ -56,6 +57,7 @@ These are examples, not hard-coded role names. Administrators must be able to cr
 - Support permission overrides only through an explicit, audited policy; avoid silent privilege escalation.
 - Prevent removal of mandatory recovery authority.
 - Never derive permissions solely from display name, job title, department label or location.
+- Do not ship function-specific built-in roles or name-based shortcuts for Humas, Sekretariat Direksi, or any other department/function. All operational roles and grants are administrator-configurable.
 
 ### FR-03 Permission and scope administration
 Each grant must be expressible as resource, action, data scope, location scope and optional conditions/validity. Suggested actions: read, create, update, delete, approve, reject, assign, transfer, export and administer. Deny by default applies when no matching grant exists. The backend must evaluate the same policy for direct API calls as the UI.
@@ -92,17 +94,17 @@ Each grant must be expressible as resource, action, data scope, location scope a
 
 ### FR-08 Maintenance
 - Maintain schedules, service history, work performed, costs, attachments and next-due dates for assets.
-- Maintenance permissions are independent of ticket/helpdesk permissions.
+- Maintenance permissions are defined independently within the asset lifecycle domain.
 - Maintenance workflows may be enabled per module and assignment.
 
 ### FR-09 Vendor and contract administration
 - Maintain vendor records, contract terms, dates, values, documents, renewal alerts and links to relevant assets.
-- Do not retain a native “create helpdesk ticket” action in V2.
 - External application references may be stored only after an official target URL/identifier and ownership are confirmed.
 
 ### FR-10 Reports and dashboards
 - Build dashboards from authorized data only.
-- Remove ticket/meeting/vehicle metrics unless a verified integration is approved.
+- Show asset, loan, maintenance, vendor, contract and other approved business metrics only when the user has the relevant permission and data scope.
+- Display meeting-room or vehicle metrics only when the relevant module is active and the user has explicit permissions; keep external-app metrics separate unless an approved integration exists.
 - Apply identical data scope to exports and downloadable reports.
 - Record sensitive exports in audit logs.
 
@@ -115,6 +117,8 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 ## 6. Non-functional requirements
 - Security: least privilege, secure session handling, CSRF protection where applicable, rate limiting, input validation, secrets outside source control.
 - Reliability: PostgreSQL is authoritative; migrations are versioned and tested; no silent fallback that masks database failure in production.
+- Production bootstrap: create only the Admin GABAH bootstrap identity when absent; never seed synthetic users or demo business records. Static UAT personas follow V2-012; other test personas are temporary fixtures.
+- Identity integrity: users authenticate as themselves. Do not implement role simulation or account impersonation; Superadmin administers user records and Dynamic RBAC grants without switching into another user's session.
 - Performance: paginated queries, indexed scope predicates, bounded exports, measured response budgets.
 - Accessibility/usability: responsive interface, clear empty/error/loading states, keyboard-accessible controls.
 - Maintainability: TypeScript strictness where feasible, modular domain services, documented APIs and migrations.
@@ -134,10 +138,10 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 - All acceptance results are tied to commit SHA and test run.
 
 ## 8. Open decisions
-- Official names and owners of external ticketing, meeting and vehicle systems.
+- Confirm ownership, system-of-record boundaries and integration requirements for optional meeting-room and vehicle-borrowing modules.
 - Whether maintenance remains a GABAH system of record and exact scope.
 - Authoritative employee/organizational data source and synchronization method.
 - Official asset numbering standard (do not hard-code tentative formats).
-- Retention and migration treatment for legacy ticket/meeting records.
+- Retention and migration treatment for historical service records and meeting reservations.
 - Approved financial reporting fields and Finance data scope.
 - Whether and when endpoint inventory agent becomes a separate phase.

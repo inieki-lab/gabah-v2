@@ -6,9 +6,12 @@ const end = source.indexOf('\n}\n', start);
 if (start < 0 || end < 0) throw new Error('scopedAttention() not found');
 const block = source.slice(start, end + 2);
 const checks = [
-  ['Borrower can always see own loan attention card', /loan\.borrower_id === actor\.id\) return true/.test(block)],
-  ['PostgreSQL loan attention uses explicit loans owner scope', /isPostgresPersistenceActive\(\)[\s\S]*hasRbacScope\(String\(actor\.id\), 'division', owner, 'loans'\)/.test(block)],
-  ['Secondary IT/GA capability fallback is limited to file-store compatibility', /File-store compatibility only[\s\S]*actor\.role_keys \|\| \[\][\s\S]*capabilities\.has\(String\(loan\.owner_division/.test(block)],
+  ['Loan attention requires explicit loans.read before borrower or owner-scope visibility',
+    /const canReadLoans = isPostgresPersistenceActive\(\)[\s\S]*actor\.permission_keys\?\.includes\('loans\.read'\)[\s\S]*if \(!canReadLoans\) return false/.test(block)],
+  ['PostgreSQL and file-store loan attention use the shared explicit owner-scope resolver',
+    /hasActorRbacScope\(actor, 'division', owner, 'loans'\)/.test(block)],
+  ['Loan attention never infers owner access from primary role labels or role_keys',
+    !/actor\.role|actor\.role_keys/.test(block)],
 ];
 let failed = 0;
 for (const [name, pass] of checks) {

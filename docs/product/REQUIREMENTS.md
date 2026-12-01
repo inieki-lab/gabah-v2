@@ -1,3 +1,5 @@
+> **LEGACY REFERENCE — NOT AUTHORITATIVE FOR GABAH V2.** This document describes historical GABAH-GAS requirements and implementation. Where it conflicts with `docs/PROJECT-CONTEXT.md`, `docs/v2/PRD.md`, or `docs/v2/DECISIONS.md`, the approved V2 documents take precedence. IT Helpdesk/ticketing is outside GABAH V2 scope; do not implement ticket workflows from this document. Revalidate every retained rule against the V2 source and owner-approved requirements.
+
 # GABAH — Product Requirements Specification
 
 **Dokumen:** `docs/product/REQUIREMENTS.md`  
