@@ -558,6 +558,41 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         ],
       );
     }
+    if (isMinimalDemoSeedMode()) {
+      const activeSeedIds = new Set(canonicalUsersForCurrentMode().map(user => user.id));
+      const retiredSeedUsers = CANONICAL_USERS.filter(user => !activeSeedIds.has(user.id));
+      for (const retiredUser of retiredSeedUsers) {
+        // Keep historical identities for referential integrity, but remove
+        // retired synthetic personas from the active UAT/development directory.
+        await client.query(
+          'UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1 AND email = $2',
+          [retiredUser.id, retiredUser.email],
+        );
+        const closedAssignments = await client.query(
+          `UPDATE asset_assignments
+           SET returned_date = CURRENT_DATE,
+               notes = CONCAT_WS(E'\\n', NULLIF(notes, ''), 'Seed account retired in minimal UAT mode')
+           WHERE user_id = $1 AND returned_date IS NULL
+           RETURNING asset_id`,
+          [retiredUser.id],
+        );
+        for (const assignment of closedAssignments.rows) {
+          await client.query(
+            "UPDATE assets SET status = 'available', updated_at = NOW() WHERE id = $1 AND status = 'assigned'",
+            [assignment.asset_id],
+          );
+        }
+        await client.query(
+          "UPDATE loans SET status = 'cancelled', updated_at = NOW() WHERE borrower_id = $1 AND status = 'pending_approval'",
+          [retiredUser.id],
+        );
+        await client.query(
+          "UPDATE contracts SET pic_user_id = $1, updated_at = NOW() WHERE id LIKE 'CTR-SEED-%' AND pic_user_id = $2",
+          ['USR-01', retiredUser.id],
+        );
+      }
+    }
+
     // SECURITY (CR-03): db.sessions are deliberately NOT backfilled into
     // user_sessions — bearer tokens must never be restored to a durable store
     // from the application runtime (they were previously committed to Git).
