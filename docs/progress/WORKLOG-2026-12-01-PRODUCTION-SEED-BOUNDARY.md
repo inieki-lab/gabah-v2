@@ -38,3 +38,5 @@ No production data was changed. Existing user/asset records are not automaticall
 - This closes the actual fresh-production synthetic-user leak path found during code review. Exact-head CI and production Docker database-count smoke remain pending.
 
 - Tightened generated bootstrap-password fallback to use isDemoSeedMode(), not only NODE_ENV. An explicit GABAH_APP_MODE=production now requires GABAH_INITIAL_ADMIN_PASSWORD even if NODE_ENV is accidentally set to development. The production verifier asserts this boundary (commits `10e9921`, `52d451f`).
+
+- Production mode now fails closed if PostgreSQL is not configured at all; standalone file-store persistence is restricted to development/test/UAT. This enforces the project decision that PostgreSQL is the only production source of truth (commits `5a63a23`, `68d6a4b`).
