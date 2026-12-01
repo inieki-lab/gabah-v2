@@ -97,30 +97,11 @@ Sumber implementasi yang harus ditinjau bersama sebelum perubahan RBAC:
 
 Setiap perubahan harus memeriksa route, domain service, policy, persistence/migration, API client, UI, dan test yang terdampak. Jangan mengandalkan nomor baris dokumentasi karena kode terus berubah.
 
-## 4. Legacy Seed/Test Accounts (Not an HR Roster or Canonical Role List)
+## 4. Legacy Account Fixtures — Retired as Documentation
 
-> **Status:** Tabel berikut adalah fixture akun/alias dari seed lama untuk kompatibilitas dan pengujian. Nama, jabatan, unit, role primer, dan email harus diverifikasi sebelum digunakan dalam UAT; tabel ini bukan roster HR atau sumber assignment produksi.
->
-> **SECURITY (CR-02):** Tidak ada password default yang ditulis di dokumentasi.
-> Kredensial awal diprovision dari environment secrets saat boot:
-> `GABAH_INITIAL_ADMIN_PASSWORD` (akun Admin GABAH) dan
-> `GABAH_INITIAL_USER_PASSWORD` (akun non-admin), atau di-generate acak CSPRNG
-> per akun pada mode development (disimpan sekali di file yang di-gitignore).
-> Placeholder dalam tabel di bawah hanyalah penanda, bukan nilai nyata.
+This legacy reference intentionally does not publish employee names, email addresses, credentials, or a canonical role roster. Historical seed identities are not an HR directory and must not be copied into new environments or UAT.
 
-| Peran | Nama Pegawai | Email Kanonikal | Password | Divisi & Jabatan |
-|:---|:---|:---|:---|:---|
-| **Admin GABAH** | Budi Santoso | `admin@foodstation.co.id` | `<INITIAL_ADMIN_PASSWORD>` | IT / Super Administrator |
-| **Karyawan + role IT** | Dani Setiawan | `it.support@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | IT / IT Technical Support |
-| **Karyawan + role GA** | Siti Rahmawati | `ga@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / General Affairs & Sarpras |
-| **Karyawan + role Sekretariat Direksi** | Dewi Anggraini, S.Sos | `sekretariat.direksi@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / Staf Sekretariat Direksi |
-| **Karyawan + role Humas** | Rina Kartika, M.I.Kom | `humas@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | GA / Staf Humas & Protokoler |
-| **Karyawan** | Agus Pratama | `sc.warehouse@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Unit Supply Chain / lokasi RPC/SC |
-| **Karyawan** | Bambang Hermawan | `pibc.admin@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Unit PIBC / lokasi PIBC |
-| **Karyawan** | Hendra Wijaya | `hendra.w@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Komersial / Staf Komersial |
-| **Karyawan + role Auditor** | Maya Indriani, SE, Ak, CA | `auditor@foodstation.co.id` | `<INITIAL_USER_PASSWORD>` | Audit / Auditor Internal (SPI) |
-
----
+Use the current UAT runbook and environment-provisioned synthetic accounts. Production must not create synthetic demo users or operational demo records. All operational capabilities are assigned through Dynamic RBAC.
 
 ## 5. Otorisasi Dinamis — Progres Enforcement Permission
 
