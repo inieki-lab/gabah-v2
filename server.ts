@@ -1065,9 +1065,6 @@ async function startServer() {
       const roleLabels: Record<string, string> = {
         'Admin GABAH': 'Super Admin',
         'Superadmin': 'Super Admin',
-        'IT': 'IT Technical Support',
-        'GA': 'Fasilitas & Gedung',
-        'Auditor': 'Internal Auditor',
         'Karyawan': 'Pegawai Operasional'
       };
 
@@ -1152,7 +1149,7 @@ async function startServer() {
       const superadminDemotionCandidates = new Set<string>();
       const usersToRevokeSessions = new Set<string>();
 
-      const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];
+      const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];
       const roleLabels: Record<string, string> = {
         'Admin GABAH': 'Super Admin',
         'IT': 'IT Technical Support',
@@ -1188,9 +1185,7 @@ async function startServer() {
         // Unit is an organizational attribute; SC/RPC and PIBC are office locations.
         const unitId = String(row.unit_id || '').trim().toUpperCase();
         const requestedOfficeLocation = String(row.office_location_id || '').trim().toUpperCase();
-        const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';
-        const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;
-        const officeLocationId = requestedOfficeLocation || inferredOfficeLocation;
+        const officeLocationId = requestedOfficeLocation;
 
         if (!name) { errors.push(`Baris ${rowNo}: Nama wajib diisi.`); continue; }
         if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errors.push(`Baris ${rowNo}: Email "${email}" tidak valid.`); continue; }
@@ -1199,8 +1194,7 @@ async function startServer() {
           continue;
         }
         const normalizedDivisionCode = division.toUpperCase();
-        if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode)
-          && (!existingUser || String(existingUser.division || '').trim().toUpperCase() !== normalizedDivisionCode)) {
+        if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode)) {
           errors.push(`Baris ${rowNo}: "${division}" adalah lokasi kantor legacy, bukan divisi. Isi divisi organisasi yang benar dan gunakan office_location_id untuk lokasi.`);
           continue;
         }
@@ -1220,8 +1214,7 @@ async function startServer() {
         const requestedRole = roleRaw || 'Karyawan';
         const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';
         if (requestedRole !== role) {
-          const locationNote = ['Supply Chain', 'SC'].includes(requestedRole) ? ' Lokasi RPC diterapkan.' : requestedRole === 'PIBC' ? ' Lokasi PIBC diterapkan.' : '';
-          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
+          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.`);
         }
 
         const existing = existingUser;
@@ -1238,10 +1231,7 @@ async function startServer() {
             usersToRevokeSessions.add(existing.id);
           }
           const existingFunctionLabel = String(existing.role_label || '').trim();
-          (existing as any).role_label = existingFunctionLabel
-            || (['Supply Chain', 'SC'].includes(requestedRole) ? 'Karyawan — Lokasi RPC'
-              : requestedRole === 'PIBC' ? 'Karyawan — Lokasi PIBC'
-                : (roleLabels[requestedRole] || roleLabels[role] || 'Pegawai'));
+          (existing as any).role_label = existingFunctionLabel || roleLabels[role] || 'Pegawai';
           existing.division = division as ServerUser['division'];
           existing.department = department;
           if (jobLevelCode) existing.job_level_code = jobLevelCode;
