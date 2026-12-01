@@ -40,6 +40,7 @@ assert.ok(bulk.includes("const role = ['Admin GABAH', 'Superadmin'].includes(req
 assert.ok(bulk.includes('Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor'));
 assert.ok(bulk.includes("const officeLocationId = requestedOfficeLocation;"));
 assert.doesNotMatch(bulk, /inferredOfficeLocation|legacyDivisionLocation|requestedRole.*(?:Supply Chain|PIBC|SC)/);
+assert.doesNotMatch(bulk, /Karyawan — Lokasi (?:RPC|PIBC)|existingFunctionLabel/);
 assert.ok(bulk.includes("if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode))"));
 
 const roleCatalogue = modal.slice(modal.indexOf('export const SYSTEM_ROLES'), modal.indexOf('// T2B-3'));
