@@ -23,7 +23,6 @@ import {
   ChevronRight,
   Layers,
   Wrench,
-  Camera,
   X
 } from 'lucide-react';
 import { UserRole } from '../types';
@@ -43,10 +42,6 @@ interface SidebarProps {
   activeModuleKeys?: string[] | null;
   onModulesChanged?: () => Promise<void> | void;
   pendingLoansCount?: number;
-  pendingReservationsCount?: number;
-  documentationRequestsCount?: number;
-  itFacilitiesCount?: number;
-  gaRequestsCount?: number;
   onOpenAdministration?: () => void;
 }
 
@@ -74,25 +69,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeModuleKeys,
   onModulesChanged,
   pendingLoansCount = 0,
-  pendingReservationsCount = 0,
-  documentationRequestsCount = 0,
-  itFacilitiesCount = 0,
-  gaRequestsCount = 0,
   onOpenAdministration,
 }) => {
   const activeRole = currentUserRole || userRole;
   const hasPermissionMetadata = Array.isArray(currentUserPermissions);
   const isSuperAdmin = isSuperadminNavigationAllowed(activeRole, currentUserIsSuperAdmin, currentUserPermissions);
-  const hasPermission = (permission: string) => isSuperAdmin
-    || (hasPermissionMetadata && (currentUserPermissions!.includes('*') || currentUserPermissions!.includes(permission)));
-  const canReadDocumentation = !isSuperAdmin && hasPermission('room_reservations.documentation.read');
-  const canOverridePriority = !isSuperAdmin && hasPermission('room_reservations.override_priority');
-  const isIT = !isSuperAdmin && hasPermission('room_reservations.it_facilities.read');
-  const isGA = !isSuperAdmin && (
-    hasPermission('room_reservations.approve')
-    || hasPermission('room_reservations.reject')
-    || hasPermission('meeting_facilities.manage')
-  );
   const isStaff = isStaffNavigationPersona(activeRole, currentUserPermissions);
   const [showAdministration, setShowAdministration] = useState(false);
 
