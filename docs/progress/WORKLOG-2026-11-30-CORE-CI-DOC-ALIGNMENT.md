@@ -203,3 +203,9 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Hardened bootstrap-password fallback to use isDemoSeedMode() rather than NODE_ENV alone. Explicit GABAH_APP_MODE=production now requires the operator-supplied GABAH_INITIAL_ADMIN_PASSWORD even if NODE_ENV is misconfigured as development; the production verifier asserts this (commits `10e9921`, `52d451f`).
 
 - Enforced PostgreSQL-only production persistence: if DATABASE_URL is absent and app mode is production, initializePersistence now fails immediately instead of silently falling back to the legacy file store. File-store remains development/test/UAT-only. Production-seed verifier covers this contract (commits `5a63a23`, `68d6a4b`, `eb9307f`).
+
+
+### PR consolidation
+- Closed PR #27 as superseded (not merged) after porting its production-seed work into PR #4, including the additional pre-persistence seed-order and PostgreSQL-only production safeguards.
+- PR #5 was not closed: comparison shows 48 unique commits across 28 files relative to the current core branch, including navigation, room UI, server and tests. Added a review comment requiring rebase and separation of genuinely unique deltas from the now-ported seed work.
+- PR #26 remains a separate optional meeting-room organizer/check-in capability branch; it also requires rebase after core stabilization.
