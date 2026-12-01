@@ -153,3 +153,6 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - PostgreSQL migration 024 already grants `notifications.read` to the employee baseline and relevant operational roles. Updated the file-store canonical employee fixtures (IT, GA, ordinary employees, Auditor) to include the same explicit permission, and added a static regression assertion for fixture parity.
 - This is a fixture permission correction; no role-name fallback was added. Notification recipient visibility remains based on explicit recipient user/role/division metadata, with `notifications.read` required for the API.
 - Follow-up exact-head CI after commits `d8affb0` and `eecf764` is pending.
+
+
+- Follow-up CI clarified the fixture issue: the first scripted edit updated GA but left IT unchanged because the same permission-array text occurred twice and only the first occurrence was replaced. Added the grant explicitly to the IT fixture and strengthened the verifier to assert both IT and GA records individually (commits `238d839` and `fc67c54`). New exact-head CI pending.
