@@ -3,7 +3,7 @@
 **Status:** Active V2 product specification; repository established, implementation verification in progress  
 **Date:** 30 November 2026  
 **Source baseline:** inieki-lab/gabah-gas (legacy reference)  
-**Successor repository:** inieki-lab/gabah-v2, active implementation branch `fix/core-foundation-no-ticketing` (PR #3; draft, not merged)
+**Successor repository:** inieki-lab/gabah-v2. Current core integration work is on `ai/chatgpt/core-ci-doc-alignment-20261130` (PR #4; open, exact-head CI/review gates still pending). Do not treat this branch reference as a release or merge approval.
 
 ## Purpose
 GABAH-V2 is the successor product for asset governance and business administration at PT Food Station Tjipinang Jaya (Perseroda). It is based on the existing GABAH-GAS source, but its product scope, documentation, menus, permissions, data model and deployment boundaries must be deliberately cleaned up.
