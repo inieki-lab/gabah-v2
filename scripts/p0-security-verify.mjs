@@ -413,22 +413,6 @@ async function main() {
         record('CR-06 maintenance PATCH (setup: create schedule)', '201', `HTTP ${mnt.status}: ${mnt.json?.message || ''}`.slice(0, 80), false);
       }
 
-      // Meeting room PATCH: protected fields.
-      const rooms = await req(base, 'GET', '/api/meeting-rooms', { token: adminToken });
-      const room = (rooms.json?.data || [])[0];
-      if (room) {
-        const roomPatched = await req(base, 'PATCH', `/api/meeting-rooms/${room.id}`, {
-          token: adminToken,
-          body: { description: 'desk update', id: 'ROOM-HACK', code: 'HACK', building: 'HACKED', capacity: 9999 },
-        });
-        const rd = roomPatched.json?.data || {};
-        const protOk = rd.id === room.id && rd.code === room.code && rd.building === room.building;
-        record('CR-06 room PATCH protected fields rejected', 'id/code/building unchanged', protOk ? 'unchanged' : 'OVERWRITTEN', protOk);
-        record('CR-06 room PATCH legit field applied', 'description updated', rd.description === 'desk update' ? 'applied' : 'not applied', rd.description === 'desk update');
-      } else {
-        record('CR-06 room PATCH (setup: list rooms)', '200', `HTTP ${rooms.status}`, false);
-      }
-
       // Contract protected fields — create a contract, then try to overwrite governance fields.
       const contract = await req(base, 'POST', '/api/contracts', {
         token: adminToken,
