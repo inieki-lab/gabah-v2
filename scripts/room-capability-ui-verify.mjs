@@ -49,7 +49,8 @@ assert.match(sidebar, /isStaffNavigationPersona\(activeRole, currentUserPermissi
 assert.match(header, /room_reservations\.it_facilities\.read/);
 assert.match(header, /room_reservations\.approve/);
 assert.match(header, /room_reservations\.documentation\.read/);
-assert.match(header, /Array\.isArray\(currentUser\.permission_keys\)/);
+assert.match(header, /currentUser\.permission_keys\?\.includes\('\*'\)/);
+assert.match(header, /hasEffectivePermission\('room_reservations\.documentation\.read'\)/);
 assert.doesNotMatch(header, /currentUser\.role === 'IT' \? itFacilityReservations\.length/);
 assert.doesNotMatch(header, /currentUser\.role === 'GA' \? gaReservations\.length/);
 
