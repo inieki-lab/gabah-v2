@@ -1,8 +1,8 @@
-# GABAH — General Asset, Business & Automated Helpdesk
+# GABAH — General Asset, Business & Automated Hub
 
-> **GABAH** (*General Asset, Business & Automated Helpdesk*)  
+> **GABAH** (*General Asset, Business & Automated Hub*)  
 > Portal internal enterprise terpadu PT Food Station Tjipinang Jaya (Perseroda) — BUMD Pangan DKI Jakarta.  
-> Mengelola inventaris aset dengan owner fungsional IT/GA dan lokasi operasional HO, PIBC, RPC, Pangsub, serta Kantor Perawatan, peminjaman barang dinas anti-bentrok jadwal dengan Berita Acara Serah Terima (BAST), pelaporan helpdesk kendala operasional berbasis SLA otomatis, pemeliharaan berkala (*preventive maintenance* & tera timbangan 60 ton), reservasi ruang rapat VIP dengan koordinasi fasilitas multi-divisi (IT, GA, Pantry, Humas), serta audit trail kepatuhan BUMD.
+> Mengelola inventaris aset dengan owner fungsional IT/GA dan lokasi operasional HO, PIBC, RPC, Pangsub, serta Kantor Perawatan, peminjaman barang dinas anti-bentrok jadwal dengan Berita Acara Serah Terima (BAST), serta audit trail kepatuhan BUMD.
 
 ---
 
@@ -21,12 +21,9 @@
 1. **Katalog Aset Multi-Divisi**: Pencatatan aset berdasarkan owner domain yang disahkan (antara lain IT dan GA), kategori PSAK 16, serta lokasi fisik operasional. RPC dan PIBC adalah konteks lokasi, bukan owner aset otomatis.
 2. **Penomoran Aset Otomatis**: Nomor diterbitkan backend berdasarkan aturan aktif dan direkonsiliasi dengan Accurate ERP. Standar nomor aset korporat masih menunggu pengesahan.
 3. **Peminjaman Barang Anti-Bentrok**: Validasi ketersediaan aset per tanggal berbasis server, alur persetujuan divisi pemilik, dan cetak BAST digital.
-4. **Helpdesk & Tiket SLA**: Pelaporan kendala operasional dengan kalkulasi tenggat waktu SLA otomatis (Urgent 4h, High 8h, Medium 24h, Low 48h).
-5. **Preventive Maintenance**: Penjadwalan servis rutin armada logistik, AC ruang server, serta kalibrasi tera berkala jembatan timbang 60 ton PIBC.
-6. **Reservasi Ruang Rapat VIP**: Prioritas dan auto-approval mengikuti capability sekretariat yang dikonfigurasi; notifikasi diarahkan ke fungsi IT Support, GA Sarpras, GA Pantry, dan Humas sesuai jenis kebutuhan.
-7. **Dynamic Role-Based Access Control**: hanya ada dua profil utama (Admin GABAH dan Karyawan); role fungsi dapat dibuat dan dikelola dinamis. Permission dan data scope terpisah dari jabatan, unit organisasi, dan lokasi. Backend PostgreSQL menjadi otoritas permission dan scope.
-8. **Label & Scanner QR Code**: Pembuatan label aset untuk inventaris fisik dan pemindai kamera web terintegrasi.
-9. **Omnibox Quick Search (`Ctrl + K` / `Cmd + K`)**: Pencarian instan lintas aset, tiket kendala, peminjaman, dan nama pegawai.
+4. **Dynamic Role-Based Access Control**: hanya ada dua profil utama (Admin GABAH dan Karyawan); role fungsi dapat dibuat dan dikelola dinamis. Permission dan data scope terpisah dari jabatan, unit organisasi, dan lokasi. Backend PostgreSQL menjadi otoritas permission dan scope.
+5. **Label & Scanner QR Code**: Pembuatan label aset untuk inventaris fisik dan pemindai kamera web terintegrasi.
+6. **Omnibox Quick Search (`Ctrl + K` / `Cmd + K`)**: Pencarian instan lintas aset, tiket kendala, peminjaman, dan nama pegawai.
 
 ---
 
