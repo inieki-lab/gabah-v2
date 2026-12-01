@@ -253,7 +253,8 @@ Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing producti
 | Dokumen | Status | Otoritas |
 |---|---|---|
 | [PROJECT-CONTEXT.md](./docs/PROJECT-CONTEXT.md) | Produk | Business decisions |
-| [IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) | Implementasi | Source truth |
+| [v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md](./docs/v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md) | V2 source inventory | Legacy source evidence and known conflicts (not current test proof) |
+| [IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) | Legacy archive | Historical 24-Nov GABAH-GAS baseline; not V2 implementation truth |
 | [AI-CHANGE-GUARDRAILS.md](./docs/AI-CHANGE-GUARDRAILS.md) | Eng | Change guardrails |
 | [v2/PRD.md](./docs/v2/PRD.md) | Produk | Full V2 scope |
 
