@@ -58,3 +58,5 @@ The larger integration persona matrix (Auditor, PIBC, legacy identities, and add
 - Organization-model integration is a full persona-matrix test, so it now explicitly opts into `GABAH_APP_MODE=test` and looks up the normalized Karyawan RPC account rather than the retired `sc.warehouse` email. This preserves Auditor/PIBC test personas without seeding them into UAT.
 
 - Updated the RPC/PIBC static location regression to expect the generic Karyawan UAT account and explicit `OFF-RPC` office location, rather than the retired `Karyawan — Lokasi RPC` legacy label.
+
+- Added a test-only ordinary Karyawan at RPC with no maintenance capability so the maintenance authorization matrix can still prove that location does not imply permission. The maintenance authz test now runs in explicit test mode; this fixture is excluded/deactivated in UAT.
