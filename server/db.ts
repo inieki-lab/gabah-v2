@@ -707,7 +707,7 @@ export function getCanonicalUsersForCurrentMode() {
   const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
   if (appMode === 'test') return CANONICAL_USERS;
   if (appMode === 'production') return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
-  return CANONICAL_USERS.filter(user => CORE_DEMO_USER_IDS.has(user.id));
+  return CANONICAL_USERS.filter(user => CORE_UAT_USER_IDS.has(user.id));
 }
 
 export function reconcileSeedReferencesWithCurrentUsers(): void {
