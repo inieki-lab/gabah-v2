@@ -2128,11 +2128,11 @@ async function main() {
     // ---------- 7. Existing PostgreSQL UAT database is reduced to approved seed accounts ----------
     const PORT_UAT = await getAvailablePort();
     const baseUat = `http://127.0.0.1:${PORT_UAT}`;
-    const childUat = spawnServer({ port: PORT_UAT, databaseUrl: `postgresql://postgres:${PG_PASSWORD}@127.0.0.1:5432/${TEST_DB}`, nodeEnv: 'production', appMode: 'uat' });
+    const childUat = spawnServer({ port: PORT_UAT, databaseUrl: TEST_DB_URL, nodeEnv: 'production', appMode: 'uat' });
     const uatUp = await waitForServer(baseUat, 60);
     record('UAT mode starts against existing PostgreSQL state', 'health available', uatUp ? 'healthy' : 'no health', uatUp);
     if (uatUp) {
-      const uatClient = new pg.Client({ connectionString: `postgresql://postgres:${PG_PASSWORD}@127.0.0.1:5432/${TEST_DB}` });
+      const uatClient = new pg.Client({ connectionString: TEST_DB_URL });
       await uatClient.connect();
       const coreIds = ['USR-01', 'USR-02', 'USR-03', 'USR-SC'];
       const retiredIds = ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05'];
