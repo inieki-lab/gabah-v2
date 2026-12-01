@@ -15,7 +15,6 @@ import {
   ExternalLink,
   BookOpen,
   UserCheck,
-undefined  Camera
 } from 'lucide-react';
 import { Asset, Loan, UserProfile, AuditLog } from '../../types';
 import { GabahService, formatRupiah, formatDateTime, formatDate } from '../../services/gabahService';
@@ -54,7 +53,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     return false;
   };
-  const canReadDocumentationQueue = false;
   const canCreateLoan = hasEffectivePermission('loans.create');
   const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
@@ -218,6 +216,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
             </div>
+
+          {/* Peminjaman Saya */}
           <div 
             onClick={() => onNavigate('loans')}
             className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
@@ -409,6 +409,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               )}
             </div>
+
+
+        </div>
+      ) : (
         /* Admin View: Full Reservations + Urgent Queue + Audit Trail */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
