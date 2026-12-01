@@ -2,6 +2,7 @@ import type { UserRole } from '../types';
 
 export type AppNavTab =
   | 'dashboard'
+  | 'meeting_rooms'
   | 'my_assets'
   | 'assets'
   | 'maintenance'
@@ -26,6 +27,7 @@ export function isCoreNavigationTab(tab: AppNavTab): boolean {
 }
 
 const NAV_TAB_PERMISSIONS: Readonly<Record<AppNavTab, readonly string[]>> = {
+  meeting_rooms: [],
   dashboard: ['dashboard.read'],
   my_assets: ['assets.read'],
   assets: ['assets.read', 'assets.catalog.read', 'assets.audit.read'],
@@ -108,7 +110,7 @@ export function isNavTabAllowedForRole(
   tab: AppNavTab,
   permissionKeys?: readonly string[],
 ): boolean {
-  if (!role) return false;
+  if (!role || tab === 'meeting_rooms') return false;
   if (permissionKeys !== undefined) {
     if (permissionKeys.includes('*')) return true;
     const required = NAV_TAB_PERMISSIONS[tab];
