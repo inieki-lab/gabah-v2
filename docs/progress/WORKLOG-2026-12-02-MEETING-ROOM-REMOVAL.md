@@ -26,13 +26,14 @@ Helpdesk/ticketing remains excluded from GABAH V2. Asset maintenance is a mainte
 
 - `src/navigation/roleNavigation.ts`: `meeting_rooms` is denied even when the principal has wildcard permission; it is no longer in default navigation order.
 - `src/components/Sidebar.tsx`: removed the meeting-room navigation item and changed dashboard copy so it no longer references documentation requests.
+- `src/App.tsx`: removed the meeting-room view import/render path, room data fetches, room state reset and reservation action handlers from the active app shell. The dashboard still has legacy room-related widgets to remove.
 - `server.ts`: added an authenticated early 404 guard for `/api/meeting-rooms`, `/api/room-reservations`, `/api/meeting-types`, and `/api/meeting-facilities`, ahead of the legacy route handlers.
 
 These are access-closure controls, not proof that all dormant source has been deleted.
 
 The current source on the base branch still contains active meeting-room implementation:
 
-- `src/App.tsx`: imports `MeetingRoomsView`, fetches rooms/reservations, defines reservation handlers, passes reservation data into dashboard/sidebar, and renders `meeting_rooms`.
+- `src/App.tsx`: active view/fetch/handler paths have been removed; the room-reservation state is still passed as an empty collection to legacy dashboard/header props until those widgets are removed.
 - `src/components/Sidebar.tsx`: meeting-room item is removed; some now-unused capability props/helpers remain to be cleaned.
 - `src/components/views/DashboardView.tsx`: contains meeting-room permission checks and dashboard cards/actions navigating to `meeting_rooms`.
 - `src/services/gabahApi.ts`: exposes meeting-room, reservation, meeting-type and facility API client methods.
