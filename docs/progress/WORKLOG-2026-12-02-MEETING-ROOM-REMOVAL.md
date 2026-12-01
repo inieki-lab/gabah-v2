@@ -4,7 +4,7 @@
 **Repository:** `inieki-lab/gabah-v2`  
 **Branch:** `fix/remove-meeting-room-module-20261202`  
 **Base:** `docs/v2-current-status-20261202`  
-**Status:** Documentation scope corrected; runtime removal is still in progress. No test/build is claimed.
+**Status:** Documentation scope corrected; navigation entry removed, tab hard-denied, and retired API families now return 404 before legacy handlers. Deletion of dormant UI/service/type code remains in progress. No test/build is claimed.
 
 ## Owner decision applied
 
@@ -22,10 +22,18 @@ Helpdesk/ticketing remains excluded from GABAH V2. Asset maintenance is a mainte
 
 ## Runtime audit evidence — removal not yet complete
 
+### Implemented in this branch
+
+- `src/navigation/roleNavigation.ts`: `meeting_rooms` is denied even when the principal has wildcard permission; it is no longer in default navigation order.
+- `src/components/Sidebar.tsx`: removed the meeting-room navigation item and changed dashboard copy so it no longer references documentation requests.
+- `server.ts`: added an authenticated early 404 guard for `/api/meeting-rooms`, `/api/room-reservations`, `/api/meeting-types`, and `/api/meeting-facilities`, ahead of the legacy route handlers.
+
+These are access-closure controls, not proof that all dormant source has been deleted.
+
 The current source on the base branch still contains active meeting-room implementation:
 
 - `src/App.tsx`: imports `MeetingRoomsView`, fetches rooms/reservations, defines reservation handlers, passes reservation data into dashboard/sidebar, and renders `meeting_rooms`.
-- `src/components/Sidebar.tsx`: declares meeting-room capability checks and a `meeting_rooms` navigation item.
+- `src/components/Sidebar.tsx`: meeting-room item is removed; some now-unused capability props/helpers remain to be cleaned.
 - `src/components/views/DashboardView.tsx`: contains meeting-room permission checks and dashboard cards/actions navigating to `meeting_rooms`.
 - `src/services/gabahApi.ts`: exposes meeting-room, reservation, meeting-type and facility API client methods.
 - `server.ts`: still classifies meeting-room endpoints as a managed module and mounts `/api/meeting-rooms`, `/api/room-reservations`, `/api/meeting-types`, and `/api/meeting-facilities` handlers.
@@ -46,5 +54,5 @@ Therefore, documentation alignment is not equivalent to implementation removal. 
 
 ## Verification
 
-- GitHub source inspection only.
+- GitHub source inspection only; confirmed navigation hard-deny and API 404 guard are committed.
 - No local build, lint, automated test, Docker test, migration test or browser UAT was run in this worklog.
