@@ -4737,7 +4737,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
 
   // Unknown API paths must never fall through to the SPA shell (which returns
   // index.html with HTTP 200 in development and production). This also keeps
-  // retired V2 endpoints such as /api/tickets definitively unavailable.
+  // retired V2 endpoint families definitively unavailable.
   app.use('/api', (req, res) => {
     res.status(404).json({
       success: false,
