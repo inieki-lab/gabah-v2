@@ -626,7 +626,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     name: 'Karyawan UAT',
     email: 'karyawan@foodstation.co.id',
     role: 'Karyawan',
-    permission_keys: ['notifications.read'],
+    permission_keys: ['notifications.read', 'assets.read', 'loans.read', 'loans.create', 'loans.return', 'maintenances.read'],
     role_label: 'Karyawan',
     division: 'Umum',
     department: 'Pegawai Operasional',
