@@ -8,6 +8,8 @@ const smoke = fs.readFileSync('scripts/docker-runtime-smoke.sh', 'utf8');
 const server = fs.readFileSync('server.ts', 'utf8');
 
 assert.match(persistence, /export function isDemoSeedMode\(\): boolean[\s\S]*return \['development', 'test', 'uat'\]\.includes\(appMode\)/);
+assert.match(persistence, /if \(!dbConfig\.isConfigured\) \{\s*if \(!isDemoSeedMode\(\)\) \{\s*throw new Error\('PostgreSQL DATABASE_URL is required in production; file-store persistence is disabled\.'\)/,
+  'production must fail closed when PostgreSQL is not configured');
 assert.match(persistence, /if \(!loaded && isDemoSeedMode\(\)\) \{\s*seedInitialData\(\);/,
   'standalone file-store mode may seed only when explicitly in development/test/UAT');
 assert.match(persistence, /if \(!db\.assets \|\| db\.assets\.length === 0\) \{\s*if \(isDemoSeedMode\(\)\) \{\s*seedInitialData\(\);/,
