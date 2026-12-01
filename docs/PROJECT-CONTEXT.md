@@ -38,7 +38,7 @@ This document records decisions and constraints explicitly supplied by the proje
 - PIBC has ME (Mechanical/Electrical/Perawatan) operational maintenance capability. This is a maintenance function, not a ticket queue or application role.
 - Humas and Sekretariat Direksi are ordinary employee identities, not application roles. Any special workflow (for example, photography/documentation) must target explicit user/role permission assignments and must not infer access from Humas/Sekdir labels.
 - GA asset administration must be separated from GA supervisory/reporting responsibilities. Kasi GA is not automatically an asset data-entry/operator identity.
-- GA may have separate operational functions such as asset staff and an Admin GA marker for cakes/contracts; assignment must reflect approved duties, not inferred job title alone.
+- GA staff may receive separate permissions for asset operations, cakes, contracts, supervision, or reporting. Do not create or infer an `Admin GA` role marker; grant each required capability explicitly through Dynamic RBAC.
 
 ## 5. Module lifecycle
 
