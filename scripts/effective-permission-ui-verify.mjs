@@ -9,8 +9,10 @@ assert.ok(source.includes("user.permission_keys.includes('*') || user.permission
 assert.ok(source.includes("this.hasEffectivePermission(user, 'assets.update')"));
 assert.ok(source.includes("this.hasEffectivePermission(user, 'loans.approve')"));
 assert.ok(source.includes("static hasEffectivePermission(user: UserProfile, permission: string): boolean"));
-const auditor = source.indexOf('static canApproveLoan(');
-assert.ok(source.slice(auditor, auditor + 220).includes('this.isReadOnly(user)'), 'Auditor remains deny-write');
+const approveLoan = source.indexOf('static canApproveLoan(');
+assert.ok(source.slice(approveLoan, approveLoan + 220).includes("this.hasEffectivePermission(user, 'loans.approve')"), 'Loan approval uses the effective permission helper');
+const effectivePermission = source.indexOf('static hasEffectivePermission(');
+assert.ok(source.slice(effectivePermission, effectivePermission + 260).includes('if (this.isReadOnly(user)) return false;'), 'Explicit read-only policy denies writes for any Dynamic RBAC role');
 assert.match(header, /isSuperadmin \? \(/, 'Account directory must only render for Superadmin');
 assert.match(header, /Direktori akun hanya dapat diakses Superadmin/, 'Non-Superadmin receives a privacy-safe account menu state');
 assert.match(header, /\{\(allUsers \|\| \[\]\)\.map\(user =>/, 'Registered account list remains available inside the Superadmin-only branch');
