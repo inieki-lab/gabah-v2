@@ -102,8 +102,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         {
           id: 'dashboard',
-          label: canReadDocumentation ? 'Dashboard Dokumentasi' : isStaff ? 'Dashboard Staf' : 'Dashboard KPI',
-          description: canReadDocumentation ? 'Ringkasan & Request Dokumentasi' : isStaff ? 'Ringkasan & Status' : 'Overview SLA & Aset',
+          label: isStaff ? 'Dashboard Staf' : 'Dashboard KPI',
+          description: isStaff ? 'Ringkasan & Status' : 'Ringkasan Aset & Operasional',
           icon: LayoutDashboard,
           badge: null,
         },
@@ -113,22 +113,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           description: isStaff ? 'Perangkat Kerja Anda' : 'Aset Ditugaskan',
           icon: Laptop,
           badge: null,
-        },
-        {
-          id: 'meeting_rooms',
-          label: canReadDocumentation ? 'Ruang Rapat & Dokumentasi' : isStaff ? 'Ruang Rapat' : 'Reservasi Ruangan',
-          description: canReadDocumentation ? 'Jadwal & Request Dokumentasi' : isStaff ? 'Jadwal & Booking Ruang' : 'Jadwal & Fasilitas GA/IT',
-          icon: canReadDocumentation ? Camera : Building2,
-          badge: canReadDocumentation
-            ? (documentationRequestsCount > 0 ? `${documentationRequestsCount} Dokumentasi` : null)
-            : isIT && itFacilitiesCount > 0
-            ? `${itFacilitiesCount} IT`
-            : isGA && (gaRequestsCount > 0 || pendingReservationsCount > 0)
-            ? (gaRequestsCount || pendingReservationsCount)
-            : null,
-          badgeColor: canReadDocumentation || isIT
-            ? 'bg-sky-600 text-white'
-            : 'bg-emerald-600 text-white',
         },
         {
           id: 'loans',
