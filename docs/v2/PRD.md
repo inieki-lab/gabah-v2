@@ -117,6 +117,8 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 ## 6. Non-functional requirements
 - Security: least privilege, secure session handling, CSRF protection where applicable, rate limiting, input validation, secrets outside source control.
 - Reliability: PostgreSQL is authoritative; migrations are versioned and tested; no silent fallback that masks database failure in production.
+- Production bootstrap: create only the Admin GABAH bootstrap identity when absent; never seed synthetic users or demo business records. Static UAT personas follow V2-012; other test personas are temporary fixtures.
+- Identity integrity: users authenticate as themselves. Do not implement role simulation or account impersonation; Superadmin administers user records and Dynamic RBAC grants without switching into another user's session.
 - Performance: paginated queries, indexed scope predicates, bounded exports, measured response budgets.
 - Accessibility/usability: responsive interface, clear empty/error/loading states, keyboard-accessible controls.
 - Maintainability: TypeScript strictness where feasible, modular domain services, documented APIs and migrations.
