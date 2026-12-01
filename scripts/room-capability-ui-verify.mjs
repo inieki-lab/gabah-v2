@@ -22,8 +22,8 @@ assert.match(rooms, /\{canReadDocumentationQueue && \(/);
 assert.match(rooms, /\{canOverridePriority && \(/);
 assert.match(rooms, /canApproveReservations &&/);
 assert.match(rooms, /canRejectReservations &&/);
-assert.match(rooms, /canCheckinReservations && r\.status === 'approved'/);
-assert.match(rooms, /canCheckoutReservations && r\.status === 'in_use'/);
+assert.match(rooms, /\(canCheckinReservations \|\| isOwner\) && r\.status === 'approved'/);
+assert.match(rooms, /\(canCheckoutReservations \|\| isOwner\) && r\.status === 'in_use'/);
 
 assert.match(master, /const canManageTypes = hasPermission\('meeting_types\.manage'/);
 assert.match(master, /const canManageFacilities = hasPermission\('meeting_facilities\.manage'/);
