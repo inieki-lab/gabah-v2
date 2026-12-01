@@ -38,3 +38,11 @@
 - Recorded the owner-approved minimal static UAT roster in V2 decision V2-012: Admin GABAH/Superadmin, IT, GA/staf GA, and one ordinary Karyawan with an assigned PC.
 - Current CI fixtures still depend on additional legacy personas (notably Auditor and PIBC) for org-model and read-only regression scenarios. They must be converted to temporary test fixtures or reused through controlled temporary Dynamic RBAC grants before removing those canonical seed accounts.
 - Decision is approved; implementation is explicitly marked pending fixture refactor. No canonical users or persisted accounts were deleted in this documentation change.
+
+
+## Active documentation authority cleanup — 1 December 2026
+
+- Updated AGENTS.md to direct contributors to the active V2 PRD, decision log, Dynamic RBAC specification, and V2 roadmap before code changes.
+- Reclassified legacy implementation truth, product rules, architecture documents, and old root design proposals as historical references unless revalidated in V2 decisions.
+- Replaced the obsolete Phase 1 reconstruction checklist in CORE-IMPLEMENTATION-ROADMAP.md with a concise pointer to docs/v2/ROADMAP-AND-ACCEPTANCE.md; removed stale branch/task/file references from the active roadmap entry point.
+- Restated no Helpdesk/ticketing, no Humas/Sekdir roles, no fixed operational-role catalog, and optional module lifecycle boundaries in agent instructions.
