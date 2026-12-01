@@ -67,6 +67,9 @@ jobs:
 
       - name: UAT shared credential mode safety regression
         run: npm run test:uat-credential-mode
+      - name: Production seed data boundary regression
+        run: npm run test:production-seed-boundary
+
 
       - name: PostgreSQL least-privilege role configuration regression
         run: npm run test:postgres-role-config
