@@ -811,6 +811,11 @@ export async function initializePersistence(): Promise<void> {
     console.log('[GABAH Persistence] Standalone environment active. Utilizing resilient local file storage.');
 
     const loaded = loadStateFromFile();
+    if (!loaded && isDemoSeedMode()) {
+      seedInitialData();
+    } else if (!loaded) {
+      console.log('[GABAH Persistence] Production mode: synthetic demo users and operational fixtures are not seeded.');
+    }
     // T2B-1: backfill managing_unit_id (ownership-based, idempoten) untuk aset
     // yang belum punya nilai — nilai eksplisit tidak pernah ditimpa.
     backfillManagingUnits('file store');
@@ -819,12 +824,12 @@ export async function initializePersistence(): Promise<void> {
     if (loaded) {
       console.log('[GABAH Persistence] Successfully hydrated state from local storage file.');
     } else {
-      saveStateToFile(createPayload());
       console.log('[GABAH Persistence] Initialized new persistent local storage file.');
     }
 
     ensureCanonicalAdministrator();
     provisionCanonicalUserPasswords();
+    saveStateToFile(createPayload());
     AssetNumberingEngine.syncFromExistingAssets(db.assets);
     return;
   }
