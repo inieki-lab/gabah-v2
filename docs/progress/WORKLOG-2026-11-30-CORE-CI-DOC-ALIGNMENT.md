@@ -235,3 +235,12 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - The verifier expected `Array.isArray(currentUser.permission_keys)`, while the actual HeaderNavbar implementation uses optional chaining and checks the wildcard/explicit permission keys directly.
 - Updated the assertion to match the actual fail-closed permission contract and explicitly require `room_reservations.documentation.read`; no role-name fallback was added.
 - Exact-head CI rerun pending.
+
+
+## V2 report KPI test boundary correction — 1 December 2026
+
+- CI run #417 passed the PostgreSQL shared rate-limit integration and failed the report KPI integrity verifier.
+- The verifier still required ticket SLA metrics and ticket-to-asset ownership joins, even though the V2 ReportsView is intentionally built only from asset, loan and maintenance data and contains no ticket/SLA workflow.
+- Replaced those obsolete assertions with checks that V2 reports contain no ticket/SLA references, derive KPIs from the supported records, avoid hardcoded values, and use authoritative owner_division rather than asset-number prefixes or location labels.
+- Runtime ReportsView was not changed; only the stale regression contract was corrected.
+- Exact-head CI rerun pending.
