@@ -1550,15 +1550,9 @@ export function seedInitialData() {
       department: assignedUser.department,
     };
   }
-  const defaultBorrower = seededUsers.get('USR-SC') || seededUsers.get('USR-01');
-  if (defaultBorrower) {
-    for (const loan of db.loans) {
-      if (seededUsers.has(loan.borrower_id)) continue;
-      loan.borrower_id = defaultBorrower.id;
-      loan.borrower_name = defaultBorrower.name;
-      loan.borrower_department = defaultBorrower.department;
-      loan.borrower_phone = defaultBorrower.phone || '';
-    }
+  for (const loan of db.loans) {
+    if (seededUsers.has(loan.borrower_id)) continue;
+    if (loan.status === 'pending_approval') loan.status = 'cancelled';
   }
   for (const contract of db.contracts) {
     if (seededUsers.has(contract.pic_user_id)) continue;
