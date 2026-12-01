@@ -32,6 +32,8 @@ function record(test, expected, actual, pass) {
   results.push({ test, expected, actual, pass: Boolean(pass) });
 }
 
+const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
+
 // Guard loan-list visibility: both persistence modes use explicit owner scopes;
 // role_keys and primary profile labels never grant custody visibility.
 const loanListRouteSource = fs.readFileSync('server.ts', 'utf8')
@@ -52,7 +54,6 @@ record('Loan list file-store scope does not infer grants from role keys', 'permi
 assert.match(loanListRouteSource, /hasActorRbacScope\(actor, 'division', loan\.owner_division, 'loans'\)/,
   'loan list visibility must use the shared explicit owner-scope resolver in every persistence mode');
 
-const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
 const loanCreateRouteSource = fs.readFileSync('server.ts', 'utf8')
   .split("app.post('/api/loans'")[1]?.split("app.post('/api/loans/:id/approve'")[0] || '';
 assert.match(loanServiceSource, /static requestLoansBatch\([\s\S]*Full read-only preflight[\s\S]*return assetIds\.map/);
