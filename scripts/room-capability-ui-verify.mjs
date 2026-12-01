@@ -70,3 +70,5 @@ const checkinRoute = server.slice(server.indexOf("app.post('/api/room-reservatio
 assert.doesNotMatch(checkinRoute, /requireRbacPermission/);
 assert.match(checkinMigration, /room_reservations\.checkin/);
 assert.match(checkinMigration, /room_reservations\.checkout/);
+assert.match(checkinMigration, /ON CONFLICT \(permission_key\) DO NOTHING/);
+assert.doesNotMatch(checkinMigration, /is_active = TRUE/);
