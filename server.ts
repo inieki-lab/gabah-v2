@@ -1589,12 +1589,7 @@ async function startServer() {
         return res.status(409).json({ success: false, message: 'Superadmin aktif terakhir tidak boleh dihapus.' });
       }
 
-      // Cancel any pending reservations organized by this user
-      for (const r of db.roomReservations) {
-        if (r.organizer_id === targetId && ['pending_approval', 'approved', 'in_use'].includes(r.status)) {
-          r.status = 'cancelled';
-        }
-      }
+
 
       // Invalidate all active sessions for this user
       destroyAllUserSessions(targetId);
