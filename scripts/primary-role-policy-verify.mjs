@@ -6,6 +6,8 @@ const modal = fs.readFileSync('src/components/modals/AdministrationModal.tsx', '
 const service = fs.readFileSync('src/services/gabahService.ts', 'utf8');
 const navigation = fs.readFileSync('src/navigation/roleNavigation.ts', 'utf8');
 const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
+const app = fs.readFileSync('src/App.tsx', 'utf8');
+const api = fs.readFileSync('src/services/gabahApi.ts', 'utf8');
 const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
 const migration = fs.readFileSync('server/migrations/048_dynamic_employee_profile_normalization.sql', 'utf8');
 
@@ -76,7 +78,10 @@ assert.ok(modal.includes('office_location_id'));
 assert.ok(service.includes("'Kode Jabatan', 'ID Unit', 'ID Lokasi Kantor'"));
 
 assert.doesNotMatch(navigation, /ROLE_NAVIGATION|nine-role|9 roles/i);
-assert.doesNotMatch(header, /9 Peran|Role Simulation|Switch Role & Persona|onSwitchRoleSimulation/);
+assert.doesNotMatch(header, /9 Peran|Role Simulation|Switch Role & Persona|onSwitchRoleSimulation|Akun Terdaftar|Pilih akun pengujian|onSelectUser|allUsers/);
+assert.doesNotMatch(app, /handleSelectUser|onSelectUser|gabahApi\.switchRole/);
+assert.doesNotMatch(api, /switchRole|\/api\/auth\/switch-role/);
+assert.doesNotMatch(server, /\/api\/auth\/switch-role|AUTH_SWITCH_ROLE/);
 assert.doesNotMatch(server, /const validPrimaryRoles = \['Admin GABAH', 'IT', 'GA'/);
 
 assert.ok(migration.includes("SET role = 'Karyawan'"));
