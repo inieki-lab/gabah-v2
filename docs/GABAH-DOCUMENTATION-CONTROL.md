@@ -40,12 +40,14 @@ Never assume that a document is current because its title says â€œAuthoritativeâ
 | `README.md` | Entry point, current stack/runtime and links to authoritative docs | Proof that every feature works |
 | `docs/AI-CHANGE-GUARDRAILS.md` | Mandatory engineering and AI-agent change rules | Product requirements catalogue |
 | `docs/PROJECT-CONTEXT.md` | Owner-approved business context and non-negotiable product constraints | Proof that the implementation already conforms |
-| `docs/v2/ROADMAP-AND-ACCEPTANCE.md` | Current V2 acceptance gates, sequencing and owner decisions | Proof that a gate passed before exact-head evidence exists |\n| `docs/IMPLEMENTATION-TRUTH-REGISTER.md` | Historical 24-Nov source-inspection baseline; revalidate before reuse | Current V2 status, test evidence, or approval to change business policy |
+| `docs/v2/ROADMAP-AND-ACCEPTANCE.md` | Current V2 acceptance gates, sequencing and owner decisions | Proof that a gate passed before exact-head evidence exists |
+| `docs/IMPLEMENTATION-TRUTH-REGISTER.md` | Historical 24-Nov source-inspection baseline; revalidate before reuse | Current V2 status, test evidence, or approval to change business policy |
 | `PRD.md` | Product vision, scope, actors and business outcomes | Runtime implementation evidence |
 | `docs/product/REQUIREMENTS.md` | Traceable functional/non-functional requirements | Claim that requirements are implemented |
 | `docs/product/BUSINESS-RULES.md` | Owner-approved business rules and unresolved decisions | Guesswork inferred from old code |
 | `docs/architecture/ARCHITECTURE.md` | Actual system boundaries and component/data flow | Future architecture unless marked proposed |
-| `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md` | Authoritative V2 permission, role-assignment, scope and module model | Proof that runtime enforcement is complete |\n| `docs/architecture/RBAC.md` | Historical GABAH-GAS reference; use only for explicitly retained legacy context | Current V2 role catalogue, account roster, or authorization contract |
+| `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md` | Authoritative V2 permission, role-assignment, scope and module model | Proof that runtime enforcement is complete |
+| `docs/architecture/RBAC.md` | Historical GABAH-GAS reference; use only for explicitly retained legacy context | Current V2 role catalogue, account roster, or authorization contract |
 | `docs/architecture/DATABASE-DESIGN.md` | Actual schema, migrations, constraints and data lifecycle | A schema design that ignores migrations |
 | `docs/architecture/API-DESIGN.md` | Actual API contracts, auth transport, validation and authorization | Endpoint inventory copied from memory |
 | `docs/architecture/DECISIONS.md` | Dated decisions, rationale, status and supersession | Undated list of aspirations |
