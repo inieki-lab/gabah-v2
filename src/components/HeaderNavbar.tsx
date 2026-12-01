@@ -4,15 +4,10 @@ import {
   Search, 
   Bell, 
   ChevronDown, 
-  UserCheck, 
   CheckCircle2, 
-  Laptop, 
   Clock,
   ScanLine,
-  Camera,
   LogOut,
-  Coffee,
-  CalendarClock,
   KeyRound
 } from 'lucide-react';
 import { UserProfile, Loan } from '../types';
@@ -40,10 +35,6 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
 
   const safeLoans = Array.isArray(pendingLoans) ? pendingLoans : [];
-  const isSuperadmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true;
-  const hasEffectivePermission = (permission: string) => isSuperadmin
-    || currentUser.permission_keys?.includes('*') === true
-    || currentUser.permission_keys?.includes(permission) === true;
   const totalNotifications = safeLoans.length;
 
   return (
