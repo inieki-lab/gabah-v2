@@ -12,6 +12,8 @@ const server = read('server.ts');
 const domainServices = read('server/services.ts');
 const domainHelpers = read('src/services/gabahService.ts');
 const frontendTypes = read('src/types.ts');
+const databaseSource = read('server/db.ts');
+const retirementMigration = read('server/migrations/110_disable_meeting_room_module.sql');
 const packageJson = JSON.parse(read('package.json'));
 const readme = read('README.md');
 const retiredFiles = [
@@ -31,6 +33,10 @@ for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, a
 }
 assert.doesNotMatch(server, /app\.(?:get|post|patch|put|delete)\(['"]\/api\/(?:meeting-rooms|room-reservations|meeting-types|meeting-facilities)/, 'backend room routes must be absent');
 assert.match(server, /FEATURE_NOT_AVAILABLE[\s\S]*Fitur ruang meeting tidak tersedia di GABAH V2/, 'retired room APIs must fail closed');
+assert.doesNotMatch(databaseSource, /Seed Corporate Meeting Rooms|Seed Dynamic Meeting Types|Seed Authoritative Room Reservations|db\\.roomReservations\\s*=\\s*\\[/, 'fresh file-store seeds must not create meeting-room records');
+assert.doesNotMatch(databaseSource, /Ruang Meeting/i, 'GABAH seed knowledge must not teach meeting-room booking');
+assert.match(retirementMigration, /UPDATE gabah_modules[\\s\\S]*module_key = 'meeting_rooms'[\\s\\S]*is_active = FALSE/, 'meeting-room module must be disabled in the module registry');
+assert.match(retirementMigration, /UPDATE gabah_permissions[\\s\\S]*is_active = FALSE/, 'meeting-room permissions must be disabled');
 for (const [name, source] of Object.entries({ domainServices, domainHelpers, frontendTypes })) {
   assert.doesNotMatch(source, /MeetingRoom|RoomReservation|roomReservations|room_reservations|meeting_rooms|meetingFacilities|meetingTypes|MeetingFacility|MeetingType/i, name + ' must not retain active room domain logic or frontend contracts');
 }
