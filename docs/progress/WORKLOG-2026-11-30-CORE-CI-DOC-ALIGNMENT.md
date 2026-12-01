@@ -302,3 +302,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - The verifier still opened a deleted legacy TicketsView and expected a ticket queue label. This contradicts the approved V2 no-ticketing boundary.
 - Replaced the stale check with a source-level assertion that the active App shell/sidebar do not expose TicketsView or a tickets navigation item. RPC/PIBC owner/location checks remain unchanged.
 - Exact-head CI rerun pending.
+
+
+## RPC/PIBC documentation assertion refresh — 1 December 2026
+
+- CI run #489 passed the updated no-ticket page assertion and all RPC/PIBC runtime/owner checks, then failed only because the verifier expected an obsolete exact README sentence.
+- The current README and project context already state that RPC/SC and PIBC are operational locations, not roles/divisions, and that asset ownership is separate from physical location.
+- Updated the documentation regression to assert the current canonical wording rather than restore the old sentence.
+- Exact-head CI rerun pending.
