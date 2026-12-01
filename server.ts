@@ -1230,8 +1230,7 @@ async function startServer() {
           if (previousPrimaryRole !== existing.role) {
             usersToRevokeSessions.add(existing.id);
           }
-          const existingFunctionLabel = String(existing.role_label || '').trim();
-          (existing as any).role_label = existingFunctionLabel || roleLabels[role] || 'Pegawai';
+          (existing as any).role_label = roleLabels[role] || 'Pegawai Operasional';
           existing.division = division as ServerUser['division'];
           existing.department = department;
           if (jobLevelCode) existing.job_level_code = jobLevelCode;
@@ -1256,9 +1255,7 @@ async function startServer() {
             name,
             email,
             role: role as ServerUser['role'],
-            role_label: ['Supply Chain', 'SC'].includes(requestedRole) ? 'Karyawan — Lokasi RPC'
-              : requestedRole === 'PIBC' ? 'Karyawan — Lokasi PIBC'
-                : (roleLabels[requestedRole] || roleLabels[role] || 'Pegawai Operasional'),
+            role_label: roleLabels[role] || 'Pegawai Operasional',
             division: division as ServerUser['division'],
             department,
             job_level_code: jobLevelCode || undefined,
