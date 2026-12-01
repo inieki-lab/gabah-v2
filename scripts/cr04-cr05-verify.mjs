@@ -2135,15 +2135,15 @@ async function main() {
       const uatClient = new pg.Client({ connectionString: TEST_DB_URL });
       await uatClient.connect();
       const coreIds = ['USR-01', 'USR-02', 'USR-03', 'USR-SC'];
-      const retiredIds = ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05'];
+      const retiredIds = ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05', 'USR-RPC-READONLY'];
       const coreUsers = await uatClient.query('SELECT id, is_active FROM users WHERE id = ANY($1::text[])', [coreIds]);
       record('UAT keeps exactly the four approved canonical users active', '4 active core accounts',
         `active=${coreUsers.rows.filter(row => row.is_active).length}/4`,
         coreUsers.rows.length === 4 && coreUsers.rows.every(row => row.is_active === true));
       const retiredUsers = await uatClient.query('SELECT id, is_active FROM users WHERE id = ANY($1::text[])', [retiredIds]);
-      record('UAT deactivates legacy demo personas without deleting identity history', '4 inactive legacy accounts',
-        `inactive=${retiredUsers.rows.filter(row => row.is_active === false).length}/4`,
-        retiredUsers.rows.length === 4 && retiredUsers.rows.every(row => row.is_active === false));
+      record('UAT deactivates legacy demo personas without deleting identity history', '5 inactive test-only personas',
+        `inactive=${retiredUsers.rows.filter(row => row.is_active === false).length}/5`,
+        retiredUsers.rows.length === 5 && retiredUsers.rows.every(row => row.is_active === false));
       const karyawan = await uatClient.query(
         `SELECT u.email, u.role, u.office_location_id, d.code AS division
          FROM users u LEFT JOIN divisions d ON d.id = u.division_id WHERE u.id = 'USR-SC'`,
