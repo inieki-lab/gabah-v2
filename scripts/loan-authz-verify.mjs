@@ -32,8 +32,8 @@ function record(test, expected, actual, pass) {
   results.push({ test, expected, actual, pass: Boolean(pass) });
 }
 
-// Guard the loan-list visibility fallback: canonical Karyawan profiles can
-// carry IT/GA custody through role_keys, while PostgreSQL stays scope-based.
+// Guard loan-list visibility: both persistence modes use explicit owner scopes;
+// role_keys and primary profile labels never grant custody visibility.
 const loanListRouteSource = fs.readFileSync('server.ts', 'utf8')
   .split("app.get('/api/loans'")[1]?.split("app.post('/api/loans'")[0] || '';
 assert.doesNotMatch(
