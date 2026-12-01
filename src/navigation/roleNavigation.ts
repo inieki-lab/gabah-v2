@@ -75,7 +75,7 @@ export function isStaffNavigationPersona(
   role: UserRole | null | undefined,
   permissionKeys?: readonly string[],
 ): boolean {
-  if (!role) return false;
+  if (!role || tab === 'meeting_rooms') return false;
   if (permissionKeys !== undefined) {
     if (permissionKeys.includes('*')) return false;
     if (OPERATIONAL_NAVIGATION_PERMISSIONS.some(permission => permissionKeys.includes(permission))) return false;
@@ -86,7 +86,7 @@ export function isStaffNavigationPersona(
 }
 
 const DEFAULT_NAV_TAB_ORDER: readonly AppNavTab[] = [
-  'dashboard', 'my_assets', 'loans', 'meeting_rooms', 'assets',
+  'dashboard', 'my_assets', 'loans', 'assets',
   'maintenance', 'contracts', 'vendors', 'licenses', 'knowledge', 'reports',
 ];
 
