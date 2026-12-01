@@ -76,20 +76,13 @@
 
 ---
 
-## ADR-009 (HISTORICAL / SUPERSEDED): Pemisahan Entitas Peran Login (9 Roles) dari Vendor dan Manajemen
-- **Konteks**: Sebelumnya terdapat kerancuan mengenai peran `Management` dan `Vendor` dalam RBAC login.
-- **Keputusan saat itu (historis)**:
-  1. Menetapkan sembilan label login sebagai model awal: `Admin GABAH`, `IT`, `GA`, `Sekretaris Direksi`, `Humas`, `Supply Chain`, `PIBC`, `Karyawan`, dan `Auditor`.
-  2. Peran `Management` dihapus dari autentikasi login pengguna.
-  3. Entitas `Vendor` dikelola sebagai data master rekanan.
-- **Status saat ini**: **SUPERSEDED untuk model role/profil pengguna** oleh keputusan pemilik proyek pada `docs/PROJECT-CONTEXT.md` dan model Dynamic RBAC. Sekretariat Direksi/Humas adalah capability tambahan pegawai; Supply Chain/SC dan PIBC bukan primary role baru. Bagian Vendor tetap merupakan catatan historis dan harus diverifikasi terpisah terhadap modul vendor/contract saat perubahan dilakukan.
+## ADR-010: Optional Meeting-Room Workflow — Permission-Driven
 
----
+- **Status:** Optional module; availability is controlled by module lifecycle and Dynamic RBAC.
+- **Authorization:** No display label, department, or fixed role name (including Humas or Sekretariat Direksi) grants access. Administrators assign explicit permissions and scopes to ordinary employee accounts.
+- **Priority handling:** Any priority override is a separately assignable permission and must be audited. Do not infer authority from a Sekretariat Direksi label.
+- **Facilities and documentation:** IT, GA, Humas, and other functions receive only the queue/read/action permissions needed for their assigned work. Documentation requests may notify users who have the relevant dynamically assigned capability; no Humas role-name check is permitted.
+- **Approval and dispatch:** Approval, rejection, check-in/out, cancellation, and facility updates each require their own explicit permissions and applicable scope.
+- **Coexistence:** The existing meeting-room application remains a separate system of record unless an integration is explicitly approved and verified.
 
-## ADR-010: VIP Auto-Approval Reservasi Ruangan & Notifikasi Multi-Divisi
-- **Konteks**: Ruang rapat representatif sering digunakan oleh jajaran Direksi secara mendesak, dan kebutuhan rapat memerlukan koordinasi paralel antara IT (vicon/layar), GA Sarpras (kursi/sound), Pantry (snack/makan), serta Humas (dokumentasi/liputan).
-- **Keputusan**:
-  1. Pemesanan oleh pegawai yang memiliki capability/permission Sekretariat Direksi yang sah (mewakili pimpinan BUMD) langsung disetujui secara otomatis (*auto-approved*) dengan prioritas High.
-  2. Pemesanan oleh staf umum berstatus `pending_approval` menunggu verifikasi GA.
-  3. Dispatching notifikasi multi-divisi otomatis: mengirim peringatan ke IT Support jika fasilitas IT dipilih, ke GA Sarpras jika kebutuhan fisik dipilih, ke GA Pantry jika konsumsi dipesan, dan ke Humas jika peliputan/dokumentasi dicentang.
-- **Status**: Diterapkan & Aktif (`server/services.ts` baris 945-1065).
+This ADR supersedes historical role-name-based meeting-room assumptions. Ticketing/helpdesk remains excluded from GABAH V2.
