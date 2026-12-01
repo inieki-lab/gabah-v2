@@ -178,3 +178,5 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Updated loan and observer route verifiers to assert permission + scope enforcement and absence of role-name fallbacks.
 - Commits: `1faf572`, `a71b91c`, `36a0da6`, `ce071de`, `7e18483`, `b347312`.
 - Exact-head CI is pending.
+
+- Extended the shared scope resolver to the loan-list endpoint as well, so file-store test mode and PostgreSQL mode use the same explicit owner-domain scope contract. The borrower still sees their own loan; custodians see only loans in explicitly scoped owner domains (commits `6745a2c`, `a28d636`).
