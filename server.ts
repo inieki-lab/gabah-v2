@@ -314,7 +314,7 @@ async function startServer() {
         return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE', message: 'Registry modul memerlukan PostgreSQL aktif.' });
       }
       const result = await queryRbac(
-        "SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules WHERE module_key <> 'tickets' ORDER BY sort_order, module_key",
+        "SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules WHERE module_key NOT IN ('tickets', 'meeting_rooms') ORDER BY sort_order, module_key",
       );
       res.json({ success: true, data: result.rows });
     } catch (err: any) {
@@ -329,7 +329,7 @@ async function startServer() {
       if (!isPostgresPersistenceActive()) return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE' });
       const moduleKey = String(req.params.moduleKey || '').trim();
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
-      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
+      if (moduleKey === 'tickets' || moduleKey === 'meeting_rooms') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       const exists = await queryRbac('SELECT 1 FROM gabah_modules WHERE module_key = $1', [moduleKey]);
       if (!exists.rows.length) return res.status(404).json({ success: false, message: 'Modul tidak ditemukan.' });
       const audit = await queryRbac(
