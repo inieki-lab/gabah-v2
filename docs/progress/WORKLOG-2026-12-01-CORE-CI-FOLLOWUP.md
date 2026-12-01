@@ -38,3 +38,12 @@
 - Added a final /api fallback before Vite/static SPA middleware. Unknown API paths now return JSON HTTP 404 with code API_ROUTE_NOT_FOUND in both development and production.
 - Updated menu connectivity checks to remove Helpdesk from the sidebar collection list and explicitly verify that both the retired /api/tickets path and an arbitrary unknown API path return the JSON 404 contract.
 - Exact-head CI pending.
+
+
+## Maintenance authorization test alignment — 1 December 2026
+
+- CI run #516 reached the live maintenance authorization matrix: 107 earlier checks passed, then 10 assertions failed because the verifier still expected legacy file-store owner-domain writes and role-based queue visibility.
+- Current runtime intentionally fails closed for maintenance writes in file-store mode: it has no authoritative owner-scope catalogue. PostgreSQL mode is the supported mode for configurable operational owner scopes.
+- Updated canonical UAT fixtures with explicit maintenance.read permission for IT, GA, Auditor and Karyawan, matching the intended read grants; Supply Chain and PIBC remain ordinary location users without implicit maintenance permission.
+- Updated file-store verifier expectations: IT/GA may read only personal-asset schedules (none in this fixture), location users without a grant receive 403, and IT/GA writes fail closed with 403. Validation/state-transition tests use Superadmin so they exercise the intended validation logic rather than failing earlier at authorization.
+- This changes tests/fixtures to match the fail-closed runtime policy; it does not weaken authorization or grant owner scopes in file-store mode. Exact-head CI pending.
