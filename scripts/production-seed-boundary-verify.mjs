@@ -21,6 +21,8 @@ assert.doesNotMatch(server, /seedInitialData\(\)/,
 assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*if \(isDemoSeedMode\(\)\) return CANONICAL_USERS;[\s\S]*filter\(user => user\.role === 'Admin GABAH'\)/);
 assert.equal((persistence.match(/for \(const cu of canonicalUsersForCurrentMode\(\)\)/g) || []).length, 1,
   'password provisioning must use the mode-filtered canonical account list');
+assert.match(persistence, /function hydrateDbFromState\\(state: any\\): void[\\s\\S]*for \\(const cu of canonicalUsersForCurrentMode\\(\\)\\)/,
+  'production hydration must not recreate synthetic canonical users from persisted snapshots');
 assert.match(persistence, /function ensureCanonicalAdministrator\(\): void[\s\S]*CANONICAL_USERS\.find\(user => user\.role === 'Admin GABAH'\)[\s\S]*if \(!administrator\)[\s\S]*db\.users\.push\(administrator\)/,
   'production bootstrap must create the single Admin GABAH identity when the database is empty');
 assert.match(persistence, /GABAH_INITIAL_ADMIN_PASSWORD is required to provision the production bootstrap administrator/);
