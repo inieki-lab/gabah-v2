@@ -278,3 +278,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Updated the regression to require a blocked response (401/403/404) for anonymous, spoofed, invalid-token, ordinary-user and Superadmin attempts; verified a failed attempt does not revoke the original Admin GABAH session. A shared auth middleware may return 401/403 before the router's 404 fallback.
 - This aligns the security test with the new no-impersonation product boundary rather than restoring the test-only endpoint.
 - Exact-head CI pending.
+
+
+## Effective-permission UI regression updated for no-impersonation model — 1 December 2026
+
+- CI run #471 passed the P0 live security checks after account-switch endpoint removal, then failed the effective-permission UI verifier because it still required a Superadmin-only account directory in HeaderNavbar and a role-switch state transition in App.tsx.
+- Updated the verifier to require no account/test-user switcher and to validate identity-scoped state clearing only on login/logout. The Administration module remains the authorized user-directory surface.
+- Effective permission and read-only assertions remain unchanged.
+- Exact-head CI rerun pending.
