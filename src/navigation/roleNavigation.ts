@@ -56,7 +56,7 @@ export function isSuperadminNavigationAllowed(
  * Canonical employee profiles are all "Karyawan". Do not use that profile
  * alone to classify an operational user as a staff-only persona: IT/GA/ME
  * operators also have the Karyawan primary profile and must retain operational
- * navigation labels and queue badges.
+ * navigation labels.
  */
 const OPERATIONAL_NAVIGATION_PERMISSIONS: readonly string[] = [
   'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign', 'assets.move', 'assets.lifecycle',
