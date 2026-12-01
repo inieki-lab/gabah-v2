@@ -104,7 +104,7 @@ async function main() {
   const PORT = await getAvailablePort();
   const base = `http://127.0.0.1:${PORT}`;
   const child = spawn(process.execPath, [serverPath], {
-    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development' },
+    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', GABAH_APP_MODE: 'test' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';
@@ -133,9 +133,9 @@ async function main() {
       admin: 'admin@foodstation.co.id',        // Admin GABAH (superadmin)
       it: 'it.support@foodstation.co.id',      // IT
       ga: 'ga@foodstation.co.id',              // GA
-      sc: 'sc.warehouse@foodstation.co.id',    // Supply Chain
+      rpc: 'rpc.readonly@foodstation.co.id',     // Karyawan at RPC, no maintenance grant
       pibc: 'pibc.admin@foodstation.co.id',    // PIBC
-      karyawan: 'hendra.w@foodstation.co.id',  // Karyawan
+      karyawan: 'karyawan@foodstation.co.id',    // Karyawan UAT baseline
       auditor: 'auditor@foodstation.co.id',    // Auditor
     };
     for (const [key, email] of Object.entries(accounts)) {
@@ -165,8 +165,8 @@ async function main() {
     record('GET GA file-store scope fails closed to assigned assets only', 'HTTP 200 + no branch-wide schedules', `HTTP ${gaList.status} (${[...codes(gaList.json?.data)].join(',')})`,
       gaList.status === 200 && codes(gaList.json?.data).size === 0);
 
-    const scList = await req(base, 'GET', '/api/maintenances', { token: tokens.sc });
-    record('GET Supply Chain location has no implicit maintenance permission', '403', `HTTP ${scList.status}`, scList.status === 403);
+    const rpcList = await req(base, 'GET', '/api/maintenances', { token: tokens.rpc });
+    record('GET RPC location Karyawan has no implicit maintenance permission', '403', `HTTP ${rpcList.status}`, rpcList.status === 403);
 
     const karList = await req(base, 'GET', '/api/maintenances', { token: tokens.karyawan });
     record('GET Karyawan sees no unassigned asset maintenance schedules', 'empty list', `HTTP ${karList.status} (${codes(karList.json?.data).size} sched)`,
@@ -185,8 +185,8 @@ async function main() {
     const auditorPost = await req(base, 'POST', '/api/maintenances', { token: tokens.auditor, body: { asset_id: 'AST-HSV-001', title: 'Test Auditor' } });
     record('POST Auditor blocked (read-only)', '403', `HTTP ${auditorPost.status}`, auditorPost.status === 403);
 
-    const scPost = await req(base, 'POST', '/api/maintenances', { token: tokens.sc, body: { asset_id: 'AST-HSV-001', title: 'Test SC' } });
-    record('POST Supply Chain blocked (legacy rule: not in allowlist)', '403', `HTTP ${scPost.status}`, scPost.status === 403);
+    const rpcPost = await req(base, 'POST', '/api/maintenances', { token: tokens.rpc, body: { asset_id: 'AST-HSV-001', title: 'Test SC' } });
+    record('POST RPC location Karyawan blocked (no maintenance-create capability)', '403', `HTTP ${rpcPost.status}`, rpcPost.status === 403);
 
     const pibcPost = await req(base, 'POST', '/api/maintenances', { token: tokens.pibc, body: { asset_id: 'AST-HSV-001', title: 'Test PIBC' } });
     record('POST PIBC blocked (legacy rule: not in allowlist)', '403', `HTTP ${pibcPost.status}`, pibcPost.status === 403);
@@ -223,7 +223,7 @@ async function main() {
     const auditorPatch = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.auditor, body: { notes: 'x' } });
     record('PATCH Auditor blocked (read-only)', '403', `HTTP ${auditorPatch.status}`, auditorPatch.status === 403);
 
-    const scPatch = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.sc, body: { notes: 'x' } });
+    const scPatch = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.rpc, body: { notes: 'x' } });
     record('PATCH Supply Chain blocked (legacy allowlist)', '403', `HTTP ${scPatch.status}`, scPatch.status === 403);
 
     const gaOnItPatch = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.ga, body: { notes: 'GA ubah jadwal IT' } });
