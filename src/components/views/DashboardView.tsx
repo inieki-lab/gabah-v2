@@ -18,7 +18,7 @@ import {
   Building2,
   Camera
 } from 'lucide-react';
-import { Asset, Loan, UserProfile, AuditLog, RoomReservation } from '../../types';
+import { Asset, Loan, UserProfile, AuditLog } from '../../types';
 import { GabahService, formatRupiah, formatDateTime, formatDate } from '../../services/gabahService';
 import { NavTab } from '../Sidebar';
 
@@ -27,7 +27,6 @@ interface DashboardViewProps {
   loans: Loan[];
   currentUser: UserProfile;
   auditLogs: AuditLog[];
-  roomReservations?: RoomReservation[];
   onNavigate: (tab: NavTab) => void;
   onOpenNewLoanModal: () => void;
   onOpenNewAssetModal: () => void;
@@ -38,7 +37,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   loans = [],
   currentUser,
   auditLogs = [],
-  roomReservations = [],
   onNavigate,
   onOpenNewLoanModal,
   onOpenNewAssetModal,
@@ -57,15 +55,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     return false;
   };
-  const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read');
+  const canReadDocumentationQueue = false;
   const canCreateLoan = hasEffectivePermission('loans.create');
   const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
     'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign',
     'assets.move', 'assets.lifecycle', 'loans.approve', 'loans.reject',
     'loans.handover', 'maintenances.create',
-    'maintenances.update', 'room_reservations.approve', 'room_reservations.reject',
-    'meeting_rooms.update', 'meeting_types.manage', 'meeting_facilities.manage',
     'licenses.manage', 'knowledge.create', 'knowledge.update',
     'contracts.create', 'contracts.update', 'contracts.documents.upload',
     'vendors.create', 'vendors.update', 'organization.manage', 'master_data.manage',
@@ -85,7 +81,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const dashboardAssets = Array.isArray(assets) ? assets : [];
   const dashboardLoans = Array.isArray(loans) ? loans : [];
   const safeLoans = dashboardLoans;
-  const safeReservations = Array.isArray(roomReservations) ? roomReservations : [];
   const isGlobalDashboard = isSuperAdmin || isAuditor;
   const isDivisionDashboard = !isGlobalDashboard && hasOperationalManagementAccess;
   // Dashboard labels reflect persisted owner domains in the already scoped asset data.
@@ -113,12 +108,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return daysRemaining >= 0 && daysRemaining <= 60;
   });
 
-  const docReservations = safeReservations.filter(
-    r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)
-  );
-  const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const todayMeetings = safeReservations.filter(r => r.date === todayStr && !['cancelled', 'rejected'].includes(r.status));
 
   const ownerAssetCounts = dashboardAssets.reduce<Record<string, number>>((counts, asset) => {
     const owner = String(asset.owner_division || '').trim().toUpperCase();
@@ -207,30 +196,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* Employee KPI Stats (4 Cards) */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Employee quick access uses the same base asset card; optional actions follow explicit permissions. */}
-          {canReadDocumentationQueue ? (
-            <div 
-              onClick={() => onNavigate('meeting_rooms')}
-              className="p-5 rounded-2xl bg-white border border-sky-200 hover:border-sky-400 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Request Foto Rapat</span>
-                <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <Camera className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-3">
-                <div className="text-2xl font-black text-slate-900">{docReservations.length} Permintaan</div>
-                <div className="text-xs text-sky-700 mt-1 flex items-center gap-1.5 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
-                  Bebas Ruangan Mana Saja
-                </div>
-                <div className="text-[11px] text-sky-700 font-bold mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span>Lihat Agenda Liputan</span>
-                  <ArrowRight className="w-3 h-3 text-sky-600" />
-                </div>
-              </div>
-            </div>
-          ) : (
+
             <div 
               onClick={() => onNavigate('my_assets')}
               className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
@@ -253,7 +219,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
             </div>
-          )}
 
           {/* Peminjaman Saya */}
           <div 
@@ -279,30 +244,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Ruang Rapat & Fasilitas GA */}
-          <div 
-            onClick={() => onNavigate('meeting_rooms')}
-            className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {canReadDocumentationQueue ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
-              </span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Building2 className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-black text-slate-900">{todayMeetings.length} Hari Ini</div>
-              <div className="text-xs text-emerald-700 font-medium mt-1">
-                {safeReservations.length} Total Jadwal Rapat
-              </div>
-              <div className="text-[11px] text-emerald-700 font-bold mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span>{canReadDocumentationQueue ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
-                <ArrowRight className="w-3 h-3 text-emerald-600" />
-              </div>
-            </div>
-          </div>
+
         </div>
       ) : (
         /* Admin KPI Stats (Full view) */
@@ -390,42 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           {/* Main employee content follows explicit permission grants. */}
-          {canReadDocumentationQueue ? (
-            <div className="lg:col-span-8 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                    <Camera className="w-4 h-4 text-sky-600" />
-                    Permintaan Dokumentasi &amp; Foto Rapat (Semua Ruangan)
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Antrean permohonan liputan foto kegiatan &amp; dokumentasi acara rapat dari seluruh unit kerja (bebas ruang mana saja)
-                  </p>
-                </div>
-                <button
-                  onClick={() => onNavigate('meeting_rooms')}
-                  className="text-xs text-sky-700 hover:text-sky-800 font-bold flex items-center gap-1"
-                >
-                  Buka Ruang Rapat <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
 
-              {docReservations.length === 0 ? (
-                <div className="p-8 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-3">
-                  <Camera className="w-10 h-10 text-slate-400 mx-auto" />
-                  <p className="text-sm font-semibold text-slate-700">Belum Ada Permintaan Liputan Foto</p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
-                    Saat ini tidak ada permohonan dokumentasi aktif di seluruh ruang rapat. Anda dapat memantau jadwal ruang rapat sewaktu-waktu.
-                  </p>
-                  <button
-                    onClick={() => onNavigate('meeting_rooms')}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-all shadow-xs"
-                  >
-                    <Building2 className="w-4 h-4" />
-                    Lihat Semua Jadwal Rapat
-                  </button>
-                </div>
-              ) : (
                 <div className="space-y-3">
                   {docReservations.map((res) => (
                     <div 
@@ -559,7 +466,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               )}
             </div>
-          )}
 
 
         </div>
