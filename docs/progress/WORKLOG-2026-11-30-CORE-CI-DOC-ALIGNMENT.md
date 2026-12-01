@@ -227,3 +227,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - The verifier still expected `hasApplicationRole(actor, 'ga'/'it')`, but current runtime correctly requires explicit `room_reservations.it_facilities.read` and `room_reservations.documentation.read` permission keys and fails closed in file-store mode.
 - Updated the verifier to assert the current permission-only policy and reject fixed GA/IT role fallback. Runtime authorization was not weakened.
 - Exact-head CI rerun pending.
+
+
+## Header room notification permission assertion follow-up — 1 December 2026
+
+- CI run #413 passed the meeting-room runtime scenario matrix (35/35) and then failed the static room capability UI verifier.
+- The verifier expected `Array.isArray(currentUser.permission_keys)`, while the actual HeaderNavbar implementation uses optional chaining and checks the wildcard/explicit permission keys directly.
+- Updated the assertion to match the actual fail-closed permission contract and explicitly require `room_reservations.documentation.read`; no role-name fallback was added.
+- Exact-head CI rerun pending.
