@@ -17,3 +17,10 @@
 - Cross-checked README, project context, V2 PRD, DECISIONS, Dynamic RBAC and source conflict register.
 - Documentation-only; no application code or production data changed.
 - Exact-head CI pending.
+
+
+## Documentation hierarchy follow-up — 1 December 2026
+
+- Clarified that current V2 business authority is `docs/v2/DECISIONS.md` and `docs/PROJECT-CONTEXT.md`, with V2 PRD and Dynamic RBAC model read first.
+- Marked legacy `docs/product/BUSINESS-RULES.md` and `docs/architecture/DECISIONS.md` as historical references unless individual rules are revalidated and re-approved in V2.
+- This prevents legacy helpdesk/ticketing and fixed-role statements from silently overriding current V2 decisions.
