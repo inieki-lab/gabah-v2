@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = (path) => fs.readFileSync(path, 'utf8');
+const app = read('src/App.tsx');
+const dashboard = read('src/components/views/DashboardView.tsx');
+const header = read('src/components/HeaderNavbar.tsx');
+const sidebar = read('src/components/Sidebar.tsx');
+const api = read('src/services/gabahApi.ts');
+const navigation = read('src/navigation/roleNavigation.ts');
+const server = read('server.ts');
+const packageJson = JSON.parse(read('package.json'));
+const readme = read('README.md');
+
+for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, api })) {
+  assert.doesNotMatch(source, /RoomReservation|roomReservations|room_reservations|meeting_rooms|meeting-rooms|room-reservations|meeting-types|meeting-facilities|Request Foto Rapat|Agenda Ruang Rapat/i, name + ' must not expose meeting-room booking');
+}
+assert.doesNotMatch(server, /app\.(?:get|post|patch|put|delete)\(['"]\/api\/(?:meeting-rooms|room-reservations|meeting-types|meeting-facilities)/, 'backend room routes must be absent');
+assert.match(server, /FEATURE_NOT_AVAILABLE[\s\S]*Fitur ruang meeting tidak tersedia di GABAH V2/, 'retired room APIs must fail closed');
+assert.match(navigation, /tab === 'meeting_rooms'\) return false/, 'legacy tab key must be denied even for wildcard grants');
+assert.doesNotMatch(navigation, /'meeting_rooms',\s*'assets'|meeting_rooms: \['/, 'room navigation must not be granted');
+assert.equal(packageJson.scripts['test:meeting-room'], undefined);
+assert.equal(packageJson.scripts['test:room-domain-persistence'], undefined);
+assert.equal(packageJson.scripts['test:room-mutation-rollback'], undefined);
+assert.equal(packageJson.scripts['test:room-capability-ui'], undefined);
+assert.ok(packageJson.scripts['test:no-meeting-room-scope']);
+assert.doesNotMatch(readme, /helpdesk/i, 'README must not contain obsolete service-desk terminology');
+assert.match(readme, /meeting-room booking remains a separate application/i, 'product boundary must be documented');
+console.log('PASS: GABAH V2 excludes meeting-room booking from active UI, API, navigation, and CI contract.');
