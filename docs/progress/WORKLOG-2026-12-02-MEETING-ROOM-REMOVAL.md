@@ -87,3 +87,10 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Added regression assertions to the primary-role policy suite. This is an additional correction discovered during the same core-scope audit, not a change to the meeting-room product boundary.
 
 - Asset category, numbering-rule, and numbering-preview owner selectors now load active owner domains from the organization master and exclude legacy SC/PIBC location codes. Labels were corrected to `Owner Domain`; historical owner references remain untouched.
+
+## Regression suite reconciliation
+
+- CI exposed legacy assertions that still expected room queues/permissions in dashboard, header, asset-scope, employee-normalization, Dynamic RBAC, and asset ID verification scripts. Those obsolete expectations have been removed or replaced with explicit negative-scope assertions.
+- `test:asset-status-workflow-guard` no longer expects UUID generation for retired room reservation/type/facility records; UUID assertions remain for active asset, loan, log, and notification records.
+- `test:dashboard-scope` now verifies that dashboard source contains no retired room workflow references. `test:dashboard-owner-summary` applies the same boundary to dashboard and header.
+- CI run `46765362270` reached 105/105 checks in asset-scope and then exposed the next stale dashboard assertion; CI run `46765667402` confirmed dashboard-owner-summary passes after its update and reached the next stale dashboard-scope assertion. The latest head has these corrections; final CI is still pending.
