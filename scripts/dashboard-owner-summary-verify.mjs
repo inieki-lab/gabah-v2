@@ -13,9 +13,8 @@ const checks = [
   ['Loan and asset quick actions require separate effective permissions', source.includes("canCreateLoan = hasEffectivePermission('loans.create'") && source.includes("canCreateAsset = hasEffectivePermission('assets.create'") && source.includes('{canCreateLoan && (') && source.includes('{canCreateAsset && (')],
   ['Read-only users cannot use dashboard write shortcuts', source.includes('if (isReadOnly) return false;') && source.includes('const canCreateLoan = hasEffectivePermission') && source.includes('const canCreateAsset = hasEffectivePermission')],
   ['Dashboard Superadmin status uses stable metadata and limits legacy Admin GABAH fallback to file-store', source.includes('const hasPermissionMetadata = Array.isArray(currentUser.permission_keys)') && source.includes("!hasPermissionMetadata && currentUser.role === 'Admin GABAH'") && source.includes('const isGlobalDashboard = isSuperAdmin || isAuditor')],
-  ['Documentation and priority dashboard actions are gated only by explicit permissions, never Humas/Sekdir role names', source.includes("hasEffectivePermission('room_reservations.documentation.read')") && !source.includes("['Humas']") && !source.includes("['Sekretaris Direksi']") && !source.includes('const isHumas') && !source.includes('const isSekdir')],
   ['Dashboard contains no Helpdesk or ticket content', !/ticket|helpdesk/i.test(source)],
-  ['Header reservation badges use explicit permissions and never infer IT/GA/Humas from legacy role names', header.includes("hasEffectivePermission('room_reservations.documentation.read')") && header.includes("hasEffectivePermission('room_reservations.it_facilities.read')") && header.includes("hasEffectivePermission('room_reservations.approve')") && !header.includes('hasLegacyRole') && !header.includes("role_keys?.includes('humas')")],
+  ['Dashboard and header do not expose retired room reservation queues or permission badges', !/room_reservations|meeting_rooms|room-reservations|meeting-rooms/i.test(source) && !/room_reservations|meeting_rooms|room-reservations|meeting-rooms/i.test(header)],
 ];
 
 let failed = 0;
