@@ -44,3 +44,5 @@ The larger integration persona matrix (Auditor, PIBC, legacy identities, and add
 - The standalone `test:uat-seed` also verifies the in-memory UAT seed; the PostgreSQL restart verifies the actual existing-database cleanup path.
 
 - First live PostgreSQL run caught an invalid `OFF-HO` office-location FK on a test-only legacy employee fixture. Removed that unsupported location assignment; the UAT core Karyawan remains explicitly at valid `OFF-RPC`.
+
+- The P0 live-security test still logged in with the retired Hendra seed email. Updated it to use the approved generic Karyawan UAT account; asset creation and security-path checks continue to exercise an ordinary employee session without requiring a retired persona.
