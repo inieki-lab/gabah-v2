@@ -134,3 +134,15 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Updated the isolated fixture to use the designated Superadmin for validation/numbering scenarios and added explicit negative assertions that an IT employee without contracts.create cannot create or manage contracts in file-store mode.
 - The contract owner-scope source verifier was also aligned with the explicit PostgreSQL-required fail-closed condition.
 - Exact-head CI after commits `e770311` and `73b9a6c` is pending.
+
+
+### Dashboard and primary-profile regression alignment — 1 December 2026
+- CI on head `df80556` passed the asset-scope, contract, Dynamic RBAC, loan, and 190/190 + 50/50 integration/security contract groups before failing `Canonical primary-role policy regression`.
+- The failing assertion used a deleted comment string as the end boundary for extracting the Dynamic RBAC role resolver. Updated it to use the stable `const requireDynamicRbacPermission` declaration boundary (commit `4e4f87c`).
+- The same run exposed a stale dashboard test that expected the frontend to filter assets/loans/maintenance/contracts by primary role labels. The implementation intentionally preserves server-authorized results; personal assets/loans are filtered by immutable user ownership only. Rewrote the verifier accordingly (commit `df80556`).
+- Current core branch head: `4e4f87c391261a74728576d648de398182b0980a`; exact-head CI queued.
+
+### Branch graph / integration governance
+- Repository default branch is `phase1/foundation-sync`, while `main` exists and is one commit ahead of that branch. Core foundation PR #3 is currently a draft targeting `sync-All-into-foundation`, not `main`.
+- `fix/core-foundation-no-ticketing` is 190 commits ahead of `sync-All-into-foundation`; PR #4 builds on that core branch. Do not silently change repository default branch or merge target while the foundation is unstable. Before final integration, reconcile the intended mainline and move the approved foundation to `main` using a reviewed PR.
+- PR #26 (room organizer/check-in) and PR #27 (production seed boundary) are sibling branches that have diverged from the current core branch. Preserve their unique changes; rebase/port them onto the stabilized core head before merging. Their dirty PR states are not merge approvals.
