@@ -11,6 +11,17 @@ const navigation = read('src/navigation/roleNavigation.ts');
 const server = read('server.ts');
 const packageJson = JSON.parse(read('package.json'));
 const readme = read('README.md');
+const retiredFiles = [
+  'src/components/views/MeetingRoomsView.tsx',
+  'src/components/modals/CreateRoomReservationModal.tsx',
+  'src/components/modals/MeetingMasterSettingsModal.tsx',
+  'src/components/modals/RoomReservationSlipModal.tsx',
+  'scripts/meeting-room-stage3-verify.mjs',
+  'scripts/room-capability-ui-verify.mjs',
+  'scripts/room-domain-persistence-verify.mjs',
+  'scripts/room-mutation-rollback-verify.mjs',
+];
+for (const path of retiredFiles) assert.equal(fs.existsSync(path), false, path + ' must be removed from active source tree');
 
 for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, api })) {
   assert.doesNotMatch(source, /RoomReservation|roomReservations|room_reservations|meeting_rooms|meeting-rooms|room-reservations|meeting-types|meeting-facilities|Request Foto Rapat|Agenda Ruang Rapat/i, name + ' must not expose meeting-room booking');
