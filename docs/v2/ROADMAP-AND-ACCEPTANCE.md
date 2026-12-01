@@ -14,7 +14,7 @@
 - [ ] Inventory all routes, pages, forms, APIs, services, migrations, tables and background jobs.
 - [ ] Classify each feature as retain, refactor, disable, external integration candidate or archive.
 - [x] IT Helpdesk/ticketing is excluded from GABAH V2; active navigation/dashboard/API references are removed, ticket permissions/module are deactivated by migration 106, and legacy records are preserved. Migration 107 retires SC/PIBC division rows and location-placeholder org units while keeping office locations active and preserving historical references.
-- [ ] Verify meeting-room reservation/documentation is an optional lifecycle-controlled module with explicit permissions; preserve coexistence with the existing application and do not assume an integration. Define vehicle borrowing/booking as a separately approved optional module before implementation.
+- [x] Exclude meeting-room reservation/documentation from GABAH V2 menus, modules, APIs, permissions, notifications, dashboards and workflows. Keep the existing meeting-room application as a separate system; do not migrate its reservation records into GABAH. Vehicle booking remains a separately approved future scope.
 - [ ] Complete clean/upgrade PostgreSQL migration verification, exact-head CI and source-wide API/security scan.
 - [ ] Preserve legacy records; no destructive data cleanup in this phase.
 - [ ] Verify all docs against source and label obsolete documents rather than blindly copying them.
