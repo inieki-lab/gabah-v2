@@ -85,3 +85,5 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Imported profile labels are normalized to the primary profile; stale labels such as `Karyawan — Lokasi RPC/PIBC` are no longer generated or preserved by bulk import.
 - User edit and CSV preview no longer offer legacy Supply Chain/SC/PIBC role aliases or SC/PIBC division/unit assignments. Organizational master unit creation no longer offers SC/PIBC as division codes.
 - Added regression assertions to the primary-role policy suite. This is an additional correction discovered during the same core-scope audit, not a change to the meeting-room product boundary.
+
+- Asset category, numbering-rule, and numbering-preview owner selectors now load active owner domains from the organization master and exclude legacy SC/PIBC location codes. Labels were corrected to `Owner Domain`; historical owner references remain untouched.
