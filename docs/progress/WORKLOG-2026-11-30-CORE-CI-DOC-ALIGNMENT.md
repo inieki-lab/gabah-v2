@@ -156,3 +156,9 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 
 
 - Follow-up CI clarified the fixture issue: the first scripted edit updated GA but left IT unchanged because the same permission-array text occurred twice and only the first occurrence was replaced. Added the grant explicitly to the IT fixture and strengthened the verifier to assert both IT and GA records individually (commits `238d839` and `fc67c54`). New exact-head CI pending.
+
+
+### Generic read-only UI policy regression — 1 December 2026
+- CI on head `9b149be` passed the notification recipient integration (14/14), plus preceding source contracts and PostgreSQL CR-04/CR-05 integration groups (190/190 and 50/50), then failed the effective-permission UI verifier.
+- The verifier still expected a direct Auditor-specific check inside loan approval. Current implementation correctly routes every write through `hasEffectivePermission()`, which applies the generic `security.read_only` deny-write policy to any role. Updated the verifier to assert that generic policy instead of a fixed Auditor special case.
+- Latest core branch commit: `49dd05eae0813e6131572edd2adc4f482680e6a4`; exact-head CI pending.
