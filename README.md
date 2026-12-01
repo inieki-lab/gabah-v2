@@ -64,7 +64,8 @@ Role bersifat **dinamis**, bukan statis hard-coded.
 
 - **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
 - `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
-- IT, GA, Finance, Auditor, Humas, Sekretariat Direksi, dan fungsi ME adalah contoh assignment/capability yang dapat dibuat dan diatur; daftar ini bukan katalog role tetap.
+- Role operasional dibuat sesuai kebutuhan administrator dan tidak dibatasi katalog tetap (misalnya fungsi pengelolaan aset, keuangan, audit, atau pemeliharaan).
+- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
 - GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
 
