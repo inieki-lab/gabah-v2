@@ -3911,10 +3911,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                             }}
                             className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-emerald-500"
                           >
-                            <option value="IT">IT (Teknologi Informasi)</option>
-                            <option value="GA">GA (General Affairs / Umum)</option>
-                            <option value="SC">SC (Supply Chain &amp; Gudang)</option>
-                            <option value="PIBC">PIBC (Pasar Induk Cipinang)</option>
+                            {divisions.filter(d => d.is_active !== false && !['SC', 'PIBC'].includes(String(d.code).toUpperCase())).map(d => <option key={d.code} value={d.code}>{d.name || d.code}</option>)}
                           </select>
                         </div>
                       </div>
@@ -4522,9 +4519,9 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                     <label className="text-[10px] font-bold text-slate-600">
-                      Divisi pemilik
+                      Owner domain
                       <select value={numberingRuleForm.owner_division} disabled={!!editingNumberingRuleId} onChange={e => setNumberingRuleForm(prev => ({ ...prev, owner_division: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs disabled:bg-slate-100">
-                        <option value="IT">IT</option><option value="GA">GA</option><option value="SC">RPC / SC</option><option value="PIBC">PIBC</option><option value="Umum">Umum</option>
+                        {divisions.filter(d => d.is_active !== false && !['SC', 'PIBC'].includes(String(d.code).toUpperCase())).map(d => <option key={d.code} value={d.code}>{d.name || d.code}</option>)}
                       </select>
                     </label>
                     <label className="text-[10px] font-bold text-slate-600">
@@ -4616,7 +4613,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Divisi Pemilik (Owner)</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Owner Domain</label>
                     <select
                       value={testDiv}
                       onChange={e => {
@@ -4626,10 +4623,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                       }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold"
                     >
-                      <option value="IT">IT (Teknologi Informasi)</option>
-                      <option value="SC">SC (Supply Chain Beras)</option>
-                      <option value="GA">GA (General Affairs)</option>
-                      <option value="PIBC">PIBC (Pasar Induk)</option>
+                      {divisions.filter(d => d.is_active !== false && !['SC', 'PIBC'].includes(String(d.code).toUpperCase())).map(d => <option key={d.code} value={d.code}>{d.name || d.code}</option>)}
                     </select>
                   </div>
                   <div>
