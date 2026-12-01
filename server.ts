@@ -1462,9 +1462,6 @@ async function startServer() {
         targetUser.role = primaryRole;
         const roleLabels: Record<string, string> = {
           'Admin GABAH': 'Admin GABAH (Super Admin)',
-          'IT': 'Staff Divisi IT',
-          'GA': 'Staff Divisi General Affairs',
-          'Auditor': 'Satuan Pengawas Internal (SPI)',
           'Karyawan': 'Karyawan / Pemohon',
         };
         (targetUser as any).role_label = roleLabels[primaryRole] || primaryRole;
@@ -1477,8 +1474,6 @@ async function startServer() {
       if (orgJobLevel !== undefined) targetUser.job_level_code = orgJobLevel ?? undefined;
       if (orgUnit !== undefined) targetUser.unit_id = orgUnit;
       if (orgOffice !== undefined) targetUser.office_location_id = orgOffice;
-      if (role === 'Supply Chain' && !targetUser.office_location_id && orgOffice === undefined) targetUser.office_location_id = 'OFF-RPC';
-      if (role === 'PIBC' && !targetUser.office_location_id && orgOffice === undefined) targetUser.office_location_id = 'OFF-PIBC';
 
       const passwordChanged = typeof password === 'string' && password.trim().length > 0;
       if (passwordChanged) {
