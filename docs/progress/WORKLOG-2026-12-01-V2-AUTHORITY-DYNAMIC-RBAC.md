@@ -24,3 +24,10 @@
 - Clarified that current V2 business authority is `docs/v2/DECISIONS.md` and `docs/PROJECT-CONTEXT.md`, with V2 PRD and Dynamic RBAC model read first.
 - Marked legacy `docs/product/BUSINESS-RULES.md` and `docs/architecture/DECISIONS.md` as historical references unless individual rules are revalidated and re-approved in V2.
 - This prevents legacy helpdesk/ticketing and fixed-role statements from silently overriding current V2 decisions.
+
+
+## Remove account impersonation from the user experience — 1 December 2026
+
+- Removed the Superadmin test-account switcher from the profile menu and removed the corresponding App handler, API client method and backend endpoint.
+- The profile menu now shows only the signed-in user's own profile and password-change action. User administration remains available through Administration; users authenticate as themselves.
+- Added primary-role regression assertions so the account switcher/impersonation endpoint cannot silently return.
