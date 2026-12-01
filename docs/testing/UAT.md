@@ -255,9 +255,9 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
 
 ### Skenario 2D: Isolasi Penerima Notifikasi berdasarkan Role Fungsi
 
-- **Tujuan:** Memastikan notifikasi untuk IT, GA, dan Humas hanya terlihat dan dapat ditandai dibaca oleh penerima yang tepat.
+- **Tujuan:** Memastikan notifikasi untuk role dinamis IT, GA, dan custom role hanya terlihat dan dapat ditandai dibaca oleh penerima yang tepat.
 - **Langkah:** Gunakan akun Karyawan dengan role dinamis IT, GA, dan satu custom role. Verifikasi notifikasi hanya tampil pada penerima sesuai rule aktif. Coba akses langsung `PATCH /api/notifications/:id/read` dari akun yang bukan penerima; API harus mengembalikan 404. Penerima yang benar harus dapat menandai notifikasi dibaca.
-- **Bukti otomatis:** PR #321, CI run `45641748515` (live HTTP matrix IT/GA/Humas).
+- **Bukti otomatis:** jalankan regression notification-recipient RBAC pada exact commit yang diuji; jangan gunakan bukti CI historis sebagai status UAT saat ini.
 - **Status Browser UAT:** NOT RUN.
 
 ### Skenario 7A: Maintenance Lifecycle dan Validasi Payload
