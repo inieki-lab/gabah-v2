@@ -350,7 +350,7 @@ async function startServer() {
       const moduleKey = String(req.params.moduleKey || '').trim();
       const { is_active, reason } = req.body || {};
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
-      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
+      if (moduleKey === 'tickets' || moduleKey === 'meeting_rooms') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       if (typeof is_active !== 'boolean') return res.status(400).json({ success: false, message: 'is_active harus berupa boolean true atau false.' });
       if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
         return res.status(400).json({ success: false, message: 'Alasan perubahan wajib 5–500 karakter.' });
