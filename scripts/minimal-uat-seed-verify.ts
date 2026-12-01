@@ -22,8 +22,8 @@ assert.ok(!db.users.some(user => ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05']
   'legacy demo personas must not appear in UAT seed users');
 assert.equal(db.assets.find(asset => asset.id === 'AST-HLT-001')?.status, 'available',
   'assets assigned to retired seed personas must return to the available pool');
-assert.equal(db.loans.find(loan => loan.id === 'LOAN-003')?.status, 'cancelled',
-  'pending loans belonging to retired seed personas must be cancelled');
+assert.equal(db.loans.find(loan => loan.id === 'LOAN-003')?.status, 'rejected',
+  'pending loans belonging to retired seed personas must be rejected');
 assert.equal(db.contracts.find(contract => contract.id === 'CTR-SEED-003')?.pic_user_id, 'USR-01',
   'seed contracts must not retain a PIC reference to a retired persona');
 
