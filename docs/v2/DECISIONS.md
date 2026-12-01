@@ -15,7 +15,7 @@ Record date, decision, rationale, impact and superseding decision. New decisions
 | V2-009 | 2026-11-30 | No destructive legacy data deletion or migration without backup, retention decision, approval and tested rollback. | Proposed |
 | V2-010 | 2026-11-30 | Production merge requires CI, automated security/RBAC regression and persona UAT evidence. | Proposed |
 | V2-011 | 2026-11-30 | Every operational role is administrator-defined Dynamic RBAC. Humas and Sekretariat Direksi are not roles or built-in capability rules; their legacy templates/assignments are removed from the active role catalogue by migration 108. Any future access is granted through ordinary configurable roles and explicit permissions. | Approved by product owner |
-| V2-012 | 2026-12-01 | Synthetic UAT personas are restricted to Admin GABAH/Superadmin, IT, GA/staf GA, and an ordinary Karyawan with an assigned PC. Other personas must be created as temporary test fixtures rather than static canonical accounts. Production boot must not seed synthetic users or business records. | Approved by product owner |
+| V2-012 | 2026-12-01 | Synthetic UAT personas are restricted to Admin GABAH/Superadmin, IT, GA/staf GA, and an ordinary Karyawan with an assigned PC. Other personas must be created as temporary test fixtures rather than static canonical accounts. Production boot must not seed synthetic users or business records. | Approved by product owner — implementation pending fixture refactor |
 
 ## Pending approvals and evidence
 - Confirm system-of-record and integration boundaries for optional meeting-room/documentation and vehicle-borrowing modules.
