@@ -8,7 +8,6 @@ import {
   UserProfile, 
   MaintenanceSchedule,
   MaintenanceStatus,
-  MeetingRoom,
   RoomReservation,
   Contract,
   AssetMovement
@@ -32,7 +31,6 @@ import { ReportsView } from './components/views/ReportsView';
 import { ContractsView } from './components/views/ContractsView';
 import { CreateContractModal } from './components/modals/CreateContractModal';
 import { MyAssetsView } from './components/views/MyAssetsView';
-import { MeetingRoomsView } from './components/views/MeetingRoomsView';
 
 import { CreateAssetModal } from './components/modals/CreateAssetModal';
 import { CreateLoanModal } from './components/modals/CreateLoanModal';
@@ -58,7 +56,6 @@ export default function App() {
   const [vendors, setVendors] = useState<Vendor[]>(INITIAL_VENDORS);
   const [knowledgeBase, setKnowledgeBase] = useState<KnowledgeArticle[]>(INITIAL_KNOWLEDGE_BASE);
   const [maintenanceSchedules, setMaintenanceSchedules] = useState<MaintenanceSchedule[]>(INITIAL_MAINTENANCE_SCHEDULES);
-  const [meetingRooms, setMeetingRooms] = useState<MeetingRoom[]>([]);
   const [roomReservations, setRoomReservations] = useState<RoomReservation[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [isCreateContractModalOpen, setIsCreateContractModalOpen] = useState(false);
@@ -73,7 +70,6 @@ export default function App() {
   const [moduleStatusLoadFailed, setModuleStatusLoadFailed] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
-  const [meetingCategoryFilter, setMeetingCategoryFilter] = useState<'all' | 'consumption' | 'documentation' | 'it_facilities' | 'ga_facilities' | 'high_priority'>('all');
   // Default to 'portal' to show working application immediately
   // Initial view mode follows the actual session state: only enter the portal
   // when a token exists (validated by initAuth below); otherwise show the login
@@ -124,7 +120,6 @@ export default function App() {
     setVendors([]);
     setKnowledgeBase([]);
     setMaintenanceSchedules([]);
-    setMeetingRooms([]);
     setRoomReservations([]);
     setContracts([]);
     setMovements([]);
@@ -149,13 +144,11 @@ export default function App() {
     const generation = dataRefreshGeneration.current;
     try {
       setIsLoading(true);
-      const [fetchedAssets, fetchedLoans, fetchedLogs, fetchedUsers, fetchedRooms, fetchedReservations, fetchedContracts, fetchedMaintenances, fetchedVendors, fetchedKnowledge, fetchedMovements] = await Promise.all([
+      const [fetchedAssets, fetchedLoans, fetchedLogs, fetchedUsers, fetchedContracts, fetchedMaintenances, fetchedVendors, fetchedKnowledge, fetchedMovements] = await Promise.all([
         gabahApi.getAssets().catch(() => []),
         gabahApi.getLoans().catch(() => []),
         gabahApi.getAuditLogs().catch(() => []),
         gabahApi.getUsers().catch(() => []),
-        gabahApi.getMeetingRooms().catch(() => []),
-        gabahApi.getRoomReservations().catch(() => []),
         gabahApi.getContracts().catch(() => []),
         gabahApi.getMaintenances().catch(() => []),
         gabahApi.getVendors().catch(() => []),
@@ -171,8 +164,6 @@ export default function App() {
       if (Array.isArray(fetchedLoans)) setLoans(fetchedLoans);
       if (Array.isArray(fetchedLogs)) setAuditLogs(fetchedLogs);
       if (Array.isArray(fetchedUsers)) setAllUsers(fetchedUsers);
-      if (Array.isArray(fetchedRooms)) setMeetingRooms(fetchedRooms);
-      if (Array.isArray(fetchedReservations)) setRoomReservations(fetchedReservations);
       if (Array.isArray(fetchedContracts)) setContracts(fetchedContracts);
       if (Array.isArray(fetchedMaintenances)) {
         if (fetchedMaintenances.length > 0) setMaintenanceSchedules(fetchedMaintenances);
@@ -253,7 +244,6 @@ export default function App() {
       showToast('Menu tersebut tidak tersedia untuk peran Anda.', 'warning');
       return;
     }
-    if (tab === 'meeting_rooms') setMeetingCategoryFilter('all');
     setCurrentTab(tab);
   };
 
@@ -439,61 +429,6 @@ export default function App() {
     return created;
   };
 
-  // 10. Meeting Rooms Operations
-  const handleCreateReservation = async (payload: any) => {
-    try {
-      const res = await gabahApi.createRoomReservation(payload);
-      showToast(`Reservasi ${res.reservation_number} berhasil diajukan untuk ${res.room_name}!`);
-      await refreshData();
-      return res;
-    } catch (err: any) {
-      showToast(err.message || 'Gagal mengajukan reservasi', 'warning');
-      throw err;
-    }
-  };
-
-  const handleApproveReservation = async (id: string) => {
-    const res = await gabahApi.approveRoomReservation(id);
-    showToast(`Reservasi ${res.reservation_number} telah disetujui GA.`);
-    await refreshData();
-    return res;
-  };
-
-  const handleRejectReservation = async (id: string, reason: string) => {
-    const res = await gabahApi.rejectRoomReservation(id, reason);
-    showToast(`Reservasi ${res.reservation_number} ditolak.`, 'info');
-    await refreshData();
-    return res;
-  };
-
-  const handleCheckinReservation = async (id: string) => {
-    const res = await gabahApi.checkinRoomReservation(id);
-    showToast(`Check-in berhasil. Ruangan ${res.room_name} kini berstatus in use.`);
-    await refreshData();
-    return res;
-  };
-
-  const handleCheckoutReservation = async (id: string) => {
-    const res = await gabahApi.checkoutRoomReservation(id);
-    showToast(`Check-out selesai. Ruangan ${res.room_name} kembali tersedia.`);
-    await refreshData();
-    return res;
-  };
-
-  const handleCancelReservation = async (id: string) => {
-    const res = await gabahApi.cancelRoomReservation(id);
-    showToast(`Reservasi ${res.reservation_number} berhasil dibatalkan.`, 'info');
-    await refreshData();
-    return res;
-  };
-
-  const handleUpdateRoomStatus = async (roomId: string, status: 'available' | 'maintenance') => {
-    const res = await gabahApi.updateMeetingRoom(roomId, { status });
-    showToast(`Status ruangan ${res.name} diperbarui menjadi ${status}.`);
-    await refreshData();
-    return res;
-  };
-
   const handleCreateVendor = async (payload: Partial<Vendor> & { name: string }) => {
     const created = await gabahApi.createVendor(payload);
     setVendors((prev) => [...prev, created]);
@@ -580,7 +515,6 @@ export default function App() {
             clearRoleScopedData();
             setCurrentUser(u);
             setCurrentTab('dashboard');
-            setMeetingCategoryFilter('all');
             setViewMode('portal');
             showToast(`Berhasil masuk sebagai ${u.name} (${u.role_label || u.role})`, 'success');
             refreshData();
@@ -643,7 +577,6 @@ export default function App() {
           clearRoleScopedData();
           setCurrentUser(null);
           setCurrentTab('dashboard');
-          setMeetingCategoryFilter('all');
           setViewMode('login');
           showToast('Sesi selesai, berhasil logout.', 'info');
         }}
@@ -652,7 +585,6 @@ export default function App() {
         onNavigateToLoans={() => navigateToTab('loans')}
         onNavigateToMeetingRooms={(category) => {
           if (category) {
-            setMeetingCategoryFilter(category);
           }
           navigateToTab('meeting_rooms');
         }}
@@ -728,23 +660,6 @@ export default function App() {
               onSelectAsset={setSelectedAssetForDetail}
               onOpenNewLoanModal={() => setIsCreateLoanModalOpen(true)}
               onReturnLoan={(loanId) => handleReturnLoan(loanId, 'good', 'Diajukan pengembalian oleh peminjam via Portal Aset Saya')}
-            />
-          )}
-
-          {activeTab === 'meeting_rooms' && (
-            <MeetingRoomsView
-              rooms={meetingRooms}
-              reservations={roomReservations}
-              currentUser={currentUser}
-              onCreateReservation={handleCreateReservation}
-              onApproveReservation={handleApproveReservation}
-              onRejectReservation={handleRejectReservation}
-              onCheckinReservation={handleCheckinReservation}
-              onCheckoutReservation={handleCheckoutReservation}
-              onCancelReservation={handleCancelReservation}
-              onUpdateRoomStatus={handleUpdateRoomStatus}
-              onRefresh={refreshData}
-              initialCategoryFilter={meetingCategoryFilter}
             />
           )}
 
