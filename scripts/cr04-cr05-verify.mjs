@@ -2125,7 +2125,59 @@ async function main() {
     child2.kill('SIGKILL');
     await new Promise(r => setTimeout(r, 500));
 
-    // ---------- 7. Production fail-fast with dead DATABASE_URL ----------
+    // ---------- 7. Existing PostgreSQL UAT database is reduced to approved seed accounts ----------
+    const PORT_UAT = await getAvailablePort();
+    const baseUat = `http://127.0.0.1:${PORT_UAT}`;
+    const childUat = spawnServer({ port: PORT_UAT, databaseUrl: `postgresql://postgres:${PG_PASSWORD}@127.0.0.1:5432/${TEST_DB}`, nodeEnv: 'production', appMode: 'uat' });
+    const uatUp = await waitForServer(baseUat, 60);
+    record('UAT mode starts against existing PostgreSQL state', 'health available', uatUp ? 'healthy' : 'no health', uatUp);
+    if (uatUp) {
+      const uatClient = new pg.Client({ connectionString: `postgresql://postgres:${PG_PASSWORD}@127.0.0.1:5432/${TEST_DB}` });
+      await uatClient.connect();
+      const coreIds = ['USR-01', 'USR-02', 'USR-03', 'USR-SC'];
+      const retiredIds = ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05'];
+      const coreUsers = await uatClient.query('SELECT id, is_active FROM users WHERE id = ANY($1::text[])', [coreIds]);
+      record('UAT keeps exactly the four approved canonical users active', '4 active core accounts',
+        `active=${coreUsers.rows.filter(row => row.is_active).length}/4`,
+        coreUsers.rows.length === 4 && coreUsers.rows.every(row => row.is_active === true));
+      const retiredUsers = await uatClient.query('SELECT id, is_active FROM users WHERE id = ANY($1::text[])', [retiredIds]);
+      record('UAT deactivates legacy demo personas without deleting identity history', '4 inactive legacy accounts',
+        `inactive=${retiredUsers.rows.filter(row => row.is_active === false).length}/4`,
+        retiredUsers.rows.length === 4 && retiredUsers.rows.every(row => row.is_active === false));
+      const karyawan = await uatClient.query(
+        `SELECT u.email, u.role, u.office_location_id, d.code AS division
+         FROM users u LEFT JOIN divisions d ON d.id = u.division_id WHERE u.id = 'USR-SC'`,
+      );
+      record('Retained Karyawan account uses RPC as office location, not role/division', 'Karyawan / Umum / OFF-RPC',
+        `${karyawan.rows[0]?.role} / ${karyawan.rows[0]?.division} / ${karyawan.rows[0]?.office_location_id}`,
+        karyawan.rows.length === 1 && karyawan.rows[0].email === 'karyawan@foodstation.co.id'
+          && karyawan.rows[0].role === 'Karyawan' && karyawan.rows[0].division === 'Umum'
+          && karyawan.rows[0].office_location_id === 'OFF-RPC');
+      const pcAssignment = await uatClient.query(
+        `SELECT aa.asset_id, a.name FROM asset_assignments aa
+         JOIN assets a ON a.id = aa.asset_id
+         WHERE aa.user_id = 'USR-SC' AND aa.asset_id = 'AST-HPC-002' AND aa.returned_date IS NULL`,
+      );
+      record('Karyawan retains the assigned OptiPlex PC', 'AST-HPC-002 active assignment',
+        `rows=${pcAssignment.rowCount}; asset=${pcAssignment.rows[0]?.name}`,
+        pcAssignment.rowCount === 1 && /OptiPlex/i.test(pcAssignment.rows[0].name));
+      const retiredAssignments = await uatClient.query(
+        "SELECT COUNT(*)::int AS count FROM asset_assignments WHERE user_id = 'USR-04' AND returned_date IS NULL",
+      );
+      record('Assignments of retired demo employees are closed, not deleted', '0 active assignments for USR-04',
+        `active=${retiredAssignments.rows[0].count}`, retiredAssignments.rows[0].count === 0);
+      const retiredLoan = await uatClient.query("SELECT status FROM loans WHERE id = 'LOAN-003'");
+      record('Pending demo loan for retired employee is rejected', 'rejected',
+        `status=${retiredLoan.rows[0]?.status}`, retiredLoan.rows[0]?.status === 'rejected');
+      const retiredContract = await uatClient.query("SELECT pic_user_id FROM contracts WHERE id = 'CTR-SEED-003'");
+      record('Seed contract PIC is reconciled to an active administrator', 'USR-01',
+        `pic=${retiredContract.rows[0]?.pic_user_id}`, retiredContract.rows[0]?.pic_user_id === 'USR-01');
+      await uatClient.end();
+    }
+    try { childUat.kill('SIGKILL'); } catch { /* done */ }
+    await new Promise(r => setTimeout(r, 500));
+
+    // ---------- 8. Production fail-fast with dead DATABASE_URL ----------
     const PORT3 = await getAvailablePort();
     const base3 = `http://127.0.0.1:${PORT3}`;
     const child3 = spawnServer({ port: PORT3, databaseUrl: `postgresql://postgres:wrongpw@127.0.0.1:5432/${TEST_DB}`, nodeEnv: 'production', appMode: 'production' });
