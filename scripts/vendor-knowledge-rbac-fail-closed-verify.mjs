@@ -24,8 +24,10 @@ for (const route of routes) {
   const nextRoute = source.indexOf('\n  app.', start + route.path.length);
   const body = source.slice(start, nextRoute < 0 ? source.length : nextRoute);
   assert.match(body, new RegExp(`requireDynamicRbacPermission\\(req, res, ['"]${route.key}['"]\\)`));
-  assert.match(body, /!isPostgresPersistenceActive\(\)[\s\S]{0,180}!isSuperadminActor\(actor\)[\s\S]{0,150}hasApplicationRole\(actor, 'it'\)[\s\S]{0,150}hasApplicationRole\(actor, 'ga'\)/,
-    `${route.path} must retain only the bounded IT/GA/Superadmin file-store development allowlist`);
+  assert.doesNotMatch(body, /!isPostgresPersistenceActive\(\)[\s\S]{0,260}hasApplicationRole\(actor, ['"](?:it|ga)['"]\)/,
+    `${route.path} must not infer vendor/knowledge write access from legacy IT/GA roles in file-store mode`);
+  assert.match(body, /isPostgresPersistenceActive\(\)[\s\S]{0,160}hasRbacScope\(String\(actor\.id\)/,
+    `${route.path} must require an explicit owner scope in PostgreSQL mode`);
 }
 const vendorCreate = source.slice(source.indexOf("app.post('/api/vendors'"), source.indexOf("app.patch('/api/vendors/:id'"));
 const vendorUpdate = source.slice(source.indexOf("app.patch('/api/vendors/:id'"), source.indexOf('// =========================\n  // Knowledge Base'));
