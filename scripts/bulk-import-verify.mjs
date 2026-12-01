@@ -183,35 +183,40 @@ async function main() {
     record('No password echoed in response', 'no password fields', JSON.stringify(r1.json).includes('password') ? 'found password key' : 'clean',
       !/temp_password|password_hash/.test(JSON.stringify(r1.json)));
 
-    // ---------- Legacy location aliases + upsert ----------
-    // PIBC / Supply Chain / SC are mapped to Karyawan + office location; they are
-    // never created as primary profiles.
+    // ---------- Explicit office-location assignment; no location-as-role aliases ----------
+    // Location is an independent field. PIBC / RPC must not be accepted as
+    // primary roles or divisions; the importer requires office_location_id.
     const r2 = await req(base, 'POST', '/api/users/bulk-import', {
       token: adminToken,
       body: {
         users: [
-          { name: 'Impor Empat', email: `impor.empat.${suffix}@foodstation.co.id`, role: 'PIBC', division: 'Umum', department: 'Pasar', phone: '' },
-          { name: 'Impor Lima', email: `impor.lima.${suffix}@foodstation.co.id`, role: 'Supply Chain', division: 'Umum', department: 'Distribusi', phone: '' },
-          { name: 'Impor Dua (Updated)', email: `impor.dua.${suffix}@foodstation.co.id`, role: 'IT', division: 'IT', department: 'Infrastruktur', phone: '081200000009' },
+          { name: 'Pegawai PIBC', email: `pegawai.pibc.${suffix}@foodstation.co.id`, role: 'Karyawan', division: 'Umum', office_location_id: 'OFF-PIBC', department: 'Operasional', phone: '' },
+          { name: 'Pegawai RPC', email: `pegawai.rpc.${suffix}@foodstation.co.id`, role: 'Karyawan', division: 'Umum', office_location_id: 'OFF-RPC', department: 'Operasional', phone: '' },
+          { name: 'Alias Role IT', email: `alias.it.${suffix}@foodstation.co.id`, role: 'IT', division: 'IT', department: 'Infrastruktur', phone: '' },
+          { name: 'Alias Role PIBC', email: `alias.pibc.${suffix}@foodstation.co.id`, role: 'PIBC', division: 'Umum', department: 'Pasar', phone: '' },
+          { name: 'Alias Role RPC', email: `alias.rpc.${suffix}@foodstation.co.id`, role: 'Supply Chain', division: 'Umum', department: 'Distribusi', phone: '' },
         ],
       },
     });
     const d2 = r2.json?.data || {};
-    record('Second import creates only legacy-location accounts', 'created=2', `created=${d2.created}`, d2.created === 2);
-    record('Legacy PIBC role maps to Karyawan + office location', 'Karyawan / OFF-PIBC', `${d2.users?.find(u => u.email === `impor.empat.${suffix}@foodstation.co.id`)?.role || ''} / ${d2.users?.find(u => u.email === `impor.empat.${suffix}@foodstation.co.id`)?.office_location_id || ''}`, d2.users?.find(u => u.email === `impor.empat.${suffix}@foodstation.co.id`)?.role === 'Karyawan' && d2.users?.find(u => u.email === `impor.empat.${suffix}@foodstation.co.id`)?.office_location_id === 'OFF-PIBC');
-    record('Legacy Supply Chain role maps to Karyawan + office location', 'Karyawan / OFF-RPC', `${d2.users?.find(u => u.email === `impor.lima.${suffix}@foodstation.co.id`)?.role || ''} / ${d2.users?.find(u => u.email === `impor.lima.${suffix}@foodstation.co.id`)?.office_location_id || ''}`, d2.users?.find(u => u.email === `impor.lima.${suffix}@foodstation.co.id`)?.role === 'Karyawan' && d2.users?.find(u => u.email === `impor.lima.${suffix}@foodstation.co.id`)?.office_location_id === 'OFF-RPC');
-    record('Function role rejected during upsert', 'updated=0', `updated=${d2.updated}`, d2.updated === 0);
+    record('Second import creates only explicitly assigned Karyawan location accounts', 'created=2', `created=${d2.created}`, d2.created === 2);
+    record('Function/location aliases rejected as primary roles', 'failed=3', `failed=${d2.failed}`, d2.failed === 3);
+    record('Function/location aliases returned as row errors', 'errors=3', `errors=${(d2.errors || []).length}`, (d2.errors || []).length === 3);
     record('No password echoed in response', 'no password fields', JSON.stringify(r2.json).includes('password') ? 'found password key' : 'clean',
       !/temp_password|password_hash/.test(JSON.stringify(r2.json)));
     // ---------- Verify persisted state ----------
     const list = await req(base, 'GET', '/api/users', { token: adminToken });
     const users = list.json?.data || [];
-    const piBcUser = users.find(u => u.email === `impor.empat.${suffix}@foodstation.co.id`);
-    record('Legacy PIBC role maps to Karyawan + office location (unit stays independent)', 'Karyawan / OFF-PIBC', `${piBcUser?.role} / unit=${piBcUser?.unit_id || 'none'} / ${piBcUser?.office_location_id}`,
-      piBcUser?.role === 'Karyawan' && !piBcUser?.unit_id && piBcUser?.office_location_id === 'OFF-PIBC');
-    const rpcUser = users.find(u => u.email === `impor.lima.${suffix}@foodstation.co.id`);
-    record('Legacy Supply Chain role maps to Karyawan + RPC office location (unit stays independent)', 'Karyawan / OFF-RPC', `${rpcUser?.role} / unit=${rpcUser?.unit_id || 'none'} / ${rpcUser?.office_location_id}`,
-      rpcUser?.role === 'Karyawan' && !rpcUser?.unit_id && rpcUser?.office_location_id === 'OFF-RPC');
+    const pibcUser = users.find(u => u.email === `pegawai.pibc.${suffix}@foodstation.co.id`);
+    record('PIBC location is stored independently from profile and division', 'Karyawan / OFF-PIBC / Umum',
+      `${pibcUser?.role || ''} / ${pibcUser?.office_location_id || ''} / ${pibcUser?.division || ''}`,
+      pibcUser?.role === 'Karyawan' && !pibcUser?.unit_id && pibcUser?.office_location_id === 'OFF-PIBC' && pibcUser?.division === 'Umum');
+    const rpcUser = users.find(u => u.email === `pegawai.rpc.${suffix}@foodstation.co.id`);
+    record('RPC location is stored independently from profile and division', 'Karyawan / OFF-RPC / Umum',
+      `${rpcUser?.role || ''} / ${rpcUser?.office_location_id || ''} / ${rpcUser?.division || ''}`,
+      rpcUser?.role === 'Karyawan' && !rpcUser?.unit_id && rpcUser?.office_location_id === 'OFF-RPC' && rpcUser?.division === 'Umum');
+    const rejectedAliases = users.filter(u => [`alias.it.${suffix}@foodstation.co.id`, `alias.pibc.${suffix}@foodstation.co.id`, `alias.rpc.${suffix}@foodstation.co.id`].includes(u.email));
+    record('IT/PIBC/RPC are not created as primary role accounts', '0 accounts', `accounts=${rejectedAliases.length}`, rejectedAliases.length === 0);
     const functionRoleUser = users.find(u => u.email === `impor.humas.${suffix}@foodstation.co.id`);
     record('Function role was not created as primary profile', 'no Humas user', functionRoleUser ? functionRoleUser.role : 'not created', !functionRoleUser);
 
