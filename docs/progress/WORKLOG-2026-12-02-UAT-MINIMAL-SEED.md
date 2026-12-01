@@ -50,3 +50,5 @@ The larger integration persona matrix (Auditor, PIBC, legacy identities, and add
 - Updated the loan authorization integration fixture to log in with the retained Karyawan UAT account rather than the retired Hendra persona. The loan tests still create isolated loanable assets and validate borrower scoping against a real active employee.
 
 - Migrated the live user-directory RBAC scope test from the retired Hendra account to the approved Karyawan UAT account. This keeps the ordinary-staff 403 assertion while testing the minimal seed catalogue.
+
+- Loan authorization regression showed the retained Karyawan fixture needed the ordinary employee capability baseline. Added `assets.read`, `loans.read`, `loans.create`, `loans.return`, and `maintenances.read` alongside notifications; the UAT seed regression now asserts the asset/loan permissions explicitly.
