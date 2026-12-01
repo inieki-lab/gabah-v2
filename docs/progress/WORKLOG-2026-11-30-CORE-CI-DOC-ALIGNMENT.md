@@ -294,3 +294,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - The explicit file-store policy intentionally fails closed for asset owner writes because file-store has no authoritative normalized RBAC owner-scope catalogue; this is asserted by `asset-scope-policy-verify.mjs`.
 - Changed only the location/asset-number invariant test to use Superadmin for the location move. IT's cross-location owner-scope remains governed by PostgreSQL Dynamic RBAC migrations 022/029 and is not inferred from location or primary role.
 - Exact-head CI rerun pending.
+
+
+## RPC/PIBC location verifier no-ticket boundary correction — 1 December 2026
+
+- CI run #486 passed the room and organization-model regressions, then failed the RPC/PIBC location label verifier with `ENOENT: src/components/views/TicketsView.tsx`.
+- The verifier still opened a deleted legacy TicketsView and expected a ticket queue label. This contradicts the approved V2 no-ticketing boundary.
+- Replaced the stale check with a source-level assertion that the active App shell/sidebar do not expose TicketsView or a tickets navigation item. RPC/PIBC owner/location checks remain unchanged.
+- Exact-head CI rerun pending.
