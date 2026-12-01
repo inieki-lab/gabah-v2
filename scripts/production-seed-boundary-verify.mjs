@@ -22,6 +22,8 @@ assert.equal((persistence.match(/for \(const cu of canonicalUsersForCurrentMode\
 assert.match(persistence, /function ensureCanonicalAdministrator\(\): void[\s\S]*CANONICAL_USERS\.find\(user => user\.role === 'Admin GABAH'\)[\s\S]*if \(!administrator\)[\s\S]*db\.users\.push\(administrator\)/,
   'production bootstrap must create the single Admin GABAH identity when the database is empty');
 assert.match(persistence, /GABAH_INITIAL_ADMIN_PASSWORD is required to provision the production bootstrap administrator/);
+assert.match(persistence, /const devFallback = !adminPass && !userPass && isDemoSeedMode\(\)/,
+  'generated bootstrap passwords must be restricted by app mode, not only NODE_ENV');
 assert.ok(persistence.includes("cu.role === 'Admin GABAH' ? db.users.find(u => u.role === 'Admin GABAH')"),
   'password provisioning can reuse an existing administrator identity');
 assert.ok(integration.includes("appMode = 'uat'"), 'PostgreSQL persona integration defaults to explicit UAT mode');
