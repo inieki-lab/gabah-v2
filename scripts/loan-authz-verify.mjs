@@ -46,6 +46,8 @@ assert.match(
   /permissionKeys\.includes\('\*'\) \|\| permissionKeys\.includes\(permissionKey\)/,
   'file-store permission guard must require explicit permission keys'
 );
+assert.match(loanServiceSource, /hasExplicitFileStoreRbacScope\(actor, 'division', owner, 'loans'\)/,
+  'file-store loan custody must require an explicit owner-domain scope snapshot');
 record('Loan list file-store scope does not infer grants from role keys', 'permission/scope only', 'no role-key authorization fallback', true);
 
 const loanServiceSource = fs.readFileSync('server/services.ts', 'utf8');
