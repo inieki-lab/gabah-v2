@@ -170,3 +170,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Added explicit `permission_scopes` snapshots to the ServerUser test-fixture model and canonical IT/GA fixtures. File-store loan operations now require both the explicit operation permission and matching `loans` owner scope; role labels and role keys alone never grant custody authority. Borrower self-return remains allowed only for the borrower's own loan.
 - Added a source-contract assertion for file-store owner-scope enforcement. Commits: `b62fef3`, `57b6e02`, `a3056ec`.
 - This is a security fix, not a test relaxation. Exact-head CI after these commits is pending.
+
+
+### Shared explicit-scope enforcement — 1 December 2026
+- Centralized file-store test-scope resolution as `hasActorRbacScope()` in server/rbac-policy.ts. PostgreSQL continues to read the cached database policy; isolated file-store fixtures must provide explicit scope snapshots.
+- Reused the same scope resolver for loan custody actions and dashboard-attention loan links. Removed the remaining file-store dashboard-attention fallback that inferred owner access from `actor.role` / `role_keys`; loan attention now also requires explicit `loans.read`.
+- Updated loan and observer route verifiers to assert permission + scope enforcement and absence of role-name fallbacks.
+- Commits: `1faf572`, `a71b91c`, `36a0da6`, `ce071de`, `7e18483`, `b347312`.
+- Exact-head CI is pending.
