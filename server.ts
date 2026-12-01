@@ -397,11 +397,10 @@ async function startServer() {
     return actor.role_keys?.includes(roleKey) === true;
   };
 
-  // Permission guard for migrated endpoints. PostgreSQL policy is authoritative in
-  // production; JSON/file-store development retains legacy behavior during migration.
-  // Dynamic RBAC is authoritative whenever PostgreSQL persistence is active.
-  // File-store remains a development compatibility mode; each migrated write
-  // route must retain its explicit, narrow legacy allowlist and owner checks there.
+  // PostgreSQL Dynamic RBAC is authoritative for production authorization.
+  // File-store development/test mode may use only explicit permission_keys and
+  // administrator-defined role_keys from controlled fixtures; it must fail closed
+  // when grants are absent. Never infer access from role labels, department or title.
   const requireDynamicRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean =>
     requireRbacPermission(req, res, permissionKey);
 
