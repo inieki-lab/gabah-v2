@@ -33,6 +33,8 @@ for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, a
 }
 assert.doesNotMatch(server, /app\.(?:get|post|patch|put|delete)\(['"]\/api\/(?:meeting-rooms|room-reservations|meeting-types|meeting-facilities)/, 'backend room routes must be absent');
 assert.match(server, /FEATURE_NOT_AVAILABLE[\s\S]*Fitur ruang meeting tidak tersedia di GABAH V2/, 'retired room APIs must fail closed');
+assert.ok(server.includes("WHERE module_key NOT IN ('tickets', 'meeting_rooms')"), 'meeting-room module must be omitted from the module registry API');
+assert.ok((server.split("moduleKey === 'tickets' || moduleKey === 'meeting_rooms'").length - 1) >= 2, 'meeting-room module audit and status APIs must reject the module permanently');
 assert.doesNotMatch(databaseSource, /Seed Corporate Meeting Rooms|Seed Dynamic Meeting Types|Seed Authoritative Room Reservations|db\.roomReservations\s*=\s*\[/, 'fresh file-store seeds must not create meeting-room records');
 assert.doesNotMatch(databaseSource, /Ruang Meeting/i, 'GABAH seed knowledge must not teach meeting-room booking');
 assert.match(retirementMigration, /UPDATE gabah_modules[\s\S]*module_key = 'meeting_rooms'[\s\S]*is_active = FALSE/, 'meeting-room module must be disabled in the module registry');
