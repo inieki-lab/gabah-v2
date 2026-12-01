@@ -24,12 +24,14 @@
 - Header: removed room reservation notification queues and navigation actions; notifications now count pending asset loans only. Removed the obsolete room-only icon and permission dependencies.
 - Sidebar: removed room-specific capability calculations and props.
 - API client: removed meeting-room, reservation, meeting-type, and facility methods/imports.
-- Backend: removed legacy room route handlers and room module path classification. An explicit 404 guard remains ahead of legacy paths so retired URLs cannot become available accidentally.
+- Backend: removed legacy room route handlers, module path classification, room-domain service methods, rollback snapshot helper, permission helper, and frontend room helper/types. An explicit 404 guard remains ahead of legacy paths so retired URLs cannot become available accidentally.
 - User deletion flow: removed automatic cancellation of room reservations.
 - Package scripts and CI: removed the old room-feature tests and replaced them with `test:no-meeting-room-scope`, a negative-scope regression check. Removed the obsolete room UI view, three room reservation/master modals, and four room-specific feature test scripts.
 - Security: upgraded the transitive production dependency `ws` from 8.22.0 to patched 8.23.0 after CI's production vulnerability gate identified the high-severity memory-exhaustion advisory.
 - Typecheck correction: restored all Dynamic RBAC administration methods in `gabahApi.ts` after CI caught that the initial API cleanup had removed methods located after the legacy room API block.
 - README and API comments: removed obsolete Helpdesk/service-desk terminology; confirmed README no longer contains the old term.
+- Fresh file-store seeds no longer create room/facility/type/reservation fixtures; the room reference in the seeded knowledge article was removed.
+- Added migration `110_disable_meeting_room_module.sql`: deactivates the `meeting_rooms` module and all room-related permissions while preserving historical role assignments, room records, and old migration files. Module registry listing, audit, and status APIs now permanently reject/hide `meeting_rooms`; the lifecycle UI filters it out so Superadmin cannot reactivate it.
 - No historical SQL migration or existing room data was deleted or migrated.
 
 ## Remaining dormant legacy structures
@@ -68,3 +70,10 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Latest corrected-head run is queued/in progress; check PR #41 before considering this work green.
 
 - The latest source cleanup also removes the server room-domain service methods and frontend room types/helpers. The next CI run must validate this final removal plus the negative-scope test.
+
+## Database and module lifecycle enforcement
+
+- `server/migrations/110_disable_meeting_room_module.sql` disables the global module and room permission catalogue; it does not delete existing reservations or rewrite historical migrations.
+- `server/db.ts` keeps empty legacy persistence collections but no longer seeds sample rooms, facilities, meeting types, or reservations into fresh file-store state.
+- The module registry API omits `meeting_rooms`; status/audit endpoints reject attempts to access or reactivate it; the lifecycle panel hides it.
+- CI regression `test:no-meeting-room-scope` now checks the UI, API client, domain services, frontend types, seed data, migration, module registry, and retired source files.
