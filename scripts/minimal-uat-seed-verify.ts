@@ -13,6 +13,9 @@ assert.equal(karyawan.email, 'karyawan@foodstation.co.id');
 assert.equal(karyawan.role, 'Karyawan');
 assert.equal(karyawan.division, 'Umum');
 assert.equal(karyawan.office_location_id, 'OFF-RPC');
+assert.ok(karyawan.permission_keys?.includes('loans.create'), 'ordinary Karyawan must be able to request eligible asset loans');
+assert.ok(karyawan.permission_keys?.includes('loans.return'), 'ordinary Karyawan must be able to return own loans');
+assert.ok(karyawan.permission_keys?.includes('assets.read'), 'ordinary Karyawan must be able to read asset catalogue');
 
 const assignedPc = db.assets.find(asset => asset.assigned_to?.id === 'USR-SC');
 assert.ok(assignedPc, 'the Karyawan UAT account must have an assigned PC');
