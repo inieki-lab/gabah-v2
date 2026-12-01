@@ -847,9 +847,8 @@ export function seedInitialData() {
       is_loanable: false,
       assigned_to: {
         id: 'USR-SC',
-        name: 'Agus Pratama',
-        email: 'karyawan@foodstation.co.id',
         name: 'Karyawan UAT',
+        email: 'karyawan@foodstation.co.id',
         department: 'Pegawai Operasional',
         assigned_date: '2026-01-25',
       },
@@ -1413,7 +1412,7 @@ export function seedInitialData() {
       owner_division: 'SC',
       owner_division_label: 'RPC (legacy owner reference)',
       pic_user_id: 'USR-SC',
-      pic_name: 'Agus Pratama',
+      pic_name: 'Karyawan UAT',
       start_date: isoInDays(-200),
       end_date: isoInDays(28),
       notice_period_days: 30,
@@ -1533,6 +1532,46 @@ export function seedInitialData() {
       updated_at: contractCreated,
     },
   ];
+
+  // Keep seeded relations consistent with the accounts allowed in this app mode.
+  const seededUsers = new Map(db.users.map(user => [user.id, user]));
+  for (const asset of db.assets) {
+    if (!asset.assigned_to) continue;
+    const assignedUser = seededUsers.get(asset.assigned_to.id);
+    if (!assignedUser) {
+      asset.assigned_to = null;
+      if (asset.status === 'assigned') asset.status = 'available';
+      continue;
+    }
+    asset.assigned_to = {
+      ...asset.assigned_to,
+      name: assignedUser.name,
+      email: assignedUser.email,
+      department: assignedUser.department,
+    };
+  }
+  const defaultBorrower = seededUsers.get('USR-SC') || seededUsers.get('USR-01');
+  if (defaultBorrower) {
+    for (const loan of db.loans) {
+      if (seededUsers.has(loan.borrower_id)) continue;
+      loan.borrower_id = defaultBorrower.id;
+      loan.borrower_name = defaultBorrower.name;
+      loan.borrower_department = defaultBorrower.department;
+      loan.borrower_phone = defaultBorrower.phone || '';
+    }
+  }
+  for (const contract of db.contracts) {
+    if (seededUsers.has(contract.pic_user_id)) continue;
+    const fallback = contract.owner_division === 'GA'
+      ? seededUsers.get('USR-02')
+      : contract.owner_division === 'IT'
+        ? seededUsers.get('USR-03')
+        : seededUsers.get('USR-01');
+    if (fallback) {
+      contract.pic_user_id = fallback.id;
+      contract.pic_name = fallback.name;
+    }
+  }
 
   // Synchronize Numbering Engine with existing assets
   AssetNumberingEngine.syncFromExistingAssets(db.assets);
