@@ -938,7 +938,7 @@ async function main() {
       `IT=${itProfile}; GA=${gaProfile}; Auditor=${auditorProfile}; Admin=${adminProfile}`,
       itProfile && gaProfile && auditorProfile && adminProfile);
     record('RPC/PIBC accounts remain Karyawan at their respective office locations, not role templates',
-      'SC user → OFF-RPC; PIBC user → OFF-PIBC; both primary Karyawan',
+      'Karyawan RPC → OFF-RPC; Karyawan PIBC → OFF-PIBC; both primary Karyawan',
       `Karyawan RPC=${karyawanLocationProfile}; Karyawan PIBC=${pibcLocationProfile}`,
       karyawanLocationProfile && pibcLocationProfile);
     const legacyLocationCreateGrants = await profileClient.query(
