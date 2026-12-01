@@ -17,8 +17,8 @@ const checks = [
   ['Change reason is bounded', /reason\.trim\(\)\.length < 5 \|\| reason\.trim\(\)\.length > 500/.test(server)],
   ['Status and audit are written in one transaction', /withRbacTransaction\(async client =>[\s\S]*INSERT INTO gabah_module_status_audit/.test(server)],
   ['Audit table is append-only in PostgreSQL', /CREATE TRIGGER gabah_module_status_audit_no_row_mutation[\s\S]*CREATE TRIGGER gabah_module_status_audit_no_truncate/.test(migration)],
-  ['Excluded meeting-room module is omitted from the registry response', /WHERE module_key NOT IN \\(\'tickets\', \'meeting_rooms\'\\)/.test(server)],
-  ['Excluded meeting-room module cannot be re-enabled or audited', (server.match(/moduleKey === \'tickets\' \\|\\| moduleKey === \'meeting_rooms\'/g) || []).length >= 2],
+  ['Excluded meeting-room module is omitted from the registry response', server.includes("WHERE module_key NOT IN ('tickets', 'meeting_rooms')")],
+  ['Excluded meeting-room module cannot be re-enabled or audited', (server.split("moduleKey === 'tickets' || moduleKey === 'meeting_rooms'").length - 1) >= 2],
   ['Asset reads select the correct module by RBAC capability', /assets\.catalog\.read[\s\S]*return canReadCatalogue \? 'assets' : 'my_assets'/.test(server)],
 ];
 let failed = 0;
