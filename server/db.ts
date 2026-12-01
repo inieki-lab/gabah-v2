@@ -608,7 +608,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'it.support@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['it'],
-    permission_keys: ['assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.create', 'loans.approve', 'loans.reject', 'loans.handover', 'loans.return'],
+    permission_keys: ['notifications.read', 'assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.create', 'loans.approve', 'loans.reject', 'loans.handover', 'loans.return'],
     role_label: 'Staff Divisi IT Support',
     division: 'IT',
     department: 'Management Information System & TI',
