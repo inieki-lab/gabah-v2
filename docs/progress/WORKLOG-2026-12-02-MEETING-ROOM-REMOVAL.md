@@ -107,3 +107,5 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - The CI bulk-import contract test still expected old SC/PIBC/Supply Chain role aliases to be converted into locations. Replaced that obsolete expectation with the approved rule: only Karyawan/Admin GABAH profiles are accepted; PIBC/RPC are supplied explicitly in `office_location_id`, and IT/PIBC/Supply Chain are rejected as primary role aliases. The test now checks both explicit location assignment and rejection of location/function role aliases.
 
 - CI also caught a stale no-ticketing static contract that expected the module registry to filter only `tickets`. Updated it to assert both `tickets` and `meeting_rooms` are excluded and both lifecycle APIs fail closed.
+
+- CI found one more obsolete UI regression assertion requiring logout to clear `meetingRooms`/`roomReservations` state. Those state stores no longer exist in V2; removed the stale assertions while preserving all active role-scoped reset checks.
