@@ -78,46 +78,30 @@ export function getReminderLevel(contract: ServerContract): { level: 'normal' | 
   return { level: 'normal', label: `Normal — sisa ${daysLeft} hari`, daysLeft };
 }
 
-function hasLegacyContractCapability(user: ServerUser, capability: 'IT' | 'GA'): boolean {
-  const normalize = (value: unknown) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  const expected = normalize(capability);
-  return normalize(user.role) === expected || (user.role_keys || []).some(key => normalize(key) === expected);
-}
-
-function hasLegacyContractDivisionScope(user: ServerUser, ownerDivision: string): boolean {
-  return String(user.division || '').trim().toUpperCase() === ownerDivision;
-}
-
 export function canSeeContract(user: ServerUser, contract: ServerContract): boolean {
   if (isSuperadminActor(user) || isAuditorActor(user)) return true;
   if (contract.pic_user_id === user.id) return true;
   const owner = String(contract.owner_division || '').trim().toUpperCase();
-  if (!owner) return false;
+  if (!owner || !isPostgresPersistenceActive()) return false;
 
-  if (isPostgresPersistenceActive()) {
-    return hasRbacPermission(String(user.id), 'contracts.read')
-      && hasRbacScope(String(user.id), 'division', owner, 'contracts');
-  }
-
-  return hasLegacyContractDivisionScope(user, owner);
+  return hasRbacPermission(String(user.id), 'contracts.read')
+    && hasRbacScope(String(user.id), 'division', owner, 'contracts');
 }
 
 export function canManageContracts(user: ServerUser): boolean {
   if (isReadOnlyActor(user)) return false;
   if (isSuperadminActor(user)) return true;
-  if (isPostgresPersistenceActive()) {
-    return hasRbacPermission(String(user.id), 'contracts.create')
-      || hasRbacPermission(String(user.id), 'contracts.update');
-  }
-  return hasLegacyContractCapability(user, 'IT') || hasLegacyContractCapability(user, 'GA');
+  if (!isPostgresPersistenceActive()) return false;
+  return hasRbacPermission(String(user.id), 'contracts.create')
+    || hasRbacPermission(String(user.id), 'contracts.update');
 }
 
 /** Creation is a distinct capability; update-only users must not create records. */
 export function canCreateContract(user: ServerUser): boolean {
   if (isReadOnlyActor(user)) return false;
   if (isSuperadminActor(user)) return true;
-  if (isPostgresPersistenceActive()) return hasRbacPermission(String(user.id), 'contracts.create');
-  return hasLegacyContractCapability(user, 'IT') || hasLegacyContractCapability(user, 'GA');
+  return isPostgresPersistenceActive()
+    && hasRbacPermission(String(user.id), 'contracts.create');
 }
 
 // SEC-08: Expose canEditContract for server.ts file upload validation
@@ -125,17 +109,12 @@ export function canEditContract(user: ServerUser, contract: ServerContract): boo
   if (isReadOnlyActor(user)) return false;
   if (isSuperadminActor(user)) return true;
   const owner = String(contract.owner_division || '').trim().toUpperCase();
-  if (!owner) return false;
+  if (!owner || !isPostgresPersistenceActive()) return false;
   if (contract.pic_user_id === user.id) {
-    return isPostgresPersistenceActive()
-      ? hasRbacPermission(String(user.id), 'contracts.update')
-      : hasLegacyContractDivisionScope(user, owner);
+    return hasRbacPermission(String(user.id), 'contracts.update');
   }
-  if (isPostgresPersistenceActive()) {
-    return hasRbacPermission(String(user.id), 'contracts.update')
-      && hasRbacScope(String(user.id), 'division', owner, 'contracts');
-  }
-  return hasLegacyContractDivisionScope(user, owner);
+  return hasRbacPermission(String(user.id), 'contracts.update')
+    && hasRbacScope(String(user.id), 'division', owner, 'contracts');
 }
 
 function recordContractAudit(action: string, details: string, actor: ServerUser, contractId: string) {
@@ -196,8 +175,7 @@ export const ContractDomainService = {
     );
     const ownerScopeAllowed = ownerExists
       && (isSuperadminActor(actor) || (isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', ownerDivision, 'contracts')
-        : hasLegacyContractDivisionScope(actor, ownerDivision)));
+        && hasRbacScope(String(actor.id), 'division', ownerDivision, 'contracts'));
     if (!ownerScopeAllowed) {
       throw new Error(`Akses ditolak: scope pengguna tidak mencakup owner kontrak ${ownerDivision}.`);
     }
