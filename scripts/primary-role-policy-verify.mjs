@@ -77,6 +77,9 @@ assert.ok(modal.includes('PRIMARY_PROFILE_ROLES.map'));
 assert.ok(modal.includes('job_level_code'));
 assert.ok(modal.includes('unit_id'));
 assert.ok(modal.includes('office_location_id'));
+assert.doesNotMatch(modal, /'Supply Chain', 'SC', 'PIBC'|user\.role === 'Supply Chain'|user\.role === 'PIBC'/);
+assert.doesNotMatch(modal, /\['IT', 'GA', 'SC', 'PIBC', 'Audit', 'Umum'\]/);
+assert.doesNotMatch(server, /role === 'Supply Chain'.*OFF-RPC|role === 'PIBC'.*OFF-PIBC/);
 assert.ok(service.includes("'Kode Jabatan', 'ID Unit', 'ID Lokasi Kantor'"));
 
 assert.doesNotMatch(navigation, /ROLE_NAVIGATION|nine-role|9 roles/i);
