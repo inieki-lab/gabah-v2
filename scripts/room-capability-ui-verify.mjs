@@ -7,6 +7,8 @@ const master = fs.readFileSync('src/components/modals/MeetingMasterSettingsModal
 const services = fs.readFileSync('server/services.ts', 'utf8');
 const header = fs.readFileSync('src/components/HeaderNavbar.tsx', 'utf8');
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
+const server = fs.readFileSync('server.ts', 'utf8');
+const checkinMigration = fs.readFileSync('server/migrations/109_room_reservation_checkin_checkout_permissions.sql', 'utf8');
 
 assert.match(rooms, /const hasPermission = \(permission: string\) =>/);
 assert.match(rooms, /const canReadDocumentationQueue = hasPermission\('room_reservations\.documentation\.read'\)/);
@@ -20,8 +22,8 @@ assert.match(rooms, /\{canReadDocumentationQueue && \(/);
 assert.match(rooms, /\{canOverridePriority && \(/);
 assert.match(rooms, /canApproveReservations &&/);
 assert.match(rooms, /canRejectReservations &&/);
-assert.match(rooms, /canCheckinReservations && r\.status === 'approved'/);
-assert.match(rooms, /canCheckoutReservations && r\.status === 'in_use'/);
+assert.match(rooms, /\(canCheckinReservations \|\| isOwner\) && r\.status === 'approved'/);
+assert.match(rooms, /\(canCheckoutReservations \|\| isOwner\) && r\.status === 'in_use'/);
 
 assert.match(master, /const canManageTypes = hasPermission\('meeting_types\.manage'/);
 assert.match(master, /const canManageFacilities = hasPermission\('meeting_facilities\.manage'/);
@@ -32,6 +34,13 @@ const meetingTypesBlock = services.slice(services.indexOf('// Meeting Types CRUD
 assert.equal((meetingTypesBlock.match(/hasRoomPermission\(actor, 'meeting_types\.manage'\)/g) || []).length, 3);
 assert.doesNotMatch(services, /hasRoomPermission\([^)]*,\s*(?:'GA'|'IT'|'Humas'|'Sekretaris Direksi')/);
 assert.doesNotMatch(services, /recipient_role:\s*['"]Humas['"]/);
+
+assert.match(server, /app\.post\('\/api\/room-reservations\/:id\/checkin'[\s\S]*GabahDomainService\.checkinRoomReservation\(req\.params\.id, actor\)/);
+assert.match(server, /app\.post\('\/api\/room-reservations\/:id\/checkout'[\s\S]*GabahDomainService\.checkoutRoomReservation\(req\.params\.id, actor\)/);
+assert.doesNotMatch(server, /app\.post\('\/api\/room-reservations\/:id\/(?:checkin|checkout)'[\s\S]*?requireRbacPermission\(req, res, 'room_reservations\.(?:checkin|checkout)'\)/);
+assert.match(services, /checkinRoomReservation\(reservationId: string, actor: ServerUser\)[\s\S]*reservation\.organizer_id !== actor\.id && !hasRoomPermission\(actor, 'room_reservations\.checkin'\)/);
+assert.match(services, /checkoutRoomReservation\(reservationId: string, actor: ServerUser\)[\s\S]*reservation\.organizer_id !== actor\.id && !hasRoomPermission\(actor, 'room_reservations\.checkout'\)/);
+assert.match(checkinMigration, /room_reservations\.checkin[\s\S]*room_reservations\.checkout[\s\S]*ON CONFLICT \(permission_key\) DO NOTHING/);
 
 assert.match(form, /const canOverride = useMemo/);
 assert.match(form, /room_reservations\.override_priority/);
