@@ -3,7 +3,7 @@ import { Pool, PoolClient } from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { db, seedInitialData, CANONICAL_USERS, DEFAULT_ASSET_LOCATIONS } from './db';
+import { db, seedInitialData, CANONICAL_USERS, DEFAULT_ASSET_LOCATIONS, getCanonicalUsersForCurrentMode } from './db';
 import { hashPassword } from './crypto';
 import { AssetNumberingEngine } from './numbering';
 import { normalizeAssetManagingUnits } from './managing-unit';
@@ -18,8 +18,7 @@ export function isDemoSeedMode(): boolean {
 }
 
 function canonicalUsersForCurrentMode() {
-  if (isDemoSeedMode()) return CANONICAL_USERS;
-  return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+  return getCanonicalUsersForCurrentMode();
 }
 
 /**
