@@ -34,6 +34,33 @@ export function isNonLoanableInfrastructureAsset(asset: Partial<ServerAsset> & R
 
 interface AssetScopeSpec { type: string; value: string | null }
 
+function hasExplicitFileStoreRbacScope(
+  actor: ServerUser,
+  type: 'division' | 'unit' | 'location' | 'own',
+  value: string | null,
+  module: string,
+): boolean {
+  const scopes = Array.isArray(actor.permission_scopes) ? actor.permission_scopes : [];
+  const moduleMatches = (scope: NonNullable<ServerUser['permission_scopes']>[number]) =>
+    scope.module == null || scope.module === '*' || scope.module === module;
+
+  if (type === 'division') {
+    const owner = String(value || '').trim().toUpperCase();
+    const relevant = scopes.filter(moduleMatches);
+    if (relevant.some(scope => scope.type === 'division'
+      && String(scope.value || '').trim().toUpperCase() === owner)) return true;
+    if (relevant.some(scope => scope.type === 'division_except'
+      && String(scope.value || '').trim().toUpperCase() === owner)) return false;
+    return relevant.some(scope => scope.type === 'all'
+      || (scope.type === 'division_except'
+        && String(scope.value || '').trim().toUpperCase() !== owner));
+  }
+
+  return scopes.some(scope => moduleMatches(scope)
+    && (scope.type === 'all'
+      || (scope.type === type && scope.value === value)));
+}
+
 function hasRoomPermission(actor: ServerUser, permissionKey: string): boolean {
   if (isReadOnlyActor(actor)) return false;
   if (isSuperadminActor(actor)) return true;
@@ -1150,11 +1177,12 @@ export class GabahDomainService {
       return hasRbacPermission(String(actor.id), permissionKey)
         && hasRbacScope(String(actor.id), 'division', owner, 'loans');
     }
-    // File-store has no owner-scope catalogue, but explicit permission snapshots
-    // remain usable for isolated development/test fixtures. Role keys alone
-    // never grant an operation.
+    // File-store has no database-backed scope catalogue. Isolated fixtures may
+    // supply explicit permission + owner-scope snapshots; role labels and role
+    // keys alone never grant custody authority.
     const permissionKeys = Array.isArray(actor.permission_keys) ? actor.permission_keys : [];
-    return permissionKeys.includes('*') || permissionKeys.includes(permissionKey);
+    return (permissionKeys.includes('*') || permissionKeys.includes(permissionKey))
+      && hasExplicitFileStoreRbacScope(actor, 'division', owner, 'loans');
   }
 
   /**
