@@ -80,7 +80,7 @@ console.log('Dashboard scope: PASS (server-authorized dashboard data and persona
 
 // Dashboard behavior is permission-driven; department/function labels never create personas.
 const dashboardSource = readFileSync('src/components/views/DashboardView.tsx', 'utf8');
-assert.match(dashboardSource, /const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission\('room_reservations\.documentation\.read'\)/);
+assert.doesNotMatch(dashboardSource, /room_reservations|meeting_rooms|room-reservations|meeting-rooms/);
 assert.doesNotMatch(dashboardSource, /const isHumas|const isSekdir|\['Humas'\]|\['Sekretaris Direksi'\]/);
 assert.match(dashboardSource, /: isSuperAdmin\s*\? adminDescription/);
 console.log('Dashboard persona: PASS (dynamic permissions do not create department-specific roles)');
