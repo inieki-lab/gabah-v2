@@ -56,7 +56,7 @@ export interface AttentionItem {
   title: string;
   description: string;
   severity: 'critical' | 'action_required' | 'warning';
-  link_type: 'ticket' | 'loan' | 'asset' | 'reconciliation';
+  link_type: 'loan' | 'asset' | 'reconciliation';
   link_id: string;
 }
 
@@ -150,14 +150,14 @@ export interface Loan {
   created_at: string;
 }
 
+
 export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TicketStatus = 'open' | 'assigned' | 'in_progress' | 'pending_vendor' | 'resolved' | 'closed';
-/**
+/** 
  * Helpdesk Ticket Category — strictly divisional.
  * Contract Management is a separate domain and is NOT a ticket category.
  * Software/License/SaaS tickets belong to 'IT' (License is an asset domain, not a helpdesk category).
  */
-// SC/PIBC remain readable for legacy ticket history; new requests use IT/GA/ME.
 export type TicketCategory = 'IT' | 'GA' | 'ME' | 'SC' | 'PIBC';
 
 export interface TicketComment {
@@ -198,18 +198,8 @@ export interface Ticket {
   approved_by?: string;
   approved_at?: string;
   resolved_at?: string;
-  resolution_notes?: string;
-  /** Server-authoritative object-level actions for the current actor. */
-  allowed_actions?: {
-    start?: boolean;
-    wait_vendor?: boolean;
-    resolve?: boolean;
-    close?: boolean;
-    reopen?: boolean;
-  };
-  rating?: number; // 1-5
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export type MaintenanceFrequency = 'weekly' | 'monthly' | 'quarterly' | 'biannual' | 'annual' | 'one_time';
@@ -320,7 +310,7 @@ export interface AuditLog {
   user_agent?: string;
   user_name: string;
   role: UserRole;
-  module: 'Assets' | 'Loans' | 'Tickets' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
+  module: 'Assets' | 'Loans' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
   details: string;
   timestamp: string;
 }
@@ -328,8 +318,8 @@ export interface AuditLog {
 export type RoomStatus = 'available' | 'in_use' | 'maintenance';
 
 /**
- * CONTRACT MANAGEMENT — separate business domain (NOT a helpdesk category).
- * Contract = business record; Notification = reminder; Ticket = linked work/action.
+ * CONTRACT MANAGEMENT — separate business domain.
+ * Contract = business record; Notification = reminder.
  */
 export type ContractStatus = 'draft' | 'active' | 'expiring' | 'renewal_in_progress' | 'renewed' | 'terminated' | 'expired';
 export type RenewalOutcome = 'pending_decision' | 'renewed' | 'not_renewed' | 'terminated' | 'replaced_by_new_contract';

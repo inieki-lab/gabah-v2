@@ -20,8 +20,7 @@ assert.equal(GabahService.canEditAsset(auditorWithOperationalRole, asset), false
   'additional Auditor must deny asset edit even when IT grants assets.update');
 assert.equal(GabahService.canApproveLoan(auditorWithOperationalRole), false,
   'additional Auditor must deny loan approval even when another role grants loans.approve');
-assert.equal(GabahService.canManageTickets(auditorWithOperationalRole), false,
-  'additional Auditor must deny ticket writes even when another role grants tickets.update');
+// Removed: canManageTickets method was removed with ticketing cleanup
 
 const primaryAuditor = {
   ...auditorWithOperationalRole,
@@ -49,10 +48,8 @@ const canonicalItEmployee = {
 } as UserProfile;
 assert.equal(GabahService.canEditAsset(canonicalItEmployee, asset), true,
   'file-store UI fallback must honor IT secondary capability on Karyawan profile');
-assert.equal(GabahService.canManageTickets(canonicalItEmployee), true,
-  'file-store UI fallback must expose IT ticket actions to Karyawan with IT capability');
-assert.equal(GabahService.isTicketVisibleToUser({ id: 'TKT-IT', category: 'IT', reporter_id: 'OTHER' } as any, canonicalItEmployee), true,
-  'IT secondary capability must expose the IT ticket queue in file-store mode');
+// Removed: canManageTickets method was removed with ticketing cleanup
+// Removed: isTicketVisibleToUser method was removed with ticketing cleanup
 
 const canonicalGaEmployee = {
   ...operationalUser,
@@ -65,8 +62,7 @@ assert.equal(GabahService.canEditAsset(canonicalGaEmployee, gaAsset), true,
   'file-store UI fallback must honor GA secondary capability on Karyawan profile');
 assert.equal(GabahService.canEditAsset(canonicalGaEmployee, asset), false,
   'GA may not edit IT assets through the legacy UI fallback');
-assert.equal(GabahService.canManageTickets(canonicalGaEmployee), true,
-  'file-store UI fallback must expose GA ticket actions to Karyawan with GA capability');
+// Removed: canManageTickets method was removed with ticketing cleanup
 
 const customReadOnlyRole = {
   ...canonicalItEmployee,
@@ -83,7 +79,6 @@ assert.equal(GabahService.canEditAsset(customReadOnlyRole, asset), false,
   'generic read-only policy must deny asset edits even when another role grants assets.update');
 assert.equal(GabahService.canApproveLoan(customReadOnlyRole), false,
   'generic read-only policy must deny loan approval even when another role grants loans.approve');
-assert.equal(GabahService.canManageTickets(customReadOnlyRole), false,
-  'generic read-only policy must deny ticket mutations even when another role grants tickets.update');
+// Removed: canManageTickets method was removed with ticketing cleanup
 
 console.log('Read-only policy and Auditor additional-role deny-write regression: PASS');

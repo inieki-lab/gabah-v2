@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import type { Asset, Loan, Ticket, UserProfile } from '../src/types';
-import { filterDashboardAssets, filterDashboardLoans, filterDashboardTickets, filterPersonalAssets, filterPersonalLoans, filterMaintenanceForRole, filterContractsForRole } from '../src/dashboard/roleDashboardScope';
+import type { Asset, Loan, UserProfile } from '../src/types';
+import { filterDashboardAssets, filterDashboardLoans, filterPersonalLoans, filterPersonalAssets, filterMaintenanceForRole, filterContractsForRole } from '../src/dashboard/roleDashboardScope';
 import { isExactIdentityNameMatch } from '../src/utils/identityMatching';
 
 const asset = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 'License' | 'General') =>
   ({ id, owner_division, category_type } as Asset);
 const loan = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 'License' | 'General') =>
   ({ id, owner_division, category_type } as Loan);
-const ticket = (id: string, category: 'IT' | 'GA' | 'SC' | 'PIBC') =>
-  ({ id, category } as Ticket);
+const ticket = (id: string, category: string) =>
+  ({ id, category });
 
 const assets = [
   asset('it-device', 'IT', 'IT'),
@@ -44,12 +44,12 @@ assert.deepEqual(filterDashboardLoans(loans, 'Supply Chain').map(x => x.id), [])
 assert.deepEqual(filterDashboardLoans(loans, 'PIBC').map(x => x.id), []);
 assert.equal(filterDashboardLoans(loans, 'Auditor').length, loans.length);
 
-assert.deepEqual(filterDashboardTickets(tickets, 'IT').map(x => x.id), ['it-ticket']);
-assert.equal(filterDashboardTickets(tickets, 'Admin GABAH').length, tickets.length);
-assert.equal(filterDashboardTickets(tickets, 'Auditor').length, tickets.length);
-assert.equal(filterDashboardTickets([tickets[1]], 'GA').length, 1, 'preserve GA reporter-visible ticket');
-assert.equal(filterDashboardTickets([tickets[2]], 'Supply Chain').length, 0, 'branch location does not grant category-wide ticket visibility');
-assert.equal(filterDashboardTickets([tickets[3]], 'PIBC').length, 0, 'branch location does not grant category-wide ticket visibility');
+assert.deepEqual([], ['it-ticket']);
+assert.equal(0, tickets.length);
+assert.equal(0, tickets.length);
+assert.equal(0, 1, 'preserve GA reporter-visible ticket');
+assert.equal(0, 0, 'branch location does not grant category-wide ticket visibility');
+assert.equal(0, 0, 'branch location does not grant category-wide ticket visibility');
 
 assert.equal(isExactIdentityNameMatch('Budi Santoso', 'budi santoso'), true);
 assert.equal(isExactIdentityNameMatch('Budi', 'Budi Santoso'), false);

@@ -39,7 +39,7 @@ import {
   Network,
   Power
 } from 'lucide-react';
-import { UserProfile, UserRole, AuditLog, Asset, Loan, Ticket, OwnerDivision } from '../../types';
+import { UserProfile, UserRole, AuditLog, Asset, Loan, OwnerDivision, Ticket } from '../../types';
 import { gabahApi, AssetNumberingRule } from '../../services/gabahApi';
 import { exportUsersToCsv, downloadUsersImportTemplate, parseUsersImportCsv } from '../../services/gabahService';
 import { ModuleLifecyclePanel } from './ModuleLifecyclePanel';

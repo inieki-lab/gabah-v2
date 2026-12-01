@@ -1,4 +1,13 @@
-import { Asset, AssetStatus, AssetCondition, Loan, Ticket, UserProfile, UserRole, RoomReservation, MeetingFacilityItem } from '../types';
+import {
+  Asset,
+  AssetStatus,
+  AssetCondition,
+  Loan,
+  UserProfile,
+  UserRole,
+  RoomReservation,
+  MeetingFacilityItem
+} from '../types';
 import { parseLoanDateTimestamp } from '../../shared/loan-datetime';
 
 /**
@@ -204,22 +213,6 @@ export function exportLoansToCsv(loans: Loan[]) {
   );
 }
 
-export function exportTicketsToCsv(tickets: Ticket[]) {
-  downloadCsv(
-    `gabah_tickets_${new Date().toISOString().split('T')[0]}.csv`,
-    ['Nomor Tiket', 'Judul', 'Kategori (Divisi)', 'Prioritas', 'Status', 'Pelapor', 'Departemen', 'Target SLA (Jam)'],
-    tickets.map(t => [
-      t.ticket_number,
-      t.title,
-      t.category,
-      t.priority,
-      t.status,
-      t.reporter_name,
-      t.reporter_department,
-      t.sla_hours,
-    ])
-  );
-}
 
 export function exportMaintenanceToCsv(schedules: any[]) {
   downloadCsv(
@@ -570,6 +563,7 @@ export class GabahService {
       default:
         return { label: priority, color: 'bg-gray-100 text-gray-800 border-gray-300' };
     }
+
   }
 
   static getDivisionBadge(division: string): { label: string; color: string } {
@@ -689,75 +683,6 @@ export class GabahService {
     const ownerDiv = loan.owner_division || (loan.category_type === 'IT' ? 'IT' : 'GA');
     if (this.hasLegacyCapability(user, 'it') && ownerDiv === 'IT') return true;
     if (this.hasLegacyCapability(user, 'ga') && ownerDiv === 'GA') return true;
-    return false;
-  }
-
-  static canAssignTickets(user?: UserProfile): boolean {
-    if (!user || this.isReadOnly(user)) return false;
-    if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
-      return this.hasEffectivePermission(user, 'tickets.assign');
-    }
-    return this.hasLegacyCapability(user, 'it') || this.hasLegacyCapability(user, 'ga');
-  }
-
-  static canManageTickets(user?: UserProfile): boolean {
-    if (!user || this.isReadOnly(user)) return false;
-    if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
-      return ['tickets.update', 'tickets.assign', 'tickets.close'].some(key => this.hasEffectivePermission(user, key));
-    }
-    return this.hasLegacyCapability(user, 'it') || this.hasLegacyCapability(user, 'ga');
-  }
-
-  /**
-   * Rule:
-   * "di semua user kecuali IT dan super admin dan GA (jika tiket ditujukan ke GA) 
-   * informasi tiket yg bukan pelapor ybs jgn dimunculkan di menu tiket helpdesk, yg yg muncul hanya tiket nya sendiri"
-   */
-  static isTicketVisibleToUser(ticket: Ticket, user?: UserProfile | null): boolean {
-    if (!user || !ticket) return false;
-
-    // In Dynamic RBAC mode the API returns only records in the actor's effective
-    // tickets scope. Do not apply a second, legacy role-label filter in React.
-    if (Array.isArray(user.permission_keys)) return true;
-
-    // File-store compatibility below is intentionally limited to canonical
-    // legacy roles; production authorization is always enforced server-side.
-    // 1. IT and Super Admin (Admin GABAH) can see all tickets
-    if (user.role === 'Admin GABAH' || this.hasLegacyCapability(user, 'it')) {
-      return true;
-    }
-
-    // 1b. Auditor: strict read-only visibility over ALL tickets (never able to mutate)
-    if (this.isAuditor(user)) {
-      return true;
-    }
-
-    const currentUserId = user.id || '';
-    const isReporter = Boolean(
-      (ticket.reporter_id && ticket.reporter_id === currentUserId)
-    );
-
-    // 2. GA: can see tickets directed to GA (category 'GA'), or tickets reported by GA user themselves
-    if (this.hasLegacyCapability(user, 'ga')) {
-      return ticket.category === 'GA' || isReporter;
-    }
-
-    // 2b. Employee baseline and other non-operational profiles see only
-    // their own submissions in file-store compatibility mode. Supply Chain
-    // and PIBC are organizational units/locations, never implicit queue roles.
-
-    // 3. All other users (Karyawan, Humas, Sekretaris Direksi, Auditor, etc.):
-    // ONLY see tickets where they are the reporter
-    return isReporter;
-  }
-
-  static canManageTicket(ticket: Ticket, user?: UserProfile | null): boolean {
-    if (!user || !ticket) return false;
-    if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
-      return ['tickets.update', 'tickets.assign', 'tickets.close'].some(key => this.hasEffectivePermission(user, key));
-    }
-    if (this.hasLegacyCapability(user, 'it')) return true;
-    if (this.hasLegacyCapability(user, 'ga') && ticket.category === 'GA') return true;
     return false;
   }
 

@@ -1,4 +1,4 @@
-import { Asset, Loan, Ticket, Vendor, KnowledgeArticle, UserProfile, AuditLog, MaintenanceSchedule } from '../types';
+import { Asset, Loan, Vendor, KnowledgeArticle, UserProfile, AuditLog, MaintenanceSchedule, Ticket } from '../types';
 
 export const INITIAL_USERS: UserProfile[] = [
   {

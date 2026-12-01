@@ -1,4 +1,4 @@
-import type { Asset, Loan, Ticket, UserProfile, UserRole } from '../types';
+import type { Asset, Loan, UserProfile, UserRole, Ticket } from '../types';
 
 /**
  * Presentation scope for operational dashboards.

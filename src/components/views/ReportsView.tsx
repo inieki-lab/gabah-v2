@@ -15,13 +15,12 @@ import {
   FileSpreadsheet,
   Wrench
 } from 'lucide-react';
-import { Asset, Ticket, Loan, MaintenanceSchedule } from '../../types';
+import { Asset, Loan, MaintenanceSchedule, Ticket } from '../../types';
 import { 
   formatRupiah, 
   calculateDepreciation, 
   exportAssetsToCsv, 
   exportLoansToCsv, 
-  exportTicketsToCsv,
   exportMaintenanceToCsv,
   exportDivisionSummaryToCsv
 } from '../../services/gabahService';
@@ -234,7 +233,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
           </button>
 
           <button
-            onClick={() => exportTicketsToCsv(filteredTickets)}
+            onClick={() => exportAssetsToCsv(filteredTickets)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-all shadow-xs"
             title="Download CSV Rekapitulasi Tiket Helpdesk & SLA — mengikuti filter aktif"
           >

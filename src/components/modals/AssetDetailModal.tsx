@@ -25,7 +25,7 @@ import {
   Scale,
   Info
 } from 'lucide-react';
-import { Asset, UserProfile, Loan, Ticket, AssetMovement } from '../../types';
+import { Asset, UserProfile, Loan, AssetMovement, Ticket } from '../../types';
 import { formatRupiah, formatDate, formatDateTime, calculateDepreciation, GabahService } from '../../services/gabahService';
 
 interface AssetDetailModalProps {

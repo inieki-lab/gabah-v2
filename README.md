@@ -1,6 +1,6 @@
 # GABAH — General Asset & Business Administration Hub
 
-> **GABAH** (*General Asset & Business Administration Hub*) — Aplikasi internal terpadu untuk administrasi aset, operasional peminjaman, helpdesk IT, pemeliharaan, dan manajemen bisnis pendukung.
+> **GABAH** (*General Asset & Business Administration Hub*) — Aplikasi internal terpadu untuk administrasi aset, operasional peminjaman, pemeliharaan, dan manajemen bisnis pendukung.
 
 ---
 
@@ -36,10 +36,9 @@
 4. **Master organisasi dan lokasi** — HO, PIBC, RPC/SC, Pangsub, Kantor Perawatan.
 5. **Manajemen aset** — register, ownership, location, mutation, category, stock opname, history.
 6. **Peminjaman dan pengembalian** — availability validation, approval workflow, BAST.
-7. **Helpdesk / IT ticketing** — ticket lifecycle, status, priority, assignment, notification (IT direct to IT Support).
-8. **Notifikasi** — cron-based attention sweep, emails, telegram.
-9. **Audit trail** — immutable audit log.
-10. **Administration Control Panel** — admin dashboard for superadmin/IT Support.
+7. **Notifikasi** — cron-based attention sweep, emails, telegram.
+8. **Audit trail** — immutable audit log.
+9. **Administration Control Panel** — admin dashboard for superadmin/IT Support.
 
 ### B. Modules per assignment and configuration
 
@@ -236,7 +235,7 @@ Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing producti
 
 - `server.ts` is the **current runtime entry point**.
 - The backend is being migrated to a layered modular monolith, but until the migration is complete, `server.ts` remains authoritative.
-- Modules (RBAC, asset, loan, ticketing, etc.) are implemented as services/coordinators.
+- Modules (RBAC, asset, loan, etc.) are implemented as services/coordinators.
 
 ---
 
