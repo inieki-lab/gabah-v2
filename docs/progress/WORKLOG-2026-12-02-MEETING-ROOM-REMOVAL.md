@@ -4,7 +4,7 @@
 **Repository:** `inieki-lab/gabah-v2`  
 **Branch:** `fix/remove-meeting-room-module-20261202`  
 **Base:** `docs/v2-current-status-20261202`  
-**Status:** Product scope and active UI/API paths corrected on this branch. Static source review completed for the files listed below. Build, lint, automated tests, migration tests, and browser UAT have not yet been run; this branch is not declared green.
+**Status:** Product scope and active UI/API paths corrected on this branch. Draft PR #41 is open against `docs/v2-current-status-20261202`. GitHub reports the PR mergeable, but no CI workflow runs are attached to the latest head. Build, lint, automated tests, migration tests, and browser UAT have not yet been run; this branch is not declared green.
 
 ## Owner decisions enforced
 
@@ -18,15 +18,15 @@
 
 - Product docs: corrected README, PROJECT-CONTEXT, V2 PRD, roadmap/acceptance, and source conflict register to make meeting-room booking an explicit non-goal.
 - Navigation: removed meeting-room menu from default navigation and hard-denied the legacy tab even for wildcard permission. The internal tab key remains as a fail-closed compatibility sentinel until all historical references are audited.
-- Dashboard: rebuilt employee dashboard sections from the base source to remove photo documentation queue and room cards; removed room reservation props, calculations, and copy.
+- Dashboard: rebuilt employee dashboard sections from the base source to remove photo documentation queue and room cards; removed room reservation props, calculations, and copy. Confirmed no meeting-room or reservation references remain in `DashboardView.tsx`.
 - App shell: removed room reservation state, refresh/reset handling, header/sidebar props, and dashboard props.
-- Header: removed room reservation notification queues and navigation actions; notifications now count pending asset loans only.
+- Header: removed room reservation notification queues and navigation actions; notifications now count pending asset loans only. Removed the obsolete room-only icon and permission dependencies.
 - Sidebar: removed room-specific capability calculations and props.
 - API client: removed meeting-room, reservation, meeting-type, and facility methods/imports.
 - Backend: removed legacy room route handlers and room module path classification. An explicit 404 guard remains ahead of legacy paths so retired URLs cannot become available accidentally.
 - User deletion flow: removed automatic cancellation of room reservations.
 - Package scripts: removed the obsolete meeting-room test script.
-- README and API comments: removed obsolete Helpdesk/service-desk terminology.
+- README and API comments: removed obsolete Helpdesk/service-desk terminology; confirmed README no longer contains the old term.
 - No historical SQL migration or existing room data was deleted or migrated.
 
 ## Remaining dormant legacy structures
@@ -47,3 +47,10 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Confirmed package.json parses after removal of the retired script.
 - Not run: npm ci, build, lint, unit/integration tests, Docker, migration upgrade tests, API smoke tests, browser UAT.
 - Do not merge until CI and local/runtime acceptance are green.
+
+## Review handoff
+
+- Draft PR: https://github.com/inieki-lab/gabah-v2/pull/41
+- Latest reviewed head at worklog update: `403c326b4efacfe24c87033fe70bfef26dc434c1`.
+- PR base: `docs/v2-current-status-20261202` at `0de23e7a1941f2622e3c490d2bfc57f010615327`.
+- PR is intentionally draft and is not merged to `main`.
