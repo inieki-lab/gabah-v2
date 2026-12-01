@@ -127,3 +127,10 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Reworked scripts/contract-owner-filter-verify.mjs to assert permission-only UI gates, generic read-only precedence, explicit contract permissions/scopes, and absence of legacy IT/GA role fallbacks.
 - This is an application authorization change, not merely a test relaxation. It aligns the contract domain with the approved dynamic-role model.
 - Follow-up exact-head CI after commit `3faa7c6` and verifier commit `0335d56` is pending; the latest docs-only commit is `8c7df9d`.
+
+
+### Contract regression fixture correction — 1 December 2026
+- CI after the contract authorization change reached the contract creation/relations test. The test used an IT file-store fixture to exercise validation paths; this now correctly fails closed before validation because it has no explicit contracts.create permission.
+- Updated the isolated fixture to use the designated Superadmin for validation/numbering scenarios and added explicit negative assertions that an IT employee without contracts.create cannot create or manage contracts in file-store mode.
+- The contract owner-scope source verifier was also aligned with the explicit PostgreSQL-required fail-closed condition.
+- Exact-head CI after commits `e770311` and `73b9a6c` is pending.
