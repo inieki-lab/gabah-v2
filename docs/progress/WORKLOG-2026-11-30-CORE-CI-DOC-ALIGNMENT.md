@@ -251,3 +251,12 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - The first V2 no-ticket assertion matched the substring `sla` inside CSS class/text tokens such as `slate`, rather than an actual ticket SLA reference.
 - Tightened the verifier to use word boundaries for `ticket`, `SLA`, and `resolvedTickets`; the V2 report implementation remains unchanged.
 - This is a verifier-only correction. Exact-head CI rerun pending.
+
+
+## IT/GA asset owner scope fixture correction — 1 December 2026
+
+- CI run #431 passed the no-ticket report KPI verifier and reached Organization model regression; the sole failing case was IT moving an IT-owned asset to the PIBC physical location, denied because the isolated file-store IT persona carried a loans-only scope snapshot.
+- Runtime permission and owner checks behaved fail-closed. The UAT seed personas were incomplete relative to the approved owner-domain model.
+- Added explicit `assets:division=IT` and `assets:division=GA` scope snapshots to the canonical IT/GA test users, matching the existing PostgreSQL owner-scope migration (022/029). Location remains independent of owner division.
+- This does not grant GA write access to IT assets; GA's asset scope remains GA, while its separate IT workstation permission is read-only.
+- Exact-head CI rerun pending.
