@@ -119,3 +119,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Obtain a complete green exact-head CI run on production-seed PR #27; resolve dirty base/conflicts before considering integration.
 - Re-run fresh PostgreSQL and upgrade migrations, then browser UAT for Superadmin, ordinary employee, IT, GA, Auditor/read-only, and custom permission bundles.
 - Keep PR #4 and PR #27 open until these gates pass. Do not merge a failing/unstable head.
+
+
+### Contract authorization hardening — 1 December 2026
+- Latest CI surfaced a genuine Dynamic RBAC gap in the contract domain: file-store mode still inferred create/manage/edit/read scope from fixed IT/GA role labels and employee division.
+- Removed the legacy IT/GA capability and division fallback helpers from server/contracts.ts. Non-Superadmin contract reads (except the explicit PIC self-record relationship), create/manage/edit and document upload now fail closed when PostgreSQL Dynamic RBAC is unavailable; PostgreSQL mode requires the relevant contracts.* permission and owner scope.
+- Reworked scripts/contract-owner-filter-verify.mjs to assert permission-only UI gates, generic read-only precedence, explicit contract permissions/scopes, and absence of legacy IT/GA role fallbacks.
+- This is an application authorization change, not merely a test relaxation. It aligns the contract domain with the approved dynamic-role model.
+- Follow-up exact-head CI after commit `3faa7c6` and verifier commit `0335d56` is pending; the latest docs-only commit is `8c7df9d`.
