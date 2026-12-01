@@ -648,6 +648,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     job_level_code: 'STAF',
     office_location_id: 'OFF-RPC',
     phone: '081200000001',
+    avatar: '',
     is_active: true,
   },
   {
