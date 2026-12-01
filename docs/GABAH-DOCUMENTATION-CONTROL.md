@@ -83,6 +83,7 @@ These are owner-provided project constraints, recorded in detail in `docs/PROJEC
 - Job level (Direksi/Kadiv/Kadep/Kasi/Staf), organizational unit, application role, permissions, data scope, asset owner and physical location are separate dimensions.
 - Superadmin has full administration authority. Other access must be permission- and scope-driven on the server, not inferred from labels or hidden UI controls.
 - Each employee authenticates as their own account. Do not add role simulation, account impersonation, or a Superadmin test-account switcher; Superadmin manages user records and Dynamic RBAC assignments through Administration.
+- Static UAT personas are limited to Admin GABAH/Superadmin, IT, GA/staf GA, and an ordinary Karyawan with an assigned PC. Other test personas must be temporary test fixtures, not canonical seeded accounts; production must not seed synthetic users or operational demo records.
 - PIBC maintenance includes ME (Mechanical/Electrical/Perawatan). GABAH V2 excludes IT Helpdesk, tickets, ticket queues, ticket intake, and ticket SLAs. Maintenance remains a separate asset-maintenance domain; do not infer a helpdesk workflow from legacy code.
 - Do not finalize or invent corporate asset-number formats until the company standard is confirmed. Existing numbering implementation and historical records must be preserved pending an approved decision.
 - Preserve existing data and workflows. No destructive migration, bulk reclassification, reset, or merge without explicit approval and a verified rollback plan.
