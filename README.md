@@ -44,7 +44,7 @@
 
 1. **Pemeliharaan aset** — maintenance schedule, work order, service history.
 2. **Akses lintas owner** — GA dapat diberi akses baca terbatas ke kategori aset IT tertentu; hak baca tidak memberikan hak mutasi atau pengelolaan aset IT.
-3. **ME / Perawatan** — pengelolaan pemeliharaan aset sesuai penugasan dan lokasi; ini bukan helpdesk atau antrean tiket.
+3. **ME / Perawatan** — pengelolaan jadwal, work order, dan riwayat servis aset sesuai penugasan dan lokasi.
 4. **Administrasi vendor & kontrak** — vendor management dan contract lifecycle.
 
 ### C. Pengembangan mendatang (scope forthcoming)
