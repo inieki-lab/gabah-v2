@@ -31,3 +31,10 @@
 - Removed the Superadmin test-account switcher from the profile menu and removed the corresponding App handler, API client method and backend endpoint.
 - The profile menu now shows only the signed-in user's own profile and password-change action. User administration remains available through Administration; users authenticate as themselves.
 - Added primary-role regression assertions so the account switcher/impersonation endpoint cannot silently return.
+
+
+## UAT persona roster implementation boundary — 1 December 2026
+
+- Recorded the owner-approved minimal static UAT roster in V2 decision V2-012: Admin GABAH/Superadmin, IT, GA/staf GA, and one ordinary Karyawan with an assigned PC.
+- Current CI fixtures still depend on additional legacy personas (notably Auditor and PIBC) for org-model and read-only regression scenarios. They must be converted to temporary test fixtures or reused through controlled temporary Dynamic RBAC grants before removing those canonical seed accounts.
+- Decision is approved; implementation is explicitly marked pending fixture refactor. No canonical users or persisted accounts were deleted in this documentation change.
