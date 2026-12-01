@@ -49,10 +49,9 @@
 
 ### C. Pengembangan mendatang (scope forthcoming)
 
-1. Booking kendaraan.
-
-3. Agent inventaris endpoint Windows/Linux.
-4. Integrasi sistem eksternal lainnya.
+1. Booking kendaraan (aplikasi terpisah; bukan modul GABAH).
+2. Agent inventaris endpoint Windows/Linux.
+3. Integrasi sistem eksternal lainnya.
 
 > **Meeting-room boundary**: meeting-room booking remains a separate application and is not part of GABAH V2. Do not add its menus, modules, APIs, permissions, notifications, dashboards, or reservation workflows to GABAH.
 
@@ -62,9 +61,9 @@
 
 Role bersifat **dinamis**, bukan statis hard-coded.
 
-- **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
-- `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
-- Role operasional dibuat sesuai kebutuhan administrator dan tidak dibatasi katalog tetap (misalnya fungsi pengelolaan aset, keuangan, audit, atau pemeliharaan).
+- **Tidak ada katalog role atau profil operasional yang dikunci di kode.** Administrator mengelola role dinamis sesuai kebutuhan organisasi.
+- `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan jabatan atau profil pegawai.
+- Setiap akun dapat menerima satu atau beberapa role dinamis; jabatan, unit, dan lokasi tidak otomatis memberikan permission.
 - Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
 - GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
