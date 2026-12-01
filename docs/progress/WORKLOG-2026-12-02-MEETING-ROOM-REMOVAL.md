@@ -19,6 +19,7 @@
 - Product docs: corrected README, PROJECT-CONTEXT, V2 PRD, roadmap/acceptance, and source conflict register to make meeting-room booking an explicit non-goal.
 - Navigation: removed meeting-room menu from default navigation and hard-denied the legacy tab even for wildcard permission. The internal tab key remains as a fail-closed compatibility sentinel until all historical references are audited.
 - Dashboard: rebuilt employee dashboard sections from the base source to remove photo documentation queue and room cards; removed room reservation props, calculations, and copy. Confirmed no meeting-room or reservation references remain in `DashboardView.tsx`.
+- Domain layer: removed all meeting-room domain methods and rollback snapshot helpers from `server/services.ts`; removed frontend room helpers from `gabahService.ts` and room-only contracts from `src/types.ts`. Historical DB storage definitions remain untouched.
 - App shell: removed room reservation state, refresh/reset handling, header/sidebar props, and dashboard props.
 - Header: removed room reservation notification queues and navigation actions; notifications now count pending asset loans only. Removed the obsolete room-only icon and permission dependencies.
 - Sidebar: removed room-specific capability calculations and props.
@@ -35,7 +36,7 @@
 
 The following are intentionally not deleted in this pass because their use in legacy persistence and historical migrations needs a dependency/migration audit first:
 
-- Legacy room-reservation types and state shape in shared domain storage, plus dormant domain-service methods in `server/services.ts`.
+- Legacy room-reservation persistence shape and server-side record types in `server/db.ts`, plus historical SQL migrations. They remain only to preserve/recognize historical data; no room domain service methods, UI types, helpers, or API client methods remain.
 - Historical room-related SQL migrations and any old fixture/test files not wired into the active runtime.
 - The internal `meeting_rooms` tab sentinel, which is hard-denied and absent from default navigation.
 
@@ -50,7 +51,7 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Confirmed package.json parses after removal of the retired script.
 - `npm ci`: passed in GitHub Actions.
 - Production dependency vulnerability gate: passed after upgrading `ws` to 8.23.0.
-- Typecheck (lint): an earlier CI run failed because the API cleanup accidentally removed Dynamic RBAC client methods; those methods have since been restored. Awaiting the latest corrected-head CI result.
+- Typecheck (lint): earlier CI runs exposed missing non-room API client methods because the first cleanup cut too far into `gabahApi.ts`. The file was rebuilt from the branch base with only room API methods removed; maintenance, vendor, knowledge, audit, and Dynamic RBAC client methods are preserved. Latest CI after the full domain cleanup is still pending.
 - Not yet verified on the corrected head: typecheck, full build, unit/integration tests, Docker runtime smoke, migration upgrade tests, API smoke tests, browser UAT.
 - Do not merge until CI and local/runtime acceptance are green.
 
@@ -65,3 +66,5 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 
 - Earlier failing CI run: https://github.com/inieki-lab/gabah-v2/actions/runs/46761427708 — dependency audit passed; typecheck found missing Dynamic RBAC client methods. Those methods were restored in commit `734ea5bd1b4f7263625cdcbe43f6543ec1153ceb`.
 - Latest corrected-head run is queued/in progress; check PR #41 before considering this work green.
+
+- The latest source cleanup also removes the server room-domain service methods and frontend room types/helpers. The next CI run must validate this final removal plus the negative-scope test.
