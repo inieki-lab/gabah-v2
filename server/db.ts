@@ -622,13 +622,13 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
   {
     id: 'USR-SC',
-    name: 'Agus Pratama',
-    email: 'sc.warehouse@foodstation.co.id',
+    name: 'Karyawan UAT',
+    email: 'karyawan@foodstation.co.id',
     role: 'Karyawan',
     permission_keys: ['notifications.read'],
-    role_label: 'Karyawan — Lokasi RPC',
-    division: 'SC',
-    department: 'Pergudangan Beras Induk & Distribusi',
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     job_level_code: 'STAF',
     office_location_id: 'OFF-RPC',
     phone: '081288776655',
@@ -641,9 +641,9 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'pibc.admin@foodstation.co.id',
     role: 'Karyawan',
     permission_keys: ['notifications.read'],
-    role_label: 'Karyawan — Lokasi PIBC',
-    division: 'PIBC',
-    department: 'Pengelolaan Kios & Los Pasar Induk',
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     job_level_code: 'STAF',
     office_location_id: 'OFF-PIBC',
     phone: '081211223344',
@@ -656,9 +656,10 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'hendra.w@foodstation.co.id',
     role: 'Karyawan',
     permission_keys: ['notifications.read', 'assets.read', 'loans.read', 'loans.create', 'loans.return', 'maintenances.read'],
-    role_label: 'Karyawan / Staf Komersial',
-    division: 'SC',
-    department: 'Divisi Perdagangan & Komersial',
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
+    office_location_id: 'OFF-HO',
     phone: '081299887766',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     is_active: true,
@@ -692,8 +693,24 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
 ];
 
+const CORE_DEMO_USER_IDS = new Set(['USR-01', 'USR-02', 'USR-03', 'USR-SC']);
+
+/**
+ * Development/UAT seed catalogue is intentionally minimal: one administrator,
+ * IT, GA, and one ordinary employee with an assigned PC. Full persona fixtures
+ * are available only in explicit test mode for automated integration tests.
+ * Production seeds only the bootstrap administrator.
+ */
+export function getCanonicalUsersForCurrentMode() {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  if (appMode === 'test') return CANONICAL_USERS;
+  if (appMode === 'production') return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+  return CANONICAL_USERS.filter(user => CORE_DEMO_USER_IDS.has(user.id));
+}
+
 export function seedInitialData() {
-  const defaultUsers = CANONICAL_USERS;
+  const defaultUsers = getCanonicalUsersForCurrentMode();
   // SECURITY (CR-02): seed users are created WITHOUT password material.
   // Passwords are provisioned from environment secrets in
   // persistence.provisionCanonicalUserPasswords() before authentication is served.
@@ -831,8 +848,9 @@ export function seedInitialData() {
       assigned_to: {
         id: 'USR-SC',
         name: 'Agus Pratama',
-        email: 'sc.warehouse@foodstation.co.id',
-        department: 'Pergudangan Beras Induk & Distribusi',
+        email: 'karyawan@foodstation.co.id',
+        name: 'Karyawan UAT',
+        department: 'Pegawai Operasional',
         assigned_date: '2026-01-25',
       },
       created_at: '2024-04-18T08:00:00Z',
