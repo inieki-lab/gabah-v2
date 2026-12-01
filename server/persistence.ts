@@ -3,7 +3,7 @@ import { Pool, PoolClient } from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { db, seedInitialData, CANONICAL_USERS, DEFAULT_ASSET_LOCATIONS, getCanonicalUsersForCurrentMode } from './db';
+import { db, seedInitialData, CANONICAL_USERS, DEFAULT_ASSET_LOCATIONS, getCanonicalUsersForCurrentMode, reconcileSeedReferencesWithCurrentUsers } from './db';
 import { hashPassword } from './crypto';
 import { AssetNumberingEngine } from './numbering';
 import { normalizeAssetManagingUnits } from './managing-unit';
@@ -15,6 +15,12 @@ export function isDemoSeedMode(): boolean {
   const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
   const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
   return ['development', 'test', 'uat'].includes(appMode);
+}
+
+function isMinimalDemoSeedMode(): boolean {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  return ['development', 'uat'].includes(appMode);
 }
 
 function canonicalUsersForCurrentMode() {
@@ -194,7 +200,16 @@ function saveStateToFile(payload: any): void {
 }
 
 function hydrateDbFromState(state: any): void {
-  const existingUsers: any[] = Array.isArray(state.users) ? state.users : [];
+  const storedUsers: any[] = Array.isArray(state.users) ? state.users : [];
+  const allowedCanonicalIds = new Set(canonicalUsersForCurrentMode().map(user => user.id));
+  const existingUsers = isMinimalDemoSeedMode()
+    ? storedUsers.filter(user => {
+      const canonical = CANONICAL_USERS.find(seed =>
+        seed.id === user.id || (user.email && seed.email.toLowerCase() === String(user.email).toLowerCase()),
+      );
+      return !canonical || allowedCanonicalIds.has(canonical.id);
+    })
+    : storedUsers;
   const mergedUsers: any[] = [...existingUsers];
 
   // Canonical synthetic personas are materialized only in development/test/UAT.
@@ -210,8 +225,15 @@ function hydrateDbFromState(state: any): void {
     } else {
       // Sync canonical role and label if needed
       const existingUser = mergedUsers[foundIndex];
+      existingUser.name = cu.name;
+      existingUser.email = cu.email;
       existingUser.role = cu.role;
       existingUser.role_label = cu.role_label || existingUser.role_label;
+      existingUser.division = cu.division;
+      existingUser.department = cu.department;
+      existingUser.office_location_id = cu.office_location_id ?? null;
+      existingUser.job_level_code = cu.job_level_code ?? null;
+      existingUser.unit_id = cu.unit_id ?? null;
       // Older persisted snapshots predate the role_keys mirror. Restore only
       // the canonical seed grants when the field is absent/malformed; an
       // explicit empty array remains an intentional revocation and is kept.
@@ -358,6 +380,7 @@ function hydrateDbFromState(state: any): void {
   if (Array.isArray(state.meetingTypes) && state.meetingTypes.length > 0) db.meetingTypes = state.meetingTypes;
   if (Array.isArray(state.meetingFacilities) && state.meetingFacilities.length > 0) db.meetingFacilities = state.meetingFacilities;
   if (Array.isArray(state.contracts) && state.contracts.length > 0) db.contracts = state.contracts;
+  if (isMinimalDemoSeedMode()) reconcileSeedReferencesWithCurrentUsers();
   if (Array.isArray(state.contractNotificationLogs) && state.contractNotificationLogs.length > 0) db.contractNotificationLogs = state.contractNotificationLogs;
   // Maintenance schedules, vendor directory, and knowledge base are
   // server-authoritative collections — never silently reset on boot.
