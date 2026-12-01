@@ -22,3 +22,9 @@
 ## Commits
 - `54d6bf2f2416783aee580466994abe42ea3dff25` — persistence fix
 - `39cca7b542e95e3246de6b672ee1d3f98c4af4d2` — regression assertion
+
+
+## Shared identity-security cleanup — 1 December 2026
+
+- Removed the Superadmin test-account impersonation/switch-role UI, client method and backend endpoint. This keeps account administration separate from user identity/session switching.
+- Superadmin retains user and Dynamic RBAC administration; each employee authenticates as their own account.
