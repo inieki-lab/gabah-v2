@@ -5,7 +5,7 @@ import { parseTrustedProxyConfig } from './server/trustedProxy';
 import multer from 'multer';
 import fs from 'node:fs/promises';
 import path from 'path';
-import { db, seedInitialData, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
+import { db, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
 import { CANONICAL_TAXONOMY, FIXED_ASSET_MAIN_TYPES, isFixedAssetMainType, isGabahCategoryType, isOwnerDivision, normalizeCategoryMaster, resolveTaxonomyByHumanName } from './server/taxonomy';
 import { AssetNumberingEngine } from './server/numbering';
 import { GabahDomainService, assetVisibleUnderDynamicScopes, canMutateAssetOwner, filterMaintenanceSchedulesByDynamicScopes, isNonLoanableInfrastructureAsset } from './server/services';
@@ -34,9 +34,6 @@ import {
   sanitizeUser,
   validateRateLimitSecretConfiguration,
 } from './server/auth';
-
-// Initialize seed data
-seedInitialData();
 
 async function startServer() {
   // Fail before opening listeners or initializing production services if the
