@@ -13,10 +13,8 @@ const approveLoan = source.indexOf('static canApproveLoan(');
 assert.ok(source.slice(approveLoan, approveLoan + 220).includes("this.hasEffectivePermission(user, 'loans.approve')"), 'Loan approval uses the effective permission helper');
 const effectivePermission = source.indexOf('static hasEffectivePermission(');
 assert.ok(source.slice(effectivePermission, effectivePermission + 260).includes('if (this.isReadOnly(user)) return false;'), 'Explicit read-only policy denies writes for any Dynamic RBAC role');
-assert.match(header, /isSuperadmin \? \(/, 'Account directory must only render for Superadmin');
-assert.match(header, /Direktori akun hanya dapat diakses Superadmin/, 'Non-Superadmin receives a privacy-safe account menu state');
-assert.match(header, /\{\(allUsers \|\| \[\]\)\.map\(user =>/, 'Registered account list remains available inside the Superadmin-only branch');
-console.log('PASS: Superadmin and wildcard permissions are consistent; account directory is hidden from non-Superadmin users.');
+assert.doesNotMatch(header, /Akun Terdaftar|Pilih akun pengujian|allUsers|onSelectUser/, 'Profile menu must not expose account impersonation or test-account switching');
+console.log('PASS: Superadmin and wildcard permissions are consistent; profile menu does not impersonate accounts.');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 assert.match(app, /useRef/);
 assert.match(app, /const dataRefreshGeneration = useRef\(0\)/);
@@ -25,7 +23,7 @@ assert.match(app, /generation !== dataRefreshGeneration\.current/);
 assert.match(app, /if \(generation === dataRefreshGeneration\.current\) setIsLoading\(false\)/);
 assert.match(app, /gabahApi\.getUsers\(\)\.catch\(\(\) => \[\]\)/);
 assert.match(app, /const \[allUsers, setAllUsers\] = useState<UserProfile\[]>\(\[\]\)/);
-assert.match(app, /dataRefreshGeneration\.current \+= 1;\s*clearRoleScopedData\(\);\s*setCurrentUser\(targetUser\)/);
+assert.doesNotMatch(app, /handleSelectUser|setCurrentUser\(targetUser\)|onSelectUser/, 'Identity switching is not a supported UI workflow');
 assert.match(app, /onLoginSuccess=\{\(u\) => \{\s*dataRefreshGeneration\.current \+= 1;\s*clearRoleScopedData\(\);\s*setCurrentUser\(u\)/);
 assert.match(app, /if \(me\) \{\s*dataRefreshGeneration\.current \+= 1;\s*clearRoleScopedData\(\);\s*setCurrentUser\(me\)/);
 assert.ok(app.includes('setActiveModuleKeys(null)'));
@@ -37,4 +35,4 @@ for (const state of ['setAssets([])', 'setLoans([])', 'setAuditLogs([])', 'setAl
 for (const transient of ["setSelectedAssetForDetail(null)","setSelectedAssetForEdit(null)","setSelectedAssetForQr(null)","setSelectedLoanForBast(null)","setIsCreateAssetModalOpen(false)","setIsCreateLoanModalOpen(false)","setIsCreateContractModalOpen(false)","setIsChangePasswordOpen(false)","setIsAssetImportOpen(false)","setIsScannerModalOpen(false)","setIsGlobalSearchOpen(false)","setIsAdministrationModalOpen(false)"]) {
   assert.ok(app.includes(transient), `Identity reset must clear transient state ${transient}`);
 }
-console.log('PASS: role switch, login, and logout clear role-scoped data and invalidate stale in-flight refreshes.');
+console.log('PASS: login and logout clear role-scoped data and invalidate stale in-flight refreshes; no role-switch flow remains.');
