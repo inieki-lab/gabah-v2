@@ -41,6 +41,10 @@ export function filterDashboardTickets(items: Ticket[], role: UserRole): Ticket[
       return items.filter(item => item.category === 'IT');
     case 'GA':
       return items.filter(item => item.category === 'GA');
+    case 'SC':
+      return items.filter(item => item.category === 'SC');
+    case 'PIBC':
+      return items.filter(item => item.category === 'PIBC');
     default:
       return [];
   }

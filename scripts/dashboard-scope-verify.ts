@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import type { Asset, Loan, UserProfile } from '../src/types';
-import { filterDashboardAssets, filterDashboardLoans, filterPersonalLoans, filterPersonalAssets, filterMaintenanceForRole, filterContractsForRole } from '../src/dashboard/roleDashboardScope';
+import { filterDashboardAssets, filterDashboardLoans, filterPersonalLoans, filterPersonalAssets, filterMaintenanceForRole, filterContractsForRole, filterDashboardTickets } from '../src/dashboard/roleDashboardScope';
 import { isExactIdentityNameMatch } from '../src/utils/identityMatching';
 
 const asset = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 'License' | 'General') =>
@@ -9,7 +9,7 @@ const asset = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 
 const loan = (id: string, owner_division: string, category_type: 'IT' | 'GA' | 'License' | 'General') =>
   ({ id, owner_division, category_type } as Loan);
 const ticket = (id: string, category: string) =>
-  ({ id, category });
+  ({ id, ticket_number: 'TKT-' + id, category, title: id, description: 'Test', priority: 'medium', status: 'open', reporter_id: 'USR-001', reporter_name: 'Test User', reporter_department: 'IT', sla_hours: 24, created_at: '2026-01-01T00:00:00Z' }) as any;
 
 const assets = [
   asset('it-device', 'IT', 'IT'),
@@ -44,12 +44,12 @@ assert.deepEqual(filterDashboardLoans(loans, 'Supply Chain').map(x => x.id), [])
 assert.deepEqual(filterDashboardLoans(loans, 'PIBC').map(x => x.id), []);
 assert.equal(filterDashboardLoans(loans, 'Auditor').length, loans.length);
 
-assert.deepEqual([], ['it-ticket']);
-assert.equal(0, tickets.length);
-assert.equal(0, tickets.length);
-assert.equal(0, 1, 'preserve GA reporter-visible ticket');
-assert.equal(0, 0, 'branch location does not grant category-wide ticket visibility');
-assert.equal(0, 0, 'branch location does not grant category-wide ticket visibility');
+assert.deepEqual(filterDashboardTickets(tickets, 'IT').map(x => x.id), ['it-ticket']);
+assert.deepEqual(filterDashboardTickets(tickets, 'GA').map(x => x.id), ['ga-ticket'], 'GA role sees GA-category tickets only');
+assert.equal(filterDashboardTickets(tickets, 'Auditor').length, tickets.length, 'Auditor sees all tickets');
+assert.deepEqual(filterDashboardTickets(tickets, 'SC').map(x => x.id), ['sc-ticket'], 'SC role sees SC-category tickets only');
+assert.deepEqual(filterDashboardTickets(tickets, 'PIBC').map(x => x.id), ['pibc-ticket'], 'PIBC role sees PIBC-category tickets only');
+assert.equal(filterDashboardTickets(tickets, 'Karyawan').length, 0, 'Karyawan role does not grant category-wide ticket visibility');
 
 assert.equal(isExactIdentityNameMatch('Budi Santoso', 'budi santoso'), true);
 assert.equal(isExactIdentityNameMatch('Budi', 'Budi Santoso'), false);
