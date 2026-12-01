@@ -4,7 +4,7 @@
 **Sistem:** GABAH (*General Asset, Business & Automated Helpdesk*)  
 **Organisasi:** PT Food Station Tjipinang Jaya (Perseroda)  
 **Status:** Register keputusan arsitektur. Setiap ADR wajib menyebut status (PROPOSED/ACCEPTED/IMPLEMENTED/SUPERSEDED), tanggal, bukti implementasi, dan keputusan pengganti bila ada.  
-**Terakhir Ditinjau:** 29 November 2026 (ADR-006 dan ADR-007 direkonsiliasi dengan kontrak source-observed terkini; ADR-009 tetap SUPERSEDED)  
+**Terakhir Ditinjau:** 1 Desember 2026 (ADR-009 role primer lama telah dipensiunkan; meeting-room workflow dipertegas sebagai modul opsional berbasis permission)  
 
 ---
 
