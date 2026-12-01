@@ -24,3 +24,15 @@ Keep synthetic demo users and operational demo fixtures out of production. Devel
 
 ## Data safety
 No production data was changed. Existing user/asset records are not automatically deleted by this change; cleanup of any previously seeded records requires a separate reviewed migration and backup/rollback plan.
+
+
+## Critical pre-persistence seed-order correction — 1 December 2026
+
+- A deeper review found the initial seed-boundary port was incomplete: server.ts still called seedInitialData() unconditionally before initializePersistence(), so a fresh production database could receive synthetic users before the mode guard ran.
+- Removed top-level seeding from server.ts. Demo seeding now occurs only inside initializePersistence() after persistence mode is known:
+  - PostgreSQL: seed only when database is empty and isDemoSeedMode() is true.
+  - Standalone file-store: seed only when no state file exists and isDemoSeedMode() is true.
+  - Production: ensure/provision only the Admin GABAH bootstrap identity, then persist the resulting state.
+- Strengthened production-seed verifier to assert there is no pre-persistence seed call and both persistence modes guard their seed call.
+- Commits: 2789f3b (standalone guard), 633ed70 (remove entrypoint seed), 9a02ab0 (verifier).
+- This closes the actual fresh-production synthetic-user leak path found during code review. Exact-head CI and production Docker database-count smoke remain pending.
