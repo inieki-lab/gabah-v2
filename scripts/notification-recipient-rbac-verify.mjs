@@ -5,10 +5,13 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 
 const server = fs.readFileSync('server.ts', 'utf8');
+const db = fs.readFileSync('server/db.ts', 'utf8');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
 
 assert.match(server, /const isNotificationRecipient = \(actor: ServerUser, notification: any\): boolean =>/);
+assert.ok((db.match(/permission_keys: \['notifications\.read'/g) || []).length >= 5,
+  'file-store canonical employee fixtures must explicitly include notifications.read');
 assert.match(server, /if \(notification\.recipient_user_id\) return notification\.recipient_user_id === actor\.id;/);
 assert.match(server, /const notificationRoleKey = \(label: string\): string =>/);
 assert.match(server, /hasApplicationRole\(actor, notificationRoleKey\(notification\.recipient_role\)\)/);
