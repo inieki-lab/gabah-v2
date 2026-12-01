@@ -24,7 +24,7 @@ assert.match(envExample, /^GABAH_TEST_PASSWORD=$/m,
   '.env.example must document the optional shared UAT password');
 assert.match(readme, /GABAH_APP_MODE=uat.*GABAH_TEST_PASSWORD/,
   'README must explain the explicit UAT setup');
-assert.match(database, /CORE_DEMO_USER_IDS = new Set\(\['USR-01', 'USR-02', 'USR-03', 'USR-SC'\]\)/,
+assert.match(database, /CORE_UAT_USER_IDS = new Set\(\['USR-01', 'USR-02', 'USR-03', 'USR-SC'\]\)/,
   'development/UAT seeds must contain only Admin, IT, GA and one Karyawan with a PC');
 assert.match(database, /if \(appMode === 'test'\) return CANONICAL_USERS/,
   'full persona fixtures must be available only in explicit test mode');
