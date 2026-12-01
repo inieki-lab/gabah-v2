@@ -1,0 +1,32 @@
+# Core CI Follow-up — 1 December 2026
+
+## Branch
+- `fix/core-ci-followup-20261201`
+- Base: `fix/ci-shared-rate-limit-test-mode-20261201`
+- The base includes the explicit CI-only `GABAH_APP_MODE=test` and `GABAH_TEST_PASSWORD` for the PostgreSQL shared rate-limit integration.
+
+## Findings and changes
+1. The shared rate-limit integration's production bootstrap failure was caused by missing explicit test app mode in CI. The base branch now supplies test-only credentials while preserving `NODE_ENV=production`.
+2. Production snapshot hydration still iterated over all canonical synthetic users. It now uses `canonicalUsersForCurrentMode()`, preventing demo-user reinsertion in production. Existing historical user records are not deleted.
+3. Division reference verifier was stale: it expected the old `ticketsCount` identifier while the server now preserves a compatibility-only legacy service reference as `legacyServiceReferenceCount`. Updated the verifier's language and assertions; this preserves historical-reference deletion safeguards and does not restore ticket routes/workflows.
+4. README, owner context, and documentation control now explicitly state Humas/Sekdir are ordinary users, not built-in roles/templates, and no fixed operational role catalog exists. Removed implied Admin GA role marker.
+
+## Files
+- `.github/workflows/ci.yml` (inherited from base branch)
+- `server/persistence.ts`
+- `scripts/production-seed-boundary-verify.mjs`
+- `scripts/division-reference-integrity-verify.mjs`
+- `README.md`
+- `docs/PROJECT-CONTEXT.md`
+- `docs/GABAH-DOCUMENTATION-CONTROL.md`
+- This worklog
+
+## Verification
+- Root causes were checked against exact GitHub Actions job logs.
+- Existing no-ticketing boundary intentionally preserves legacy ticket records as compatibility data and rejects ticket routes/UI. The division guard only protects historical references; it does not expose a ticket workflow.
+- Exact-head CI pending; do not claim green or production readiness until the new head completes all checks.
+
+## Safety
+- No production database was accessed or changed.
+- No existing records were deleted.
+- No direct main-branch changes.
