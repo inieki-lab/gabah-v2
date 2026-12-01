@@ -11,6 +11,8 @@ export interface ServerUser {
   role_keys?: string[];
   /** Explicit permission snapshot used only by file-store/test fixtures; production resolves permissions from PostgreSQL RBAC. */
   permission_keys?: string[];
+  /** Explicit owner/data-scope snapshot for isolated file-store tests only; PostgreSQL RBAC remains authoritative in production. */
+  permission_scopes?: Array<{ module: string | null; type: 'all' | 'own' | 'division' | 'division_except' | 'unit' | 'location'; value: string | null }>;
   role_label?: string;
   division: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
   department: string;
@@ -595,6 +597,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     role: 'Karyawan',
     role_keys: ['ga'],
     permission_keys: ['notifications.read', 'assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.create', 'loans.approve', 'loans.reject', 'loans.handover', 'loans.return'],
+    permission_scopes: [{ module: 'loans', type: 'division', value: 'GA' }],
     role_label: 'Staff Divisi General Affairs',
     division: 'GA',
     department: 'General Affairs & Rumah Tangga',
@@ -609,6 +612,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     role: 'Karyawan',
     role_keys: ['it'],
     permission_keys: ['notifications.read', 'assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.create', 'loans.approve', 'loans.reject', 'loans.handover', 'loans.return'],
+    permission_scopes: [{ module: 'loans', type: 'division', value: 'IT' }],
     role_label: 'Staff Divisi IT Support',
     division: 'IT',
     department: 'Management Information System & TI',
