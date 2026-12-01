@@ -244,3 +244,10 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Replaced those obsolete assertions with checks that V2 reports contain no ticket/SLA references, derive KPIs from the supported records, avoid hardcoded values, and use authoritative owner_division rather than asset-number prefixes or location labels.
 - Runtime ReportsView was not changed; only the stale regression contract was corrected.
 - Exact-head CI rerun pending.
+
+
+## Report KPI verifier word-boundary correction — 1 December 2026
+
+- The first V2 no-ticket assertion matched the substring `sla` inside CSS class/text tokens such as `slate`, rather than an actual ticket SLA reference.
+- Tightened the verifier to use word boundaries for `ticket`, `SLA`, and `resolvedTickets`; the V2 report implementation remains unchanged.
+- This is a verifier-only correction. Exact-head CI rerun pending.
