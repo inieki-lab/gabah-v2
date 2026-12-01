@@ -66,7 +66,7 @@ jobs:
         run: npm run lint
 
       - name: UAT shared credential mode safety regression
-        run: npm run test:uat-credential-mode
+        run: npm run test:uat-credential-mode && npm run test:uat-seed
       - name: Production seed data boundary regression
         run: npm run test:production-seed-boundary
 

@@ -97,7 +97,8 @@
     "test:vendor-knowledge-rbac-fail-closed": "node scripts/vendor-knowledge-rbac-fail-closed-verify.mjs",
     "test:migration-version-identity": "node scripts/migration-version-identity-verify.mjs",
     "test:production-seed-boundary": "node scripts/production-seed-boundary-verify.mjs",
-    "test:no-meeting-room-scope": "node scripts/no-meeting-room-scope-verify.mjs"
+    "test:no-meeting-room-scope": "node scripts/no-meeting-room-scope-verify.mjs",
+    "test:uat-seed": "GABAH_APP_MODE=uat NODE_ENV=development tsx scripts/minimal-uat-seed-verify.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

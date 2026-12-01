@@ -28,6 +28,8 @@
 > **SECURITY:** Jangan menulis password, token, atau kredensial aktual di dokumen, log, screenshot, atau commit. Gunakan akun uji yang dibuat melalui provisioning/reset resmi pada database UAT. Email dan nama dari seed lama bukan daftar pegawai resmi dan tidak boleh dipakai sebagai dasar mapping HR atau assignment produksi.
 
 > **Penting:** Dynamic RBAC tidak memiliki daftar role bisnis tertutup. Baris di bawah adalah cakupan persona yang wajib diuji, bukan daftar role yang harus dikodekan permanen. Siapkan akun uji terpisah untuk setiap konteks dan catat ID/assignment aktual pada bukti UAT yang disanitasi.
+>
+> **Akun seed UAT default:** hanya Admin GABAH, pegawai IT, pegawai GA, dan satu Karyawan dengan PC terpasang. Baris persona lain di matriks adalah skenario konfigurasi yang dibuat/ditetapkan secara eksplisit saat UAT, bukan akun dummy yang otomatis disediakan.
 
 | Persona uji | Konfigurasi yang harus disiapkan | Fokus pengujian |
 |:---|:---|:---|
@@ -39,8 +41,6 @@
 | Karyawan RPC | Fungsi dasar karyawan dan office location RPC/SC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | Karyawan PIBC | Fungsi dasar karyawan dan office location PIBC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | ME / Perawatan | Permission maintenance yang disetujui dan scope unit terkait | Register, jadwal, dan riwayat pemeliharaan aset ME PIBC |
-| Humas capability | Akun karyawan dengan capability/permission Humas yang eksplisit | Antrean dokumentasi dan notifikasi yang memang ditugaskan |
-| Sekretariat Direksi capability | Akun karyawan dengan capability/permission sekretariat yang eksplisit | Reservasi VIP dan fungsi sekretariat sesuai grant |
 | Karyawan + grant audit read-only | Grant baca audit yang eksplisit; tidak ada grant mutasi | Baca sesuai scope; semua operasi mutasi ditolak |
 | Custom role | Role buatan Superadmin dengan permission/scope minimal | Verifikasi granularitas, persistensi, revoke, dan default-deny |
 
@@ -48,7 +48,7 @@
 
 ## 3. Skenario Pengujian UAT
 
-> **Prinsip model organisasi:** Supply Chain dan PIBC adalah unit/lokasi, bukan role aplikasi permanen. Lokasi kantor aktif saat ini: HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan. Subang tidak aktif. Owner aset berbeda dari lokasi fisik dan lokasi kerja pegawai. Pengujian akses dilakukan terhadap permission dan scope efektif di PostgreSQL.
+> **Prinsip model organisasi:** RPC dan PIBC adalah lokasi kantor, bukan role atau division aktif; `SC` hanya label legacy yang harus dipetakan ke lokasi RPC. Lokasi kantor aktif saat ini: HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan. Subang tidak aktif. Owner aset berbeda dari lokasi fisik dan lokasi kerja pegawai. Pengujian akses dilakukan terhadap permission dan scope efektif di PostgreSQL.
 
 ### Skenario 1: Autentikasi, Token Sesi & Logout
 - **Tujuan**: Memastikan sesi diterbitkan dengan aman dan dibersihkan saat logout.
@@ -69,7 +69,7 @@
   2. Login sebagai Karyawan dengan role tambahan GA. Pastikan aset owner GA terlihat lintas lokasi. Jika permission assets.read.it_workstations aktif, hanya Laptop/PC owner IT yang dapat dibaca; mutasi langsung via API harus ditolak.
   3. Login sebagai Karyawan di lokasi RPC dan PIBC. Pastikan fungsi dasar karyawan tersedia; lokasi kerja tidak otomatis membuka katalog aset unit/lokasi.
   4. Uji aset historis dengan owner SC/PIBC secara read/review sesuai grant sementara yang disahkan. Jangan menganggap RPC/SC atau PIBC sebagai owner domain baru. Aset owner ambigu tetap menunggu klasifikasi per aset; lokasi fisik tidak memberi hak mutasi.
-  5. Login sebagai Karyawan dengan role tambahan Humas dan Sekretariat Direksi. Pastikan fungsi dasar karyawan tersedia serta kapabilitas tambahan muncul hanya bila role tambahan/permission diberikan.
+  5. Login sebagai Karyawan dengan satu custom role yang dibuat Admin. Pastikan fungsi dasar karyawan tetap ada dan menu/API tambahan hanya muncul sesuai permission serta scope custom role.
   6. Login sebagai Karyawan dengan role tambahan Auditor. Pastikan data yang diberi scope audit dapat dibaca dan seluruh operasi mutasi ditolak.
   7. Uji user tanpa role, role nonaktif, dan role tanpa scope: akses harus gagal tertutup.
 - **Kriteria Lulus**: API list dan detail-by-ID mengembalikan record sesuai permission + scope; endpoint mutasi menolak akses di luar scope. Verifikasi dilakukan langsung ke API, bukan hanya menu.
@@ -139,7 +139,7 @@
 ### Skenario 5: Peminjaman Barang & Deteksi Tabrakan Jadwal (Anti-Collision)
 - **Tujuan**: Membuktikan server menolak tabrakan peminjaman aset yang sama pada tanggal tumpang tindih.
 - **Langkah Pengujian (Happy Path & Collision Test)**:
-  1. Login sebagai `Karyawan` (Hendra). Buka *Peminjaman Barang* $\to$ ajukan pinjaman mobil Toyota Avanza (`GA-KDR-2026-0001`) tanggal 1 s/d 5 Oktober 2026.
+  1. Login sebagai `Karyawan` (akun UAT dengan PC terpasang). Buka *Peminjaman Barang* $\to$ ajukan pinjaman mobil Toyota Avanza (`GA-KDR-2026-0001`) tanggal 1 s/d 5 Oktober 2026.
   2. Login sebagai Karyawan dengan role tambahan GA (Siti) $\to$ buka menu *Peminjaman* $\to$ klik *Setujui Pinjaman*. Status berubah `approved`.
   3. Login sebagai Karyawan lain (atau alih peran) $\to$ ajukan pinjaman untuk mobil Avanza yang sama pada tanggal 3 s/d 7 Oktober 2026 (periode bertabrakan).
 - **Kriteria Lulus**: Permohonan kedua ditolak oleh server dengan pesan error: `Tabrakan Jadwal: Aset sudah direservasi atau dipinjam pada rentang tanggal tersebut.`
@@ -157,26 +157,7 @@
 
 ---
 
-### Skenario 7: Reservasi Ruang Rapat VIP & Notifikasi Multi-Divisi
-- **Tujuan**: Memverifikasi alur VIP auto-approval dan notifikasi otomatis lintas divisi.
-- **Langkah Pengujian**:
-  1. Login sebagai Karyawan dengan capability tambahan Sekretaris Direksi yang telah disahkan. Buka modul *Ruang Rapat* $\to$ buat reservasi di "Ruang Rapat VIP Direksi".
-  2. Centang:
-     - Fasilitas IT: *Polycom Studio Video Conference* & *Smart TV 85" 4K*
-     - Fasilitas GA: *Sound System & Wireless Mic*
-     - Konsumsi: *VIP Buffet (15 Pax)*
-     - Dokumentasi: *Dokumentasi Foto & Video Liputan*
-  3. Submit reservasi.
-  4. **Verifikasi Status**: Reservasi otomatis berstatus `approved` tanpa menunggu persetujuan GA.
-  5. **Verifikasi Notifikasi**:
-     - Login sebagai `IT` $\to$ Cek lonceng notifikasi: Muncul *"Permintaan Fasilitas IT Ruang Rapat"*.
-     - Login sebagai `GA` $\to$ Cek lonceng: Muncul *"Kebutuhan Sarana GA"* dan *"Permintaan Konsumsi Pantry"*.
-     - Login sebagai Karyawan dengan role tambahan Humas $\to$ Cek lonceng: Muncul *"Permintaan Dokumentasi Humas: VIP Buffet & Liputan"*.
-- **Kriteria Lulus**: Keempat divisi menerima notifikasi sesuai tugas masing-masing secara akurat.
-
----
-
-### Skenario 8: Contract Management (Domain Tersendiri)
+### Skenario 7: Contract Management (Domain Tersendiri)
 1. **Create Contract** untuk owner domain yang sah — masing-masing tersimpan dengan PIC yang ditugaskan.
 2. **Dokumen kontrak**: unggah PDF/DOC/JPG yang sah, unduh kembali sebagai PIC/owner yang berwenang, dan pastikan user di luar scope menerima 404. Restart aplikasi; file harus tetap dapat diunduh. Backup database dan volume uploads harus diuji bersama.
 3. **Reminder 60/35/7 hari**: kontrak dengan end_date mendekati threshold menampilkan status WARNING/URGENT/CRITICAL beserta sisa hari; `POST /api/contracts/reminders/run` mengantre notifikasi sekali per threshold per hari.
@@ -247,7 +228,7 @@ Dijalankan fresh terhadap DB PostgreSQL test terisolasi (dibuat & di-drop otomat
 Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan berikut (commits `e2441eb`, `129a22b`, dan berikutnya), semua diverifikasi live:
 - **Fake-success dihapus**: Reset Sandi kini endpoint nyata `POST /api/users/:id/reset-password` (CSPRNG, hash PBKDF2, revokasi sesi CR-03, tampil sekali); Rekonsiliasi = audit integritas data nyata + ekspor anomali; Notification Center pakai state tersimpan tanpa tombol uji palsu.
 - **Tampilan mengikuti server**: System Health membaca `/api/health` riil (latency, persistence CR-04, scheduler CR-05); Asset Numbering menampilkan sequence live dari `/api/numbering/sequences`; Notification Center menampilkan overview CR-05 dari `/api/contracts/reminders/overview` (admin-only, live-tested 200 admin / 403 non-admin).
-- **Data lengkap**: audit log kini membawa `ip_address` (request context ALS, live-tested terisi) + search/filter/pagination; seed divisi 6 kode (SC, PIBC, IT, GA, Audit, Umum); badge dinamis; field `telegram_chat_id` + badge Nonaktif di user management.
+- **Data lengkap (catatan historis)**: audit log membawa `ip_address` + search/filter/pagination. Kode SC/PIBC pada seed lama kini hanya legacy location references dan nonaktif sebagai division; office locations disimpan terpisah.
 
 ### 4.7 Green Enterprise Theme & Asset Numbering Rule Administration (16 November 2026)
 - Periksa konsistensi tema pada Login, Dashboard, katalog aset, header, sidebar, form, tabel, dan Administration Control Panel; warna status warning/danger/info harus tetap berbeda.
@@ -262,9 +243,9 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
  
 ### 4.6 Data Contoh UAT Multi-Modul & Perbaikan Sesi (1 Oktober 2026)
 - **Seed kontrak sampel (5)**: `seedInitialData()` kini mengisi `db.contracts` dengan tanggal relatif terhadap hari seed sehingga threshold reminder selalu bermakna — CTR-2026-0001 (sisa ±5 hari → EXPIRY_7), CTR-2026-0002 (±28 hari → EXPIRY_35 + NOTICE_DATE lewat), CTR-2026-0003 (±75 hari → EXPIRY_60), CTR-2026-0004 (auto-renewal jangka panjang), CTR-2026-0005 (restricted — terverifikasi tersembunyi dari peran non-PIBC/non-owner, terlihat bagi Admin & Auditor). Live-tested di DB fresh: `GET /api/contracts` = 5 (admin), sweep boot mengantre 51 log `EXPIRY_60/35/7` dengan status jujur.
-- **Seed peminjaman ke-3**: LOAN-003 (pending_approval, peminjam USR-04) melengkapi target data historis peminjaman. Ticket records pada seed lama adalah data legacy di luar ruang lingkup GABAH V2 dan bukan skenario UAT.
+- **Seed peminjaman ke-3**: LOAN-003 hanya merupakan fixture test-mode. Pada development/UAT minimal, peminjam fixture yang tidak lagi tersedia tidak ditampilkan sebagai akun aktif dan permohonan pending-nya dibatalkan. Ticket records pada seed lama adalah data legacy di luar ruang lingkup GABAH V2 dan bukan skenario UAT.
 - **Nomor kontrak PostgreSQL**: alokasi `CTR-YYYY-NNNN` menggunakan counter database atomik bersama semua instance; startup merekonsiliasi nomor historis tanpa menurunkan reservasi. PR #261 menambahkan CI dua-instance dan restart continuation; lakukan UAT operasional pada lingkungan HTTPS/production sebelum horizontal scaling.
-- **Password uji seragam (dev/UAT saja)**: env `GABAH_TEST_PASSWORD` (diabaikan di production) me-reprovision SEMUA akun kanonikal saat boot. Live-tested: login 6 peran (admin/IT/GA/SC/PIBC/auditor) dengan password uji seragam → semua HTTP 200.
+- **Akun seed UAT minimal**: development/UAT hanya menyediakan Admin GABAH, IT, GA, dan satu Karyawan dengan PC terpasang. Persona Auditor, PIBC, dan legacy lainnya hanya tersedia pada `GABAH_APP_MODE=test` untuk integration CI; bukan akun UAT default. `GABAH_TEST_PASSWORD` hanya dipakai pada mode non-production yang eksplisit.
 - **Fix logout**: `onLogout` kini selalu membersihkan token/user/viewMode meski panggilan server gagal (best-effort), `initAuth` menangani token stale (401 → clear + kembali ke login), dan sesi di-restore menampilkan loading alih-alih crash. Logout endpoint `POST /api/auth/logout` tetap terverifikasi P0 (CR-03).
 
 ### 4.7 Blocker Pengujian Eksternal (jujur)
@@ -276,9 +257,9 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
 
 ### Skenario 2D: Isolasi Penerima Notifikasi berdasarkan Role Fungsi
 
-- **Tujuan:** Memastikan notifikasi untuk IT, GA, dan Humas hanya terlihat dan dapat ditandai dibaca oleh penerima yang tepat.
-- **Langkah:** Gunakan akun Karyawan dengan role tambahan IT, GA, dan Humas. Verifikasi notifikasi IT tidak tampil pada GA/Humas, notifikasi GA tidak tampil pada IT/Humas, dan notifikasi Humas tidak tampil pada IT/GA. Coba akses langsung `PATCH /api/notifications/:id/read` dari akun yang bukan penerima; API harus mengembalikan 404. Penerima yang benar harus dapat menandai notifikasi dibaca.
-- **Bukti otomatis:** PR #321, CI run `45641748515` (live HTTP matrix IT/GA/Humas).
+- **Tujuan:** Memastikan notifikasi untuk role dinamis IT, GA, dan custom role hanya terlihat dan dapat ditandai dibaca oleh penerima yang tepat.
+- **Langkah:** Gunakan akun Karyawan dengan role dinamis IT, GA, dan satu custom role. Verifikasi notifikasi hanya tampil pada penerima sesuai rule aktif. Coba akses langsung `PATCH /api/notifications/:id/read` dari akun yang bukan penerima; API harus mengembalikan 404. Penerima yang benar harus dapat menandai notifikasi dibaca.
+- **Bukti otomatis:** jalankan regression notification-recipient RBAC pada exact commit yang diuji; jangan gunakan bukti CI historis sebagai status UAT saat ini.
 - **Status Browser UAT:** NOT RUN.
 
 ### Skenario 7A: Maintenance Lifecycle dan Validasi Payload
@@ -323,7 +304,7 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
 | Maintenance lifecycle API regression | PASS | CI #45639035905 |
 | Notification role recipient live HTTP | PASS | CI #45641748515 |
 | Facility location malformed-input/atomicity HTTP | PASS | CI #45643550850 |
-| Browser UAT per persona (Admin GABAH, Karyawan + IT, GA, Auditor, Humas, Sekretariat Direksi, ME) | NOT RUN | Perlu akun UAT dan browser pada environment pengguna |
+| Browser UAT per persona (Admin GABAH, Karyawan + IT, GA, Auditor, ME) | NOT RUN | Perlu akun UAT dan browser pada environment pengguna |
 | Upgrade rehearsal dari salinan database lama | NOT RUN | Jangan jalankan pada database produksi |
 | Backup dan restore terverifikasi | NOT RUN | Perlu bukti restore, bukan hanya backup job |
 | Staging deployment + rollback rehearsal | NOT RUN | Perlu environment staging |

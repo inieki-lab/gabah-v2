@@ -171,7 +171,7 @@ async function main() {
     record('Setup: admin login', 'token issued', admin.token ? 'token issued' : `HTTP ${admin.status}`, Boolean(admin.token));
     const it = await login('it.support@foodstation.co.id', userPass);
     const ga = await login('ga@foodstation.co.id', userPass);
-    const karyawan = await login('hendra.w@foodstation.co.id', userPass);
+    const karyawan = await login('karyawan@foodstation.co.id', userPass);
     record('Setup: custodian & staff logins (IT/GA/Karyawan)', '4 tokens', [it, ga, karyawan].filter(x => x.token).length + ' tokens',
       [it, ga, karyawan].every(x => x.token));
     if (!admin.token || !it.token || !ga.token || !karyawan.token) {
@@ -182,7 +182,7 @@ async function main() {
     const usersRes = await req(base, 'GET', '/api/users', { token: admin.token });
     const users = usersRes.json?.data || [];
     const userIdByEmail = (email) => (users.find(u => u.email === email) || {}).id || '';
-    const karyawanId = userIdByEmail('hendra.w@foodstation.co.id');
+    const karyawanId = userIdByEmail('karyawan@foodstation.co.id');
     const gaId = userIdByEmail('ga@foodstation.co.id');
     record('Setup: user directory resolvable', 'ids found', `karyawan=${Boolean(karyawanId)} ga=${Boolean(gaId)}`, Boolean(karyawanId && gaId));
 

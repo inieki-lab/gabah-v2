@@ -14,7 +14,8 @@ export interface ServerUser {
   /** Explicit owner/data-scope snapshot for isolated file-store tests only; PostgreSQL RBAC remains authoritative in production. */
   permission_scopes?: Array<{ module: string | null; type: 'all' | 'own' | 'division' | 'division_except' | 'unit' | 'location'; value: string | null }>;
   role_label?: string;
-  division: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
+  /** Dynamic organizational/owner domain attribute; office locations are stored separately. */
+  division: string;
   department: string;
   /** ORG-MODEL: Jabatan/Level organisasi — atribut independen, BUKAN permission.
    *  Merujuk kode pada db.jobLevels (master configurable; direksi/kadiv/kadep/kasi/staf = seed default). */
@@ -51,8 +52,8 @@ export interface OrgJobLevel {
 export interface OrgUnit {
   id: string;
   name: string;
-  /** Divisi pemilik unit (IT/GA/SC/PIBC/Audit/Umum) — unit milik divisi, jabatan tidak. */
-  division_code: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
+  /** Dynamic division/owner-domain master code; office location codes are not valid division codes. */
+  division_code: string;
   is_active: boolean;
 }
 
@@ -622,17 +623,32 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
   {
     id: 'USR-SC',
-    name: 'Agus Pratama',
-    email: 'sc.warehouse@foodstation.co.id',
+    name: 'Karyawan UAT',
+    email: 'karyawan@foodstation.co.id',
     role: 'Karyawan',
-    permission_keys: ['notifications.read'],
-    role_label: 'Karyawan — Lokasi RPC',
-    division: 'SC',
-    department: 'Pergudangan Beras Induk & Distribusi',
+    permission_keys: ['notifications.read', 'assets.read', 'loans.read', 'loans.create', 'loans.return', 'maintenances.read'],
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     job_level_code: 'STAF',
     office_location_id: 'OFF-RPC',
     phone: '081288776655',
     avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+    is_active: true,
+  },
+  {
+    id: 'USR-RPC-READONLY',
+    name: 'Karyawan RPC Uji',
+    email: 'rpc.readonly@foodstation.co.id',
+    role: 'Karyawan',
+    permission_keys: ['notifications.read'],
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
+    job_level_code: 'STAF',
+    office_location_id: 'OFF-RPC',
+    phone: '081200000001',
+    avatar: '',
     is_active: true,
   },
   {
@@ -641,9 +657,9 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'pibc.admin@foodstation.co.id',
     role: 'Karyawan',
     permission_keys: ['notifications.read'],
-    role_label: 'Karyawan — Lokasi PIBC',
-    division: 'PIBC',
-    department: 'Pengelolaan Kios & Los Pasar Induk',
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     job_level_code: 'STAF',
     office_location_id: 'OFF-PIBC',
     phone: '081211223344',
@@ -656,9 +672,9 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'hendra.w@foodstation.co.id',
     role: 'Karyawan',
     permission_keys: ['notifications.read', 'assets.read', 'loans.read', 'loans.create', 'loans.return', 'maintenances.read'],
-    role_label: 'Karyawan / Staf Komersial',
-    division: 'SC',
-    department: 'Divisi Perdagangan & Komersial',
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     phone: '081299887766',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     is_active: true,
@@ -692,8 +708,61 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
 ];
 
+const CORE_UAT_USER_IDS = new Set(['USR-01', 'USR-02', 'USR-03', 'USR-SC']);
+
+/**
+ * Development/UAT seed catalogue is intentionally minimal: one administrator,
+ * IT, GA, and one ordinary employee with an assigned PC. Full persona fixtures
+ * are available only in explicit test mode for automated integration tests.
+ * Production seeds only the bootstrap administrator.
+ */
+export function getCanonicalUsersForCurrentMode() {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  if (appMode === 'test') return CANONICAL_USERS;
+  if (appMode === 'production') return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+  return CANONICAL_USERS.filter(user => CORE_UAT_USER_IDS.has(user.id));
+}
+
+export function reconcileSeedReferencesWithCurrentUsers(): void {
+  const seededUsers = new Map(db.users.map(user => [user.id, user]));
+  for (const asset of db.assets) {
+    if (!asset.assigned_to) continue;
+    const assignedUser = seededUsers.get(asset.assigned_to.id);
+    if (!assignedUser) {
+      asset.assigned_to = null;
+      if (asset.status === 'assigned') asset.status = 'available';
+      continue;
+    }
+    asset.assigned_to = {
+      ...asset.assigned_to,
+      name: assignedUser.name,
+      email: assignedUser.email,
+      department: assignedUser.department,
+    };
+  }
+  for (const loan of db.loans) {
+    if (!seededUsers.has(loan.borrower_id) && loan.status === 'pending_approval') {
+      loan.status = 'rejected';
+      loan.rejection_reason = 'Pemohon fixture dinonaktifkan pada seed UAT minimal.';
+    }
+  }
+  for (const contract of db.contracts) {
+    if (seededUsers.has(contract.pic_user_id)) continue;
+    const fallback = contract.owner_division === 'GA'
+      ? seededUsers.get('USR-02')
+      : contract.owner_division === 'IT'
+        ? seededUsers.get('USR-03')
+        : seededUsers.get('USR-01');
+    if (fallback) {
+      contract.pic_user_id = fallback.id;
+      contract.pic_name = fallback.name;
+    }
+  }
+}
+
 export function seedInitialData() {
-  const defaultUsers = CANONICAL_USERS;
+  const defaultUsers = getCanonicalUsersForCurrentMode();
   // SECURITY (CR-02): seed users are created WITHOUT password material.
   // Passwords are provisioned from environment secrets in
   // persistence.provisionCanonicalUserPasswords() before authentication is served.
@@ -830,9 +899,9 @@ export function seedInitialData() {
       is_loanable: false,
       assigned_to: {
         id: 'USR-SC',
-        name: 'Agus Pratama',
-        email: 'sc.warehouse@foodstation.co.id',
-        department: 'Pergudangan Beras Induk & Distribusi',
+        name: 'Karyawan UAT',
+        email: 'karyawan@foodstation.co.id',
+        department: 'Pegawai Operasional',
         assigned_date: '2026-01-25',
       },
       created_at: '2024-04-18T08:00:00Z',
@@ -1395,7 +1464,7 @@ export function seedInitialData() {
       owner_division: 'SC',
       owner_division_label: 'RPC (legacy owner reference)',
       pic_user_id: 'USR-SC',
-      pic_name: 'Agus Pratama',
+      pic_name: 'Karyawan UAT',
       start_date: isoInDays(-200),
       end_date: isoInDays(28),
       notice_period_days: 30,
@@ -1515,6 +1584,8 @@ export function seedInitialData() {
       updated_at: contractCreated,
     },
   ];
+
+  reconcileSeedReferencesWithCurrentUsers();
 
   // Synchronize Numbering Engine with existing assets
   AssetNumberingEngine.syncFromExistingAssets(db.assets);
