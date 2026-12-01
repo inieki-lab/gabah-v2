@@ -270,3 +270,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - The profile dropdown now shows only the signed-in user's profile and password-change action. User administration lists remain available in the Administration module.
 - Extended primary-role regression checks to assert no impersonation endpoint, API client method or UI switcher remains.
 - Exact-head CI pending.
+
+
+## P0 security regression updated for removed impersonation endpoint — 1 December 2026
+
+- P0 security CI correctly caught that its old live HTTP test still expected role-switch endpoint authorization/rotation behavior after the endpoint was intentionally removed.
+- Updated the regression to require HTTP 404 for anonymous, spoofed, invalid-token, ordinary-user and Superadmin attempts; verified a failed attempt does not revoke the original Admin GABAH session.
+- This aligns the security test with the new no-impersonation product boundary rather than restoring the test-only endpoint.
+- Exact-head CI pending.
