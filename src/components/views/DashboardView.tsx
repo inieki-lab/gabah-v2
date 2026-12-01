@@ -55,7 +55,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     return false;
   };
-  const canReadDocumentationQueue = false;
   const canCreateLoan = hasEffectivePermission('loans.create');
   const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
