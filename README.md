@@ -8,7 +8,7 @@
 
 - **Frontend**: React 19.0+, TypeScript (~5.8), Vite 6, Tailwind CSS v4, Lucide React, Motion.
 - **Backend / API**: Node.js 22 (runtime), TypeScript (~5.8), Express 4.21, esbuild (production bundler).
-- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, 52 migrations SQL otomatis.
+- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, versioned SQL migrations.
 - **Containerization**: Docker Compose V2 (`gabah-v2` project, fully isolated from legacy GABAH-GAS).
 - **Entry point (runtime)**: `server.ts` → compiled to `dist/server.cjs` via `scripts/build-server.cjs` (production). In development, `npm run dev` runs Docker Compose.
 
@@ -61,10 +61,11 @@
 
 Role bersifat **dinamis**, bukan statis hard-coded.
 
-- **Tidak ada katalog role atau profil operasional yang dikunci di kode.** Administrator mengelola role dinamis sesuai kebutuhan organisasi.
+- **Role operasional tidak dikunci di kode.** Administrator membuat dan mengelola role, permission, serta scope secara dinamis sesuai kebutuhan organisasi.
+- Profil dasar akun hanya identitas sistem (`Admin GABAH` untuk bootstrap administrator dan `Karyawan` untuk akun pegawai); profil ini bukan pengganti role operasional.
 - `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan jabatan atau profil pegawai.
 - Setiap akun dapat menerima satu atau beberapa role dinamis; jabatan, unit, dan lokasi tidak otomatis memberikan permission.
-- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
+- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Jika suatu proses bisnis memerlukan akses khusus, berikan permission eksplisit melalui role dinamis atau assignment user.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
 - Pemeliharaan aset merupakan domain tersendiri dengan jadwal, work order, dan riwayat servis; bukan layanan dukungan pengguna.
 
