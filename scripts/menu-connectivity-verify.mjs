@@ -117,7 +117,8 @@ async function main() {
     const token = login.setCookie?.split(';', 1)[0] || '';
     record('Admin login', '200 + token', `HTTP ${login.status}`, login.status === 200 && token.length > 0);
 
-    // Every sidebar menu and its backing collection. Read-only GETs only.
+    // Every active GABAH V2 sidebar menu and its backing collection. Read-only GETs only.
+    // Meeting-room booking is intentionally absent and is covered by the dedicated exclusion regression.
     const menuChecks = [
       ['Dashboard KPI',        '/api/dashboard/stats',          'object'],
       ['Katalog Aset',         '/api/assets',                   'array'],
@@ -125,8 +126,6 @@ async function main() {
       ['Servis & Maintenance', '/api/maintenances',             'array'],
       ['Software & SaaS',      '/api/assets',                   'array'],
       ['Peminjaman Barang',    '/api/loans',                    'array'],
-      ['Reservasi Ruangan',    '/api/meeting-rooms',            'array'],
-      ['Reservasi (booking)',  '/api/room-reservations',        'array'],
       ['Vendor Rekanan',       '/api/vendors',                  'array'],
       ['Contract Management',  '/api/contracts',                'array'],
       ['Knowledge Base',       '/api/knowledge',                'array'],
