@@ -148,8 +148,8 @@ export async function gabahSecurityMiddleware(req: Request, res: Response, next:
   }
 
   // Read-only policy blocks every mutation, regardless of the role name that carries it.
-  // The legacy Auditor role remains a compatible source of this policy, while
-  // custom roles can receive it through the security.read_only permission.
+  // Any administrator-defined role may receive security.read_only; audit.read is a
+  // separate permission for global observer visibility and does not itself imply write denial.
   if (isReadOnlyActor(actor) && req.method !== 'GET') {
     const allowedReadOnlyActions = ['/api/auth/logout', '/api/notifications/read-all'];
     const isNotificationRead = normalizedPath.match(/^\/api\/notifications\/[^/]+\/read$/);
