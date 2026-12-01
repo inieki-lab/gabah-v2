@@ -113,3 +113,9 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - CI found a mixed-purpose loan datetime contract test that still loaded `MeetingRoomsView.tsx` and asserted room table layout. Removed those unrelated room assertions; loan datetime-local, timezone, collision, and loanability checks remain intact.
 
 - CI found that the live sidebar connectivity script still treated `/api/meeting-rooms` and `/api/room-reservations` as active menus. Removed both from the active-menu matrix; the dedicated meeting-room exclusion regression continues to assert the 404 boundary.
+
+## Final verification checkpoint
+
+- Final successful CI HEAD: `08402e9eaedbd5e1032cdec4a6c54450322bf7a3`.
+- CI passed typecheck, production build, Docker image/runtime smoke, P0 live security, PostgreSQL CR-04/CR-05 integration (194/194), dynamic RBAC, module lifecycle, asset/loan/contract/notification tests, and no-ticketing/no-meeting-room scope checks.
+- Draft PR #41 remains open and unmerged for owner review: https://github.com/inieki-lab/gabah-v2/pull/41.
