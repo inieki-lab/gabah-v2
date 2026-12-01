@@ -223,17 +223,20 @@ function hydrateDbFromState(state: any): void {
         authVersion: 1,
       });
     } else {
-      // Sync canonical role and label if needed
+      // Keep only approved seed profile fields in development/UAT. In test
+      // mode, the full persona matrix remains available to isolated CI.
       const existingUser = mergedUsers[foundIndex];
-      existingUser.name = cu.name;
-      existingUser.email = cu.email;
+      if (isMinimalDemoSeedMode()) {
+        existingUser.name = cu.name;
+        existingUser.email = cu.email;
+        existingUser.division = cu.division;
+        existingUser.department = cu.department;
+        existingUser.office_location_id = cu.office_location_id ?? null;
+        existingUser.job_level_code = cu.job_level_code ?? null;
+        existingUser.unit_id = cu.unit_id ?? null;
+      }
       existingUser.role = cu.role;
       existingUser.role_label = cu.role_label || existingUser.role_label;
-      existingUser.division = cu.division;
-      existingUser.department = cu.department;
-      existingUser.office_location_id = cu.office_location_id ?? null;
-      existingUser.job_level_code = cu.job_level_code ?? null;
-      existingUser.unit_id = cu.unit_id ?? null;
       // Older persisted snapshots predate the role_keys mirror. Restore only
       // the canonical seed grants when the field is absent/malformed; an
       // explicit empty array remains an intentional revocation and is kept.
