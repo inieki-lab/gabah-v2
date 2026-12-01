@@ -5,12 +5,17 @@ const persistence = fs.readFileSync('server/persistence.ts', 'utf8');
 const db = fs.readFileSync('server/db.ts', 'utf8');
 const integration = fs.readFileSync('scripts/cr04-cr05-verify.mjs', 'utf8');
 const smoke = fs.readFileSync('scripts/docker-runtime-smoke.sh', 'utf8');
+const server = fs.readFileSync('server.ts', 'utf8');
 
 assert.match(persistence, /export function isDemoSeedMode\(\): boolean[\s\S]*return \['development', 'test', 'uat'\]\.includes\(appMode\)/);
+assert.match(persistence, /if \(!loaded && isDemoSeedMode\(\)\) \{\s*seedInitialData\(\);/,
+  'standalone file-store mode may seed only when explicitly in development/test/UAT');
 assert.match(persistence, /if \(!db\.assets \|\| db\.assets\.length === 0\) \{\s*if \(isDemoSeedMode\(\)\) \{\s*seedInitialData\(\);/,
-  'synthetic demo assets and operational records must only seed in development/test/UAT');
-assert.equal((persistence.match(/seedInitialData\(\);/g) || []).length, 1,
-  'the only seedInitialData call must be guarded by isDemoSeedMode');
+  'PostgreSQL mode may seed operational fixtures only in development/test/UAT');
+assert.equal((persistence.match(/seedInitialData\(\);/g) || []).length, 2,
+  'both standalone and PostgreSQL seed calls must be guarded by isDemoSeedMode');
+assert.doesNotMatch(server, /seedInitialData\(\)/,
+  'server entrypoint must not seed synthetic fixtures before persistence mode is known');
 assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*if \(isDemoSeedMode\(\)\) return CANONICAL_USERS;[\s\S]*filter\(user => user\.role === 'Admin GABAH'\)/);
 assert.equal((persistence.match(/for \(const cu of canonicalUsersForCurrentMode\(\)\)/g) || []).length, 1,
   'password provisioning must use the mode-filtered canonical account list');
