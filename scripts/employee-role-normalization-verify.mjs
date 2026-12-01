@@ -32,11 +32,11 @@ assert.match(persistence, /INSERT INTO users \([\s\S]*job_level_code,unit_id,off
 assert.match(persistence, /office_location_id=CASE WHEN \$16::boolean THEN EXCLUDED\.office_location_id ELSE users\.office_location_id END/);
 assert.match(persistence, /unit_id=CASE WHEN \$15::boolean THEN EXCLUDED\.unit_id ELSE users\.unit_id END/);
 assert.ok(migration.includes("SET role = 'Karyawan'"));
-assert.ok(dashboard.includes("hasEffectivePermission('room_reservations.documentation.read')"));
 assert.ok(dashboard.includes("hasEffectivePermission('loans.create')"));
+assert.doesNotMatch(dashboard, /room_reservations|meeting_rooms|meeting-room/i);
+assert.doesNotMatch(header, /room_reservations|meeting_rooms|meeting-room/i);
 assert.ok(!dashboard.includes("['Humas']"));
 assert.ok(!dashboard.includes("['Sekretaris Direksi']"));
-assert.ok(header.includes("hasEffectivePermission('room_reservations.documentation.read')"));
 assert.ok(!header.includes("role_keys?.includes('humas')"));
 assert.ok(!mockData.includes("role_keys: ['humas']"));
 assert.ok(!mockData.includes("role_keys: ['sekretaris_direksi']"));
