@@ -146,3 +146,10 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Repository default branch is `phase1/foundation-sync`, while `main` exists and is one commit ahead of that branch. Core foundation PR #3 is currently a draft targeting `sync-All-into-foundation`, not `main`.
 - `fix/core-foundation-no-ticketing` is 190 commits ahead of `sync-All-into-foundation`; PR #4 builds on that core branch. Do not silently change repository default branch or merge target while the foundation is unstable. Before final integration, reconcile the intended mainline and move the approved foundation to `main` using a reviewed PR.
 - PR #26 (room organizer/check-in) and PR #27 (production seed boundary) are sibling branches that have diverged from the current core branch. Preserve their unique changes; rebase/port them onto the stabilized core head before merging. Their dirty PR states are not merge approvals.
+
+
+### Notification permission fixture parity — 1 December 2026
+- CI on head `4e4f87c` reached the live notification recipient RBAC test after earlier groups passed (including 190/190 and 50/50 suites). It failed because the isolated file-store canonical employee fixtures lacked the explicit `notifications.read` permission, so all IT/GA notification API calls correctly returned 403.
+- PostgreSQL migration 024 already grants `notifications.read` to the employee baseline and relevant operational roles. Updated the file-store canonical employee fixtures (IT, GA, ordinary employees, Auditor) to include the same explicit permission, and added a static regression assertion for fixture parity.
+- This is a fixture permission correction; no role-name fallback was added. Notification recipient visibility remains based on explicit recipient user/role/division metadata, with `notifications.read` required for the API.
+- Follow-up exact-head CI after commits `d8affb0` and `eecf764` is pending.
