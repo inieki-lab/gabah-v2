@@ -8,7 +8,6 @@ import {
   UserProfile, 
   MaintenanceSchedule,
   MaintenanceStatus,
-  RoomReservation,
   Contract,
   AssetMovement
 } from './types';
@@ -56,7 +55,6 @@ export default function App() {
   const [vendors, setVendors] = useState<Vendor[]>(INITIAL_VENDORS);
   const [knowledgeBase, setKnowledgeBase] = useState<KnowledgeArticle[]>(INITIAL_KNOWLEDGE_BASE);
   const [maintenanceSchedules, setMaintenanceSchedules] = useState<MaintenanceSchedule[]>(INITIAL_MAINTENANCE_SCHEDULES);
-  const [roomReservations, setRoomReservations] = useState<RoomReservation[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [isCreateContractModalOpen, setIsCreateContractModalOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -120,7 +118,6 @@ export default function App() {
     setVendors([]);
     setKnowledgeBase([]);
     setMaintenanceSchedules([]);
-    setRoomReservations([]);
     setContracts([]);
     setMovements([]);
     setActiveModuleKeys(null);
@@ -467,7 +464,6 @@ export default function App() {
   const visibleLoans = currentUser ? loans : [];
   const visibleMaintenanceSchedules = currentUser ? maintenanceSchedules : [];
   const visibleContracts = currentUser ? contracts : [];
-  const pendingReservations = roomReservations.filter(r => r.status === 'pending_approval');
 
   if (viewMode === 'landing') {
     return (
@@ -581,13 +577,7 @@ export default function App() {
           showToast('Sesi selesai, berhasil logout.', 'info');
         }}
         pendingLoans={pendingLoans}
-        roomReservations={roomReservations}
         onNavigateToLoans={() => navigateToTab('loans')}
-        onNavigateToMeetingRooms={(category) => {
-          if (category) {
-          }
-          navigateToTab('meeting_rooms');
-        }}
       />
 
       {/* App Shell: Sidebar + Main Content */}
@@ -598,14 +588,6 @@ export default function App() {
           currentTab={activeTab || 'dashboard'}
           onTabChange={navigateToTab}
           pendingLoansCount={pendingLoans.length}
-          pendingReservationsCount={pendingReservations.length}
-          documentationRequestsCount={roomReservations.filter(r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)).length}
-          itFacilitiesCount={roomReservations.filter(r => !['cancelled', 'rejected'].includes(r.status) && GabahService.getITFacilities(r).length > 0).length}
-          gaRequestsCount={roomReservations.filter(r => !['cancelled', 'rejected'].includes(r.status) && (
-            GabahService.getGAFacilities(r).length > 0 ||
-            r.consumption_requested ||
-            r.status === 'pending_approval'
-          )).length}
           currentUserRole={currentUser.role}
           currentUserRoleKeys={currentUser.role_keys}
           currentUserPermissions={currentUser.permission_keys}
@@ -645,7 +627,6 @@ export default function App() {
               loans={visibleLoans}
               currentUser={currentUser}
               auditLogs={auditLogs}
-              roomReservations={roomReservations}
               onNavigate={navigateToTab}
               onOpenNewLoanModal={() => setIsCreateLoanModalOpen(true)}
               onOpenNewAssetModal={() => setIsCreateAssetModalOpen(true)}
