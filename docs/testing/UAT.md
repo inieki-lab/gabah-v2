@@ -39,8 +39,6 @@
 | Karyawan RPC | Fungsi dasar karyawan dan office location RPC/SC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | Karyawan PIBC | Fungsi dasar karyawan dan office location PIBC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | ME / Perawatan | Permission maintenance yang disetujui dan scope unit terkait | Register, jadwal, dan riwayat pemeliharaan aset ME PIBC |
-| Humas capability | Akun karyawan dengan capability/permission Humas yang eksplisit | Antrean dokumentasi dan notifikasi yang memang ditugaskan |
-| Sekretariat Direksi capability | Akun karyawan dengan capability/permission sekretariat yang eksplisit | Reservasi VIP dan fungsi sekretariat sesuai grant |
 | Karyawan + grant audit read-only | Grant baca audit yang eksplisit; tidak ada grant mutasi | Baca sesuai scope; semua operasi mutasi ditolak |
 | Custom role | Role buatan Superadmin dengan permission/scope minimal | Verifikasi granularitas, persistensi, revoke, dan default-deny |
 
@@ -48,7 +46,7 @@
 
 ## 3. Skenario Pengujian UAT
 
-> **Prinsip model organisasi:** Supply Chain dan PIBC adalah unit/lokasi, bukan role aplikasi permanen. Lokasi kantor aktif saat ini: HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan. Subang tidak aktif. Owner aset berbeda dari lokasi fisik dan lokasi kerja pegawai. Pengujian akses dilakukan terhadap permission dan scope efektif di PostgreSQL.
+> **Prinsip model organisasi:** RPC dan PIBC adalah lokasi kantor, bukan role atau division aktif; `SC` hanya label legacy yang harus dipetakan ke lokasi RPC. Lokasi kantor aktif saat ini: HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan. Subang tidak aktif. Owner aset berbeda dari lokasi fisik dan lokasi kerja pegawai. Pengujian akses dilakukan terhadap permission dan scope efektif di PostgreSQL.
 
 ### Skenario 1: Autentikasi, Token Sesi & Logout
 - **Tujuan**: Memastikan sesi diterbitkan dengan aman dan dibersihkan saat logout.
@@ -247,7 +245,7 @@ Dijalankan fresh terhadap DB PostgreSQL test terisolasi (dibuat & di-drop otomat
 Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan berikut (commits `e2441eb`, `129a22b`, dan berikutnya), semua diverifikasi live:
 - **Fake-success dihapus**: Reset Sandi kini endpoint nyata `POST /api/users/:id/reset-password` (CSPRNG, hash PBKDF2, revokasi sesi CR-03, tampil sekali); Rekonsiliasi = audit integritas data nyata + ekspor anomali; Notification Center pakai state tersimpan tanpa tombol uji palsu.
 - **Tampilan mengikuti server**: System Health membaca `/api/health` riil (latency, persistence CR-04, scheduler CR-05); Asset Numbering menampilkan sequence live dari `/api/numbering/sequences`; Notification Center menampilkan overview CR-05 dari `/api/contracts/reminders/overview` (admin-only, live-tested 200 admin / 403 non-admin).
-- **Data lengkap**: audit log kini membawa `ip_address` (request context ALS, live-tested terisi) + search/filter/pagination; seed divisi 6 kode (SC, PIBC, IT, GA, Audit, Umum); badge dinamis; field `telegram_chat_id` + badge Nonaktif di user management.
+- **Data lengkap (catatan historis)**: audit log membawa `ip_address` + search/filter/pagination. Kode SC/PIBC pada seed lama kini hanya legacy location references dan nonaktif sebagai division; office locations disimpan terpisah.
 
 ### 4.7 Green Enterprise Theme & Asset Numbering Rule Administration (16 November 2026)
 - Periksa konsistensi tema pada Login, Dashboard, katalog aset, header, sidebar, form, tabel, dan Administration Control Panel; warna status warning/danger/info harus tetap berbeda.
@@ -262,9 +260,9 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
  
 ### 4.6 Data Contoh UAT Multi-Modul & Perbaikan Sesi (1 Oktober 2026)
 - **Seed kontrak sampel (5)**: `seedInitialData()` kini mengisi `db.contracts` dengan tanggal relatif terhadap hari seed sehingga threshold reminder selalu bermakna — CTR-2026-0001 (sisa ±5 hari → EXPIRY_7), CTR-2026-0002 (±28 hari → EXPIRY_35 + NOTICE_DATE lewat), CTR-2026-0003 (±75 hari → EXPIRY_60), CTR-2026-0004 (auto-renewal jangka panjang), CTR-2026-0005 (restricted — terverifikasi tersembunyi dari peran non-PIBC/non-owner, terlihat bagi Admin & Auditor). Live-tested di DB fresh: `GET /api/contracts` = 5 (admin), sweep boot mengantre 51 log `EXPIRY_60/35/7` dengan status jujur.
-- **Seed peminjaman ke-3**: LOAN-003 (pending_approval, peminjam USR-04) melengkapi target data historis peminjaman. Ticket records pada seed lama adalah data legacy di luar ruang lingkup GABAH V2 dan bukan skenario UAT.
+- **Seed peminjaman ke-3**: LOAN-003 hanya merupakan fixture test-mode. Pada development/UAT minimal, peminjam fixture yang tidak lagi tersedia tidak ditampilkan sebagai akun aktif dan permohonan pending-nya dibatalkan. Ticket records pada seed lama adalah data legacy di luar ruang lingkup GABAH V2 dan bukan skenario UAT.
 - **Nomor kontrak PostgreSQL**: alokasi `CTR-YYYY-NNNN` menggunakan counter database atomik bersama semua instance; startup merekonsiliasi nomor historis tanpa menurunkan reservasi. PR #261 menambahkan CI dua-instance dan restart continuation; lakukan UAT operasional pada lingkungan HTTPS/production sebelum horizontal scaling.
-- **Password uji seragam (dev/UAT saja)**: env `GABAH_TEST_PASSWORD` (diabaikan di production) me-reprovision SEMUA akun kanonikal saat boot. Live-tested: login 6 peran (admin/IT/GA/SC/PIBC/auditor) dengan password uji seragam → semua HTTP 200.
+- **Akun seed UAT minimal**: development/UAT hanya menyediakan Admin GABAH, IT, GA, dan satu Karyawan dengan PC terpasang. Persona Auditor, PIBC, dan legacy lainnya hanya tersedia pada `GABAH_APP_MODE=test` untuk integration CI; bukan akun UAT default. `GABAH_TEST_PASSWORD` hanya dipakai pada mode non-production yang eksplisit.
 - **Fix logout**: `onLogout` kini selalu membersihkan token/user/viewMode meski panggilan server gagal (best-effort), `initAuth` menangani token stale (401 → clear + kembali ke login), dan sesi di-restore menampilkan loading alih-alih crash. Logout endpoint `POST /api/auth/logout` tetap terverifikasi P0 (CR-03).
 
 ### 4.7 Blocker Pengujian Eksternal (jujur)
@@ -323,7 +321,7 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
 | Maintenance lifecycle API regression | PASS | CI #45639035905 |
 | Notification role recipient live HTTP | PASS | CI #45641748515 |
 | Facility location malformed-input/atomicity HTTP | PASS | CI #45643550850 |
-| Browser UAT per persona (Admin GABAH, Karyawan + IT, GA, Auditor, Humas, Sekretariat Direksi, ME) | NOT RUN | Perlu akun UAT dan browser pada environment pengguna |
+| Browser UAT per persona (Admin GABAH, Karyawan + IT, GA, Auditor, ME) | NOT RUN | Perlu akun UAT dan browser pada environment pengguna |
 | Upgrade rehearsal dari salinan database lama | NOT RUN | Jangan jalankan pada database produksi |
 | Backup dan restore terverifikasi | NOT RUN | Perlu bukti restore, bukan hanya backup job |
 | Staging deployment + rollback rehearsal | NOT RUN | Perlu environment staging |
