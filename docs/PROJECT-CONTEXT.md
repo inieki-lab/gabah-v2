@@ -45,7 +45,7 @@ This document records decisions and constraints explicitly supplied by the proje
 - Module availability and permissions should be configurable by role/user and operational need. A module may be enabled for some users and inactive for others.
 - GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, or ticket workflows. Do not implement them as part of this product.
 - Maintenance is an asset maintenance register/workflow, not a ticketing system.
-- Future room booking, vehicle loans, and integrations with existing web applications should coexist without forcing a destructive replacement of existing workflows.
+- Meeting-room booking is outside GABAH V2. Keep the existing meeting-room application separate; do not add meeting-room menus, modules, APIs, permissions, notifications, dashboard metrics, or reservation workflows to GABAH. Vehicle booking requires separate future approval.
 
 ## 6. Future roadmap (not current implementation commitments)
 
