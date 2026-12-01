@@ -1,0 +1,41 @@
+# Worklog — Minimal UAT Seed Accounts
+
+Date: 2026-12-02
+Branch: `fix/uat-minimal-seed-accounts-20261202`
+Base: `fix/remove-meeting-room-module-20261202`
+
+## Approved UAT seed set
+
+Development and UAT now seed only four canonical accounts:
+- Admin GABAH bootstrap administrator
+- IT employee with dynamic IT capability
+- GA employee with dynamic GA capability
+- One ordinary Karyawan at office location RPC with an assigned desktop PC
+
+The generic employee fixture uses `karyawan@foodstation.co.id`, profile `Karyawan`, division `Umum`, office location `OFF-RPC`, and the existing assigned OptiPlex PC. RPC is not encoded as a role or division.
+
+## Test-only personas
+
+The larger integration persona matrix (Auditor, PIBC, legacy identities, and additional employee fixtures) is retained only when `GABAH_APP_MODE=test`. The CR-04/CR-05 integration harness now explicitly uses test mode. Production continues to seed only the bootstrap administrator.
+
+## Existing UAT data reconciliation
+
+- Old canonical demo users outside the four-account UAT set are filtered from file-store snapshots.
+- Existing PostgreSQL demo accounts are deactivated only in development/UAT, not deleted; exact canonical ID + email pairs are required.
+- Active asset assignments held by retired seed personas are closed with `returned_date`; assignment history is retained and assets return to `available`.
+- Pending demo loans belonging to retired seed personas are cancelled; historical returned loans remain.
+- Seed contract PIC references to retired personas are moved to the bootstrap administrator.
+- The retained Karyawan's existing account identity is normalized to the generic Karyawan RPC fixture; its PC assignment remains intact.
+
+## UAT documentation
+
+- Removed meeting-room booking, VIP reservation, and Humas documentation-queue scenarios from the UAT guide.
+- Removed Humas/Sekretariat Direksi as named seeded/test personas; any future function capability must be tested as a dynamic permission assignment on an ordinary employee account.
+- Updated the guide to distinguish UAT personas from test-only fixtures.
+
+## Verification
+
+- Added `test:uat-seed`, which runs `seedInitialData()` with `GABAH_APP_MODE=uat` and asserts exactly four accounts, RPC location separation, the assigned PC, and reconciliation of retired demo references.
+- CI UAT credential step now runs both credential-mode and minimal-seed regressions.
+- CR-04/CR-05 integration uses `GABAH_APP_MODE=test` so its full persona matrix remains isolated to test fixtures.
+- Final exact-head CI is pending.
