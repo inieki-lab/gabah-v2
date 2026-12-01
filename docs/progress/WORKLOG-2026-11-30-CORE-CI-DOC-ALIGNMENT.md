@@ -196,3 +196,6 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Source PR #27 remains open temporarily; after this exact-head CI confirms the port, close it as superseded to avoid duplicate implementation branches.
 - Port commits: `cdc9a7e`, `592b119`, `917fbb5`, `082cb64`.
 - Exact-head CI after the port is pending. Production readiness remains unapproved until the full CI and PostgreSQL migration gates are green.
+
+
+- Critical review of the seed-boundary port found that server.ts still seeded canonical demo data before initializePersistence() knew the application mode. Removed that pre-persistence seed call and moved guarded seeding into both standalone and PostgreSQL initialization paths. Production now bootstraps only Admin GABAH even when starting with an empty file store or fresh database. Verifier now rejects any entrypoint-level seed call. Commits `2789f3b`, `633ed70`, `9a02ab0`, `d0668a2`. Exact-head CI pending.
