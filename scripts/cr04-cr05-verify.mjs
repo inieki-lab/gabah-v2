@@ -165,7 +165,6 @@ const USER_PASS = `Vfy-Usr-${crypto.randomBytes(9).toString('base64url')}`;
 const ADMIN_EMAIL = 'admin@foodstation.co.id';
 const IT_EMAIL = 'it.support@foodstation.co.id';
 const GA_EMAIL = 'ga@foodstation.co.id';
-const KARYAWAN_EMAIL = 'hendra.w@foodstation.co.id';
 const AUDITOR_EMAIL = 'auditor@foodstation.co.id';
 const KARYAWAN_EMAIL = 'karyawan@foodstation.co.id';
 const PIBC_EMAIL = 'pibc.admin@foodstation.co.id';
@@ -914,7 +913,7 @@ async function main() {
        LEFT JOIN gabah_roles r ON r.id = ur.role_id
        WHERE u.email = ANY($1::text[])
        ORDER BY u.email, r.role_key`,
-      [[ADMIN_EMAIL, IT_EMAIL, GA_EMAIL, AUDITOR_EMAIL, KARYAWAN_EMAIL, KARYAWAN_EMAIL, PIBC_EMAIL]],
+      [[ADMIN_EMAIL, IT_EMAIL, GA_EMAIL, AUDITOR_EMAIL, KARYAWAN_EMAIL, PIBC_EMAIL]],
     );
     const rowsFor = email => profileRows.rows.filter(row => row.email === email);
     const hasRole = (email, roleKey, primary) => rowsFor(email).some(row =>
@@ -940,8 +939,8 @@ async function main() {
       itProfile && gaProfile && auditorProfile && adminProfile);
     record('RPC/PIBC accounts remain Karyawan at their respective office locations, not role templates',
       'SC user → OFF-RPC; PIBC user → OFF-PIBC; both primary Karyawan',
-      `SC=${karyawanLocationProfile}; PIBC=${pibcLocationProfile}`,
-      scLocationProfile && pibcLocationProfile);
+      `Karyawan RPC=${karyawanLocationProfile}; Karyawan PIBC=${pibcLocationProfile}`,
+      karyawanLocationProfile && pibcLocationProfile);
     const legacyLocationCreateGrants = await profileClient.query(
       `SELECT COUNT(DISTINCT u.id)::int AS count
        FROM users u
