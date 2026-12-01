@@ -50,11 +50,11 @@
 ### C. Pengembangan mendatang (scope forthcoming)
 
 1. Booking kendaraan.
-2. Integrasi aplikasi ruang rapat.
+
 3. Agent inventaris endpoint Windows/Linux.
 4. Integrasi sistem eksternal lainnya.
 
-> **Note on meeting room**: the existing meeting room booking app is a separate module that can integrate. Do not assume it is part of a single unified application.
+> **Meeting-room boundary**: meeting-room booking remains a separate application and is not part of GABAH V2. Do not add its menus, modules, APIs, permissions, notifications, dashboards, or reservation workflows to GABAH.
 
 ---
 
