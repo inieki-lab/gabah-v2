@@ -4735,6 +4735,17 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     }
   });
 
+  // Unknown API paths must never fall through to the SPA shell (which returns
+  // index.html with HTTP 200 in development and production). This also keeps
+  // retired V2 endpoints such as /api/tickets definitively unavailable.
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      success: false,
+      code: 'API_ROUTE_NOT_FOUND',
+      message: 'API route tidak ditemukan atau tidak tersedia dalam GABAH V2.',
+    });
+  });
+
   // ==========================================
   // VITE MIDDLEWARE (DEVELOPMENT vs PRODUCTION)
   // ==========================================
