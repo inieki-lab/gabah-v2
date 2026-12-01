@@ -13,6 +13,8 @@ const csv = [
   'Pegawai Umum,pegawai@example.test,Karyawan,Umum,Operasional,08123456789,STAF,,OFF-PIBC',
   'Pegawai RPC,rpc@example.test,Karyawan,Umum,Operasional,,STAF,,OFF-RPC',
   'Pegawai PIBC,pibc@example.test,Karyawan,Umum,Operasional,,STAF,,OFF-PIBC',
+  'Alias RPC,alias-rpc@example.test,Supply Chain,Umum,Distribusi,,STAF,,OFF-RPC',
+  'Alias PIBC,alias-pibc@example.test,PIBC,Umum,Pasar,,STAF,,OFF-PIBC',
   'Admin Legacy,superadmin@example.test,Superadmin,Umum,Admin,,STAF,,,',
   'Pegawai IT,it@example.test,IT,IT,Support,,,,',
   'Pegawai GA,ga@example.test,GA,GA,Sarpras,,,,',
@@ -24,7 +26,7 @@ const csv = [
 
 const parsed = parseUsersImportCsv(csv, roles, divisions, jobLevels, units, offices);
 assert.equal(parsed.valid.length, 4);
-assert.equal(parsed.errors.length, 7);
+assert.equal(parsed.errors.length, 8);
 assert.equal(parsed.valid[0].role, 'Karyawan');
 assert.equal(parsed.valid[0].job_level_code, 'STAF');
 assert.equal(parsed.valid[0].unit_id, undefined);
