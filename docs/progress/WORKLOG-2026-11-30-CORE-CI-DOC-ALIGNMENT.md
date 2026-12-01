@@ -183,3 +183,16 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 
 
 - CI on head `96b118c` passed earlier suites and exposed one stale asset-scope source assertion that expected a direct PostgreSQL-only `hasRbacScope` call in the loan-list route. The route now correctly uses shared `hasActorRbacScope` for PostgreSQL and explicit file-store snapshots. Updated the verifier to assert the shared resolver (commit `7fdd120`). New exact-head CI pending.
+
+
+### Production seed boundary ported into core branch — 1 December 2026
+- Ported the production-seed implementation from the dirty sibling PR #27 into this core branch so the security gate is part of the same reviewable change set:
+  - production-mode canonical account filtering and Admin GABAH bootstrap in server/persistence.ts;
+  - dedicated production-seed verifier and package script;
+  - CI step for production seed boundary;
+  - production-mode Docker runtime smoke assertions for exactly one bootstrap administrator and zero demo users/assets/loans/contracts/notifications/tickets;
+  - CR-04/CR-05 PostgreSQL test explicitly sets GABAH_APP_MODE and verifies production fail-fast behavior;
+  - README and dedicated worklog alignment.
+- Source PR #27 remains open temporarily; after this exact-head CI confirms the port, close it as superseded to avoid duplicate implementation branches.
+- Port commits: `cdc9a7e`, `592b119`, `917fbb5`, `082cb64`.
+- Exact-head CI after the port is pending. Production readiness remains unapproved until the full CI and PostgreSQL migration gates are green.
