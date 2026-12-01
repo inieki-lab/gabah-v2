@@ -76,3 +76,22 @@ CI #184 confirmed the HeaderNavbar ticket wording was gone, then found one more 
 3. Rebase production-seed boundary work after the core branch is stable; rerun clean production PostgreSQL boot and upgrade checks.
 4. Continue full Dynamic RBAC audit: no role-name/department/title authorization fallbacks; all menus and modules permission/lifecycle-driven.
 5. Reconcile documentation against the actual active runtime and remove obsolete role catalogues, ticket/helpdesk, and room-booking guidance.
+
+
+## Scope correction and parallel CI fixes — 1 December 2026
+
+### Important product-scope correction
+A prior audit note incorrectly classified meeting-room booking as excluded. Rechecking the approved GABAH requirements confirms that **meeting-room booking is allowed as an optional module**, controlled by module lifecycle and Dynamic RBAC. The explicit V2 exclusion is **ticketing/helpdesk only**. Vehicle borrowing remains in scope. Humas and Sekretariat Direksi are ordinary users/functions with dynamically granted permissions, not hardcoded built-in roles.
+- PR #28, which proposed retiring meeting-room booking based on the incorrect assumption, was closed without merge. Migration 109 must not be applied.
+- PR #26's room organizer/check-in work may proceed if its authorization is entirely permission-driven and CI passes; no hardcoded Humas/Sekdir role checks are acceptable.
+
+### Additional exact-head CI findings and fixes
+1. Core branch CI run #332 (head `7e9b66d824ae6588e3c9f4d9a51079356f953c0b`) passed the asset-scope policy after correcting an obsolete verifier pattern, then failed Dynamic RBAC foundation at 149/150. The failing assertion expected a literal `: false;` pattern, while the implementation correctly gates owner-scope access with `isPostgresPersistenceActive() && hasRbacScope(...)`. Updated the verifier to assert the actual fail-closed condition.
+2. Earlier core run #331 failed at asset-scope policy because the verifier expected an obsolete multiline `return requireRbacPermission(...)` wrapper while the current implementation uses an equivalent arrow-expression wrapper. Updated the assertion to match the actual function contract.
+3. Production seed PR #27 run #331 failed because its vendor/knowledge verifier still required the retired IT/GA file-store write allowlist. Updated the test to assert the current fail-closed behavior (no legacy IT/GA role fallback; explicit PostgreSQL owner scope required).
+
+### Actions and current status
+- Core branch `ai/chatgpt/core-ci-doc-alignment-20261130` now has follow-up commits `7e9b66d` and `5a76d33`; new exact-head CI is expected after the latter.
+- Production seed branch `fix/production-seed-boundary-current` now has follow-up commit `bf8df32`; new exact-head CI is expected.
+- No PR merged. No production data or historical migration files changed.
+- These are verifier corrections only; they do not weaken application authorization.
