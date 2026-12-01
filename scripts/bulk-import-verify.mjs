@@ -145,12 +145,11 @@ async function main() {
     // NOTE: /api/auth/switch-role ROTATES the session (old token destroyed).
     // The non-admin guard test therefore runs LAST, after all admin-token tests.
 
-    // ---------- Canonical primary-role and Location-alias contract matrix ----------
+    // ---------- Canonical primary-role and independent location contract matrix ----------
     // Only two main profiles exist: Admin GABAH and Karyawan. Function/role
     // labels (Humas, IT, GA, Auditor, Sekretariat Direksi, ME Admin) are
     // secondary assignments and must never be created as primary profiles.
-    // Legacy location aliases (PIBC, Supply Chain/SC) map to Karyawan + office
-    // location; they are not primary profiles.
+    // Office location is a separate field; location names are never primary roles or divisions.
     const invalidPrimaryCreate = await req(base, 'POST', '/api/users', {
       token: adminToken,
       body: { name: 'Primary Role Humas', email: `primary.humas.${crypto.randomBytes(3).toString('hex')}@foodstation.co.id`, role: 'Humas' },
