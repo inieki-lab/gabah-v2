@@ -103,3 +103,5 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Updated the static module registry contract to the 10-module V2 baseline. The PostgreSQL run that exposed the stale test reached 181/190 assertions before stopping on those 9 obsolete module-lifecycle expectations; the corrected integration test is queued for re-verification.
 
 - The PostgreSQL integration now passes its 194/194 CR-04/CR-05 assertions and the revised module lifecycle checks. The next P0 live-security suite exposed one final legacy CR-06 room PATCH test; that test was removed because the room API is deliberately 404 and the negative-scope test already verifies all retired room API families.
+
+- The CI bulk-import contract test still expected old SC/PIBC/Supply Chain role aliases to be converted into locations. Replaced that obsolete expectation with the approved rule: only Karyawan/Admin GABAH profiles are accepted; PIBC/RPC are supplied explicitly in `office_location_id`, and IT/PIBC/Supply Chain are rejected as primary role aliases. The test now checks both explicit location assignment and rejection of location/function role aliases.
