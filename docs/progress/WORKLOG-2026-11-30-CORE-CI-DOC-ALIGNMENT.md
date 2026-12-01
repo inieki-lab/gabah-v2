@@ -260,3 +260,13 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Added explicit `assets:division=IT` and `assets:division=GA` scope snapshots to the canonical IT/GA test users, matching the existing PostgreSQL owner-scope migration (022/029). Location remains independent of owner division.
 - This does not grant GA write access to IT assets; GA's asset scope remains GA, while its separate IT workstation permission is read-only.
 - Exact-head CI rerun pending.
+
+
+## Remove test-account impersonation from the production UI/API — 1 December 2026
+
+- Found a Superadmin-only "Akun Terdaftar / pilih akun pengujian" switcher in HeaderNavbar, an App handler calling `/api/auth/switch-role`, an API client method, and a backend endpoint that rotated the admin session into another user's identity.
+- This was a testing/impersonation feature, not a business workflow. It confused dynamic role assignment with identity switching and exposed a privileged impersonation surface in the application.
+- Removed the account switcher and identity-switch handler/API client method/endpoint. Superadmin continues to manage users and Dynamic RBAC through Administration; each employee authenticates as their own account.
+- The profile dropdown now shows only the signed-in user's profile and password-change action. User administration lists remain available in the Administration module.
+- Extended primary-role regression checks to assert no impersonation endpoint, API client method or UI switcher remains.
+- Exact-head CI pending.
