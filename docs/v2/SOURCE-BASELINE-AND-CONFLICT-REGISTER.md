@@ -27,9 +27,9 @@ The following legacy artifacts prove that these workflows are implemented beyond
 
 | Domain | Frontend evidence | Migration / test evidence | V2 action |
 |---|---|---|---|
-| Helpdesk tickets | `TicketsView.tsx`, `CreateTicketModal.tsx`, ticket-related actions/components | `036_dynamic_rbac_auditor_ticket_create_deny.sql`, `044_pibc_me_helpdesk_queue.sql`, `046_dynamic_me_queue_capability.sql`, `047_me_ticket_assignment_permission.sql`; multiple `ticket-*-verify` scripts | Retain IT ticket intake, assignment, lifecycle, SLA and notifications as core; GA/PIBC ME queues are optional and assignment/location-driven; route IT directly to IT Support |
-| Meeting / room reservation | `MeetingRoomsView.tsx`, `CreateRoomReservationModal.tsx`, `MeetingMasterSettingsModal.tsx`, reservation slip UI | `015_room_reservations.sql`, `034_dynamic_rbac_room_reservation_capabilities.sql`, `099_room_reservation_collision_lock.sql`, `105_room_reservation_exclusion_constraint.sql`; room/reservation verification scripts | Do not rebuild the existing meeting-room/documentation application in the first V2 release; preserve it as a separate coexistence/integration workstream and retain its data |
-| Ticket-linked contract action | `ContractsView.tsx` is a known cross-domain integration point from prior source inspection | Contract domain and ticket domain coexist | Retain ticket-linked contract actions where approved; verify contract visibility, ticket ownership and permission checks end-to-end |
+| Helpdesk tickets (legacy/out of scope) | `TicketsView.tsx`, `CreateTicketModal.tsx`, ticket-related actions/components | `036_dynamic_rbac_auditor_ticket_create_deny.sql`, `044_pibc_me_helpdesk_queue.sql`, `046_dynamic_me_queue_capability.sql`, `047_me_ticket_assignment_permission.sql`; multiple `ticket-*-verify` scripts | Exclude all ticket/helpdesk/SLA workflows from GABAH V2 runtime, menus, APIs, permissions and acceptance tests. Preserve historical schema/records only for compatibility and retention; do not add new ticket data or workflow paths. |
+| Meeting / room reservation | `MeetingRoomsView.tsx`, `CreateRoomReservationModal.tsx`, `MeetingMasterSettingsModal.tsx`, reservation slip UI | `015_room_reservations.sql`, `034_dynamic_rbac_room_reservation_capabilities.sql`, `099_room_reservation_collision_lock.sql`, `105_room_reservation_exclusion_constraint.sql`; room/reservation verification scripts | May remain as an optional lifecycle-controlled GABAH V2 module with explicit Dynamic RBAC permissions. It must coexist safely with the existing application; do not claim integration or duplicate system-of-record data until boundaries are approved and verified. |
+| Ticket-linked contract action (legacy/out of scope) | `ContractsView.tsx` is a known historical cross-domain integration point | Contract domain and ticket domain coexist in the legacy source | Do not retain ticket-linked contract actions in GABAH V2. Contract/vendor lifecycle remains a standalone business domain with its own permissions, scope and audit trail. |
 
 The source also contains `SlaTimer.tsx`. Do not delete SLA-related code solely by filename: determine whether it is exclusively helpdesk SLA or shared with asset/maintenance service commitments.
 
@@ -74,7 +74,7 @@ Do not remove a workflow by deleting only its menu entry. For each retained, opt
 ## 8. Next work items
 
 - [ ] Inspect actual route mount table and map every route to auth middleware, permission checks and service authorization.
-- [ ] Inspect schema migration inventory and classify IT ticket dependencies to retain, meeting-room integration dependencies, and shared infrastructure.
+- [ ] Inspect schema migration inventory and classify ticket dependencies for historical retention only, optional meeting-room module dependencies, and shared infrastructure.
 - [ ] Inspect frontend menu registry and dashboard routing against the V2 scope.
 - [ ] Build role/persona × module × action × data-scope acceptance matrix.
 - [ ] Prepare a source-copy manifest that excludes secrets, generated state, local DBs, uploads and build artifacts.
