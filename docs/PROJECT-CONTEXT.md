@@ -20,9 +20,10 @@ This document records decisions and constraints explicitly supplied by the proje
 - Active office/operational locations recorded for the current model: HO, PIBC, RPC/SC, Pangsub, and Kantor Perawatan. Subang is closed/inactive; preserve historical references.
 - A person at any location may hold a job level such as Kadiv, Kadep, Kasi, or Staf. Location does not determine job level or permission.
 - Keep these dimensions separate: employee identity, application role/capability, permission, data scope, job level, organizational unit, office location, asset owner domain, physical asset location, and custodian/PIC.
-- Profil utama aplikasi hanya `Admin GABAH` (administrator sistem) dan `Karyawan` (seluruh pegawai). IT, GA, Auditor, Sekretariat Direksi, Humas, ME Admin, dan fungsi kerja lain adalah role/capability tambahan yang dibuat serta ditetapkan melalui Dynamic RBAC; tidak boleh dijadikan union role primer yang di-hardcode.
+- Profil utama akun hanya `Admin GABAH` dan `Karyawan`. Tidak ada katalog role operasional tetap atau role bawaan berdasarkan nama fungsi. Role operasional, permission, dan data scope dibuat serta dikelola secara dinamis oleh administrator.
+- Humas dan Sekretariat Direksi (Sekdir) adalah identitas pegawai biasa, bukan role, template role, atau jalur otorisasi khusus. Jika ada kebutuhan fungsi khusus (misalnya dokumentasi foto), berikan permission/capability spesifik kepada user atau role dinamis yang ditunjuk. Jangan membuat akses berdasarkan nama Humas/Sekdir, jabatan, atau unit.
 - RPC/SC dan PIBC tidak boleh muncul sebagai role aplikasi, divisi aktif, atau unit organisasi placeholder. Akun lama tetap dipertahankan sebagai profil Karyawan; assignment fungsi yang sah tetap terpisah melalui Dynamic RBAC. Nilai divisi/unit lama dipertahankan sebagai referensi historis nonaktif sampai ada pemetaan HR yang disetujui.
-- Role dan capability harus fleksibel dan dapat dikelola. Jangan hard-code katalog role fungsi atau menganggap jabatan/lokasi memberi permission.
+- Role operasional, permission, dan scope harus fleksibel dan dapat dikelola. Jangan hard-code katalog role fungsi atau menganggap nama fungsi, jabatan, unit, maupun lokasi memberi permission.
 
 ## 3. Asset ownership and access
 
@@ -35,7 +36,7 @@ This document records decisions and constraints explicitly supplied by the proje
 ## 4. Service routing and special capabilities
 
 - PIBC has ME (Mechanical/Electrical/Perawatan) operational maintenance capability. This is a maintenance function, not a ticket queue or application role.
-- Sekretariat Direksi and Humas are ordinary employee identities with additional, narrowly scoped capabilities. For example, a meeting-room request for photography/documentation should notify the relevant Humas staff.
+- Humas and Sekretariat Direksi are ordinary employee identities, not application roles. Any special workflow (for example, photography/documentation) must target explicit user/role permission assignments and must not infer access from Humas/Sekdir labels.
 - GA asset administration must be separated from GA supervisory/reporting responsibilities. Kasi GA is not automatically an asset data-entry/operator identity.
 - GA may have separate operational functions such as asset staff and an Admin GA marker for cakes/contracts; assignment must reflect approved duties, not inferred job title alone.
 
