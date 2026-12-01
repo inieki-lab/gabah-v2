@@ -215,29 +215,6 @@ export default function App() {
     initAuth();
   }, [refreshData]);
 
-  // Handle Role Switch (SECURITY CR-01: identity changes ONLY when the server
-  // confirms the switch and returns a fresh session token; no local fallback
-  // that would simulate a role change the server refused.)
-  const handleSelectUser = async (user: UserProfile) => {
-    try {
-      const res = await gabahApi.switchRole(user.id);
-      const targetUser = res?.user || res?.data?.user;
-      if (!targetUser) {
-        showToast('Alih peran ditolak oleh server.', 'warning');
-        return;
-      }
-      dataRefreshGeneration.current += 1;
-      clearRoleScopedData();
-      setCurrentUser(targetUser);
-      setCurrentTab('dashboard');
-      setMeetingCategoryFilter('all');
-      showToast(`Berpindah akun aktif: ${targetUser.name} (${targetUser.role_label || targetUser.role})`, 'info');
-      await refreshData();
-    } catch (err: any) {
-      showToast(err?.message || 'Alih peran ditolak oleh server.', 'warning');
-    }
-  };
-
   const refreshModuleStatuses = useCallback(async () => {
     setModuleStatusLoadFailed(false);
     try {
@@ -650,8 +627,6 @@ export default function App() {
       {/* Top Header Navbar with Account Menu & Scan Barcode */}
       <HeaderNavbar
         currentUser={currentUser}
-        allUsers={allUsers}
-        onSelectUser={handleSelectUser}
         onOpenScannerModal={() => setIsScannerModalOpen(true)}
         onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
         onChangePassword={() => setIsChangePasswordOpen(true)}
