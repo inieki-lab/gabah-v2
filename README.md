@@ -49,7 +49,7 @@
 
 ### C. Pengembangan mendatang (scope forthcoming)
 
-1. Booking kendaraan (aplikasi terpisah; bukan modul GABAH).
+1. Booking kendaraan — calon pengembangan mendatang setelah scope disetujui.
 2. Agent inventaris endpoint Windows/Linux.
 3. Integrasi sistem eksternal lainnya.
 
