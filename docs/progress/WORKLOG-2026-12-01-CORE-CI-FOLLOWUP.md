@@ -30,3 +30,11 @@
 - No production database was accessed or changed.
 - No existing records were deleted.
 - No direct main-branch changes.
+
+
+## API fallback regression — 1 December 2026
+
+- CI exposed that GET /api/tickets fell through to the SPA middleware and returned HTTP 200 with an HTML shell instead of a real API 404. The menu connectivity test still expected a ticket array, which contradicted the no-ticketing boundary.
+- Added a final /api fallback before Vite/static SPA middleware. Unknown API paths now return JSON HTTP 404 with code API_ROUTE_NOT_FOUND in both development and production.
+- Updated menu connectivity checks to remove Helpdesk from the sidebar collection list and explicitly verify that both the retired /api/tickets path and an arbitrary unknown API path return the JSON 404 contract.
+- Exact-head CI pending.
