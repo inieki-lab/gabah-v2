@@ -23,7 +23,7 @@ assert.match(assignedPc.name, /OptiPlex|Desktop|PC/i);
 const gaPc = db.assets.find(asset => asset.assigned_to?.id === 'USR-02');
 assert.ok(gaPc, 'the GA staff UAT account must retain its assigned desktop PC');
 
-assert.ok(!db.users.some(user => ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05'].includes(user.id)),
+assert.ok(!db.users.some(user => ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05', 'USR-RPC-READONLY'].includes(user.id)),
   'legacy demo personas must not appear in UAT seed users');
 assert.equal(db.assets.find(asset => asset.id === 'AST-HLT-001')?.status, 'available',
   'assets assigned to retired seed personas must return to the available pool');
