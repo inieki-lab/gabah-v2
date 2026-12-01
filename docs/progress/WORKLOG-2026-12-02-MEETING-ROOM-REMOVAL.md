@@ -94,3 +94,10 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - `test:asset-status-workflow-guard` no longer expects UUID generation for retired room reservation/type/facility records; UUID assertions remain for active asset, loan, log, and notification records.
 - `test:dashboard-scope` now verifies that dashboard source contains no retired room workflow references. `test:dashboard-owner-summary` applies the same boundary to dashboard and header.
 - CI run `46765362270` reached 105/105 checks in asset-scope and then exposed the next stale dashboard assertion; CI run `46765667402` confirmed dashboard-owner-summary passes after its update and reached the next stale dashboard-scope assertion. The latest head has these corrections; final CI is still pending.
+
+## PostgreSQL integration correction
+
+- Fresh PostgreSQL integration exposed an outdated lifecycle test that still expected 11 modules and used `meeting_rooms` as the sample module for enable/disable checks. That test contradicted the new product boundary.
+- Updated the active V2 registry expectation to 10 modules; it now asserts `meeting_rooms` is inactive, room permissions are inactive, and the historical `room_reservations` table remains present.
+- Generic module lifecycle integration now exercises the `knowledge` module (authorization, boolean validation, reason validation, disable enforcement, audit immutability, and reactivation). Separate assertions verify room API/module/audit endpoints stay unavailable and cannot be reactivated.
+- Updated the static module registry contract to the 10-module V2 baseline. The PostgreSQL run that exposed the stale test reached 181/190 assertions before stopping on those 9 obsolete module-lifecycle expectations; the corrected integration test is queued for re-verification.
