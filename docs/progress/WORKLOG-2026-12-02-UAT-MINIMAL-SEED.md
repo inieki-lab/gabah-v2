@@ -42,3 +42,5 @@ The larger integration persona matrix (Auditor, PIBC, legacy identities, and add
 
 - Extended CR-04/CR-05 live PostgreSQL integration: after the full persona test run in isolated `test` mode, the same database is restarted in `uat` mode. The integration now verifies four active core users, four retired canonical personas inactive (not deleted), Karyawan RPC profile/office location, active OptiPlex assignment, closed retired-user assignments, rejected pending loan, and reconciled contract PIC.
 - The standalone `test:uat-seed` also verifies the in-memory UAT seed; the PostgreSQL restart verifies the actual existing-database cleanup path.
+
+- First live PostgreSQL run caught an invalid `OFF-HO` office-location FK on a test-only legacy employee fixture. Removed that unsupported location assignment; the UAT core Karyawan remains explicitly at valid `OFF-RPC`.
