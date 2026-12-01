@@ -134,7 +134,7 @@ async function getAvailablePort() {
   });
 }
 
-function spawnServer({ port, databaseUrl, nodeEnv, appMode = 'uat' }) {
+function spawnServer({ port, databaseUrl, nodeEnv, appMode = 'test' }) {
   const child = spawn(process.execPath, [path.resolve(process.cwd(), 'dist/server.cjs')], {
     env: {
       ...process.env,
@@ -167,7 +167,7 @@ const IT_EMAIL = 'it.support@foodstation.co.id';
 const GA_EMAIL = 'ga@foodstation.co.id';
 const KARYAWAN_EMAIL = 'hendra.w@foodstation.co.id';
 const AUDITOR_EMAIL = 'auditor@foodstation.co.id';
-const SC_EMAIL = 'sc.warehouse@foodstation.co.id';
+const KARYAWAN_EMAIL = 'karyawan@foodstation.co.id';
 const PIBC_EMAIL = 'pibc.admin@foodstation.co.id';
 
 async function main() {
@@ -914,7 +914,7 @@ async function main() {
        LEFT JOIN gabah_roles r ON r.id = ur.role_id
        WHERE u.email = ANY($1::text[])
        ORDER BY u.email, r.role_key`,
-      [[ADMIN_EMAIL, IT_EMAIL, GA_EMAIL, AUDITOR_EMAIL, KARYAWAN_EMAIL, SC_EMAIL, PIBC_EMAIL]],
+      [[ADMIN_EMAIL, IT_EMAIL, GA_EMAIL, AUDITOR_EMAIL, KARYAWAN_EMAIL, KARYAWAN_EMAIL, PIBC_EMAIL]],
     );
     const rowsFor = email => profileRows.rows.filter(row => row.email === email);
     const hasRole = (email, roleKey, primary) => rowsFor(email).some(row =>
@@ -928,9 +928,9 @@ async function main() {
       && hasRole(AUDITOR_EMAIL, 'auditor', false) && hasRole(AUDITOR_EMAIL, 'karyawan', true);
     const adminProfile = rowsFor(ADMIN_EMAIL).every(row => row.role === 'Admin GABAH')
       && hasRole(ADMIN_EMAIL, 'superadmin', true);
-    const scLocationProfile = rowsFor(SC_EMAIL).every(row => row.role === 'Karyawan' && row.job_level_code === 'STAF' && row.unit_id === null && row.office_location_id === 'OFF-RPC')
-      && hasRole(SC_EMAIL, 'karyawan', true)
-      && !rowsFor(SC_EMAIL).some(row => ['supply_chain', 'pibc'].includes(row.role_key));
+    const karyawanLocationProfile = rowsFor(KARYAWAN_EMAIL).every(row => row.role === 'Karyawan' && row.job_level_code === 'STAF' && row.unit_id === null && row.office_location_id === 'OFF-RPC')
+      && hasRole(KARYAWAN_EMAIL, 'karyawan', true)
+      && !rowsFor(KARYAWAN_EMAIL).some(row => ['supply_chain', 'pibc'].includes(row.role_key));
     const pibcLocationProfile = rowsFor(PIBC_EMAIL).every(row => row.role === 'Karyawan' && row.job_level_code === 'STAF' && row.unit_id === null && row.office_location_id === 'OFF-PIBC')
       && hasRole(PIBC_EMAIL, 'karyawan', true)
       && !rowsFor(PIBC_EMAIL).some(row => ['supply_chain', 'pibc'].includes(row.role_key));
@@ -940,7 +940,7 @@ async function main() {
       itProfile && gaProfile && auditorProfile && adminProfile);
     record('RPC/PIBC accounts remain Karyawan at their respective office locations, not role templates',
       'SC user → OFF-RPC; PIBC user → OFF-PIBC; both primary Karyawan',
-      `SC=${scLocationProfile}; PIBC=${pibcLocationProfile}`,
+      `SC=${karyawanLocationProfile}; PIBC=${pibcLocationProfile}`,
       scLocationProfile && pibcLocationProfile);
     const legacyLocationCreateGrants = await profileClient.query(
       `SELECT COUNT(DISTINCT u.id)::int AS count
@@ -948,7 +948,7 @@ async function main() {
        JOIN gabah_user_roles ur ON ur.user_id = u.id::text
        JOIN gabah_role_permissions rp ON rp.role_id = ur.role_id
        WHERE u.email = ANY($1::text[]) AND rp.permission_key = 'assets.create'`,
-      [[SC_EMAIL, PIBC_EMAIL]],
+      [[KARYAWAN_EMAIL, PIBC_EMAIL]],
     );
     record('RPC/SC and PIBC Karyawan profiles have no implicit asset-create grant',
       '0 users with assets.create from any assigned role',
