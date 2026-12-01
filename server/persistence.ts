@@ -586,7 +586,7 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
           );
         }
         await client.query(
-          "UPDATE loans SET status = 'cancelled', updated_at = NOW() WHERE borrower_id = $1 AND status = 'pending_approval'",
+          "UPDATE loans SET status = 'rejected', rejection_reason = COALESCE(rejection_reason, 'Pemohon fixture dinonaktifkan pada seed UAT minimal.'), updated_at = NOW() WHERE borrower_id = $1 AND status = 'pending_approval'",
           [retiredUser.id],
         );
         await client.query(
