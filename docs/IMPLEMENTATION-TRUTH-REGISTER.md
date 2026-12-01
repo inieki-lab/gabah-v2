@@ -1,3 +1,5 @@
+> **HISTORICAL ARCHIVE — NOT THE GABAH V2 IMPLEMENTATION REGISTER.** This snapshot records legacy GABAH-GAS source observations at `main` commit `57b69b3` reviewed on 24 November 2026. It predates the V2 product-scope corrections and must not be used to authorize or describe current V2 behavior. For current V2 product scope and decisions, use `docs/v2/PRD.md`, `docs/v2/DECISIONS.md`, and `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md`. For the legacy source inventory/conflicts used during V2 extraction, see `docs/v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md`. Runtime status and test results must be verified against the exact current branch/commit.
+
 # GABAH — Implementation Truth Register
 
 **Baseline reviewed:** `main` at `57b69b3` (PR #264 merge)  

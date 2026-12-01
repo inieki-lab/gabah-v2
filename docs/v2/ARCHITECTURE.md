@@ -39,7 +39,7 @@ Avoid a large rewrite into microservices. Start with a modular monolith and clea
 ## 4. Domain boundaries
 Initial domains: Identity and access administration; Asset register and lifecycle; Employee self-service; Asset loans and handover; Asset maintenance; Software licences; Vendors and contracts; Reports and audit.
 
-Ticket/helpdesk, meeting reservation and vehicle booking are not V2-owned domains. Legacy data must be handled under a separate retention/migration decision. Do not delete historical tables as a shortcut to removing a menu.
+IT Helpdesk/ticketing is not a V2-owned domain. Meeting-room booking/documentation and vehicle borrowing may be enabled as optional, lifecycle-controlled V2 modules with explicit Dynamic RBAC permissions and separate system-of-record boundaries; do not assume integration with existing applications. Legacy ticket data must be handled under a separate retention/migration decision. Do not delete historical tables as a shortcut to removing a menu.
 
 ## 5. Integration boundary
 No external system name, URL, SSO, API or deep link may be invented. For every approved integration document system owner, process owner, authoritative data source, authentication, API contract, failure behavior, data classification, retention, audit and manual fallback. Until verified, describe a system as external/unintegrated.

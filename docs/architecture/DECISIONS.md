@@ -1,3 +1,5 @@
+> **ARCHITECTURE HISTORY — NOT THE V2 PRODUCT DECISION AUTHORITY.** Current owner-approved product scope, role model, and business rules live in `docs/v2/PRD.md`, `docs/v2/DECISIONS.md`, and `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md`. Use this file only for historical architecture rationale; revalidate every ADR against the V2 documents before implementation.
+
 # GABAH — Architectural Decision Records (ADRs)
 
 **Dokumen:** `docs/architecture/DECISIONS.md`  

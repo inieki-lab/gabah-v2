@@ -64,8 +64,8 @@ Role bersifat **dinamis**, bukan statis hard-coded.
 
 - **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
 - `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
-- Role operasional dibuat dinamis sesuai kebutuhan; contoh domain capability adalah pengelolaan aset, keuangan, audit, dan pemeliharaan. Ini bukan katalog role bawaan.
-- Humas dan Sekretariat Direksi (Sekdir) adalah user biasa, bukan role atau template role. Fungsi khusus hanya diberikan lewat permission eksplisit kepada user/role dinamis yang ditunjuk.
+- Role operasional dibuat sesuai kebutuhan administrator dan tidak dibatasi katalog tetap (misalnya fungsi pengelolaan aset, keuangan, audit, atau pemeliharaan).
+- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
 - GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
 
@@ -254,7 +254,8 @@ Run `chmod +x deploy.sh && ./deploy.sh` on Linux server after preparing producti
 | Dokumen | Status | Otoritas |
 |---|---|---|
 | [PROJECT-CONTEXT.md](./docs/PROJECT-CONTEXT.md) | Produk | Business decisions |
-| [IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) | Implementasi | Source truth |
+| [v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md](./docs/v2/SOURCE-BASELINE-AND-CONFLICT-REGISTER.md) | V2 source inventory | Legacy source evidence and known conflicts (not current test proof) |
+| [IMPLEMENTATION-TRUTH-REGISTER.md](./docs/IMPLEMENTATION-TRUTH-REGISTER.md) | Legacy archive | Historical 24-Nov GABAH-GAS baseline; not V2 implementation truth |
 | [AI-CHANGE-GUARDRAILS.md](./docs/AI-CHANGE-GUARDRAILS.md) | Eng | Change guardrails |
 | [v2/PRD.md](./docs/v2/PRD.md) | Produk | Full V2 scope |
 

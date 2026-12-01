@@ -11,10 +11,10 @@
 
 When sources disagree, do not silently choose one. Record the conflict and resolve it using this order:
 
-1. **Explicit, latest owner-approved business decisions** recorded in `docs/PROJECT-CONTEXT.md`, `docs/product/BUSINESS-RULES.md`, or a dated decision in `docs/architecture/DECISIONS.md`.
+1. **Explicit, latest owner-approved V2 decisions** recorded in `docs/v2/DECISIONS.md` and `docs/PROJECT-CONTEXT.md`. Legacy business-rule/architecture decision documents are historical references unless a specific rule is revalidated and copied into the V2 decision log.
 2. **Current executable implementation**: server routes/domain services, authorization policies, frontend workflows, SQL migrations, configuration and tests. This describes what the application actually does, not necessarily what the business wants.
 3. **Verified test evidence** from exact commit CI, integration tests and browser UAT. Test evidence proves only the scenarios actually exercised.
-4. **Product intent and requirements** in `PRD.md` and `docs/product/REQUIREMENTS.md`. Requirements may be unimplemented.
+4. **Product intent and requirements** in `docs/v2/PRD.md` and traceable `docs/product/REQUIREMENTS.md`. Requirements may be unimplemented.
 5. **Architecture/API/database/design specifications**. These must be reconciled with current code and migrations; they are not proof by themselves.
 6. **Historical audits, worklogs and old PR descriptions**. These are time-stamped evidence, not current truth unless revalidated.
 
@@ -26,7 +26,7 @@ Before any task:
 1. Read this guide and `README.md`.
 2. Read `docs/AI-CHANGE-GUARDRAILS.md` and `docs/PROJECT-CONTEXT.md`.
 3. Read `docs/v2/ROADMAP-AND-ACCEPTANCE.md` for current V2 gates. Treat `docs/IMPLEMENTATION-TRUTH-REGISTER.md` as a historical 24-Nov baseline unless its specific row has been revalidated on the current V2 head.
-4. Read the relevant product/business rule and architecture documents.
+4. Read `docs/v2/PRD.md`, `docs/v2/DECISIONS.md`, and `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md` first. Read legacy business/architecture documents only when tracing retained historical behavior or migration compatibility.
 5. Inspect the relevant frontend, API route, domain service, authorization/scope policy, DB migration and tests.
 6. Check recent WORKLOG/UAT and open PRs to avoid repeating or overwriting work.
 7. State the target branch, current commit, task scope, known constraints and evidence available.
@@ -42,15 +42,17 @@ Never assume that a document is current because its title says “Authoritative�
 | `docs/PROJECT-CONTEXT.md` | Owner-approved business context and non-negotiable product constraints | Proof that the implementation already conforms |
 | `docs/v2/ROADMAP-AND-ACCEPTANCE.md` | Current V2 acceptance gates, sequencing and owner decisions | Proof that a gate passed before exact-head evidence exists |
 | `docs/IMPLEMENTATION-TRUTH-REGISTER.md` | Historical 24-Nov source-inspection baseline; revalidate before reuse | Current V2 status, test evidence, or approval to change business policy |
-| `PRD.md` | Product vision, scope, actors and business outcomes | Runtime implementation evidence |
+| `docs/v2/PRD.md` | Current V2 product vision, scope, actors and business outcomes | Runtime implementation evidence |
+| `docs/v2/DECISIONS.md` | Current owner-approved V2 decisions and supersession status | Runtime implementation evidence |
+| `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md` | Current V2 role, permission, scope and module lifecycle model | Proof that runtime enforcement is complete |
 | `docs/product/REQUIREMENTS.md` | Traceable functional/non-functional requirements | Claim that requirements are implemented |
-| `docs/product/BUSINESS-RULES.md` | Owner-approved business rules and unresolved decisions | Guesswork inferred from old code |
+| `docs/product/BUSINESS-RULES.md` | Historical business-rule reference; revalidate each rule against V2 decisions before reuse | Current V2 product policy or permission to reintroduce legacy workflows |
 | `docs/architecture/ARCHITECTURE.md` | Actual system boundaries and component/data flow | Future architecture unless marked proposed |
 | `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md` | Authoritative V2 permission, role-assignment, scope and module model | Proof that runtime enforcement is complete |
 | `docs/architecture/RBAC.md` | Historical GABAH-GAS reference; use only for explicitly retained legacy context | Current V2 role catalogue, account roster, or authorization contract |
 | `docs/architecture/DATABASE-DESIGN.md` | Actual schema, migrations, constraints and data lifecycle | A schema design that ignores migrations |
 | `docs/architecture/API-DESIGN.md` | Actual API contracts, auth transport, validation and authorization | Endpoint inventory copied from memory |
-| `docs/architecture/DECISIONS.md` | Dated decisions, rationale, status and supersession | Undated list of aspirations |
+| `docs/architecture/DECISIONS.md` | Historical architecture decision log; V2 decisions live in `docs/v2/DECISIONS.md` | Current V2 product authority unless explicitly cross-referenced and re-approved |
 | `docs/asset/ASSET-NUMBERING.md` | Approved numbering policy plus implementation limitations | Authority to invent corporate numbering standards |
 | `docs/design/DESIGN-SYSTEM.md` | Implemented visual tokens and interaction conventions | Substitute for workflow/accessibility UAT |
 | `docs/testing/UAT.md` and `MASTER-TEST-STRATEGY.md` | Executable scenarios, expected results and evidence | Evidence of PASS before execution |
@@ -80,7 +82,8 @@ These are owner-provided project constraints, recorded in detail in `docs/PROJEC
 - “Supply Chain” is referred to as RPC in current organizational terminology; do not reintroduce SC as a role or treat a location as a division without an approved rule.
 - Job level (Direksi/Kadiv/Kadep/Kasi/Staf), organizational unit, application role, permissions, data scope, asset owner and physical location are separate dimensions.
 - Superadmin has full administration authority. Other access must be permission- and scope-driven on the server, not inferred from labels or hidden UI controls.
-- There is no fixed operational-role catalog. Humas and Sekretariat Direksi (Sekdir) are ordinary users, never built-in roles or role templates. Any special capability must be explicitly assigned through Dynamic RBAC. Do not infer an `Admin GA` role from job title or organizational unit.
+- Each employee authenticates as their own account. Do not add role simulation, account impersonation, or a Superadmin test-account switcher; Superadmin manages user records and Dynamic RBAC assignments through Administration.
+- Static UAT personas are limited to Admin GABAH/Superadmin, IT, GA/staf GA, and an ordinary Karyawan with an assigned PC. Other test personas must be temporary test fixtures, not canonical seeded accounts; production must not seed synthetic users or operational demo records.
 - PIBC maintenance includes ME (Mechanical/Electrical/Perawatan). GABAH V2 excludes IT Helpdesk, tickets, ticket queues, ticket intake, and ticket SLAs. Maintenance remains a separate asset-maintenance domain; do not infer a helpdesk workflow from legacy code.
 - Do not finalize or invent corporate asset-number formats until the company standard is confirmed. Existing numbering implementation and historical records must be preserved pending an approved decision.
 - Preserve existing data and workflows. No destructive migration, bulk reclassification, reset, or merge without explicit approval and a verified rollback plan.
@@ -91,8 +94,8 @@ If any item conflicts with newer owner-approved documentation, record and resolv
 
 Every change that affects a workflow, role, permission, data scope, API, schema, deployment, numbering, notification, or user-visible behavior must update the relevant documents in the same PR:
 1. Requirements — add/change requirement and acceptance criteria if product behavior changes.
-2. Business rules — record approved rule or mark decision required.
-3. Architecture/API/DB/RBAC — update only the affected technical contract.
+2. V2 decisions — record approved rule or mark decision required in `docs/v2/DECISIONS.md`.
+3. V2 architecture/API/DB/RBAC — update only the affected technical contract.
 4. UAT — add or revise a test with persona, preconditions, action, expected result, negative case and evidence.
 5. WORKLOG — record what changed, commit, exact tests, results, risks and next work.
 6. README — update only if entry-point instructions, stack, runtime or document map changed.
