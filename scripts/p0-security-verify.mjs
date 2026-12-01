@@ -309,7 +309,7 @@ async function main() {
     {
       const dev = readDevCredentials();
       const kLogin = await req(base, 'POST', '/api/auth/login', {
-        body: { email: 'hendra.w@foodstation.co.id', password: process.env.GABAH_INITIAL_USER_PASSWORD || dev['hendra.w@foodstation.co.id'] || '' },
+        body: { email: 'karyawan@foodstation.co.id', password: process.env.GABAH_INITIAL_USER_PASSWORD || dev['karyawan@foodstation.co.id'] || '' },
       });
       if (kLogin.status === 200 && kLogin.setCookie) {
         karyawanToken = kLogin.setCookie.split(';', 1)[0];
@@ -319,7 +319,7 @@ async function main() {
         record(
           'CR-01 ordinary user setup (login Karyawan)',
           '200',
-          `HTTP ${kLogin.status}; devfile_entries=${Object.keys(dev).length}; has_hendra=${('hendra.w@foodstation.co.id' in dev)}; has_hendra_retry=${('hendra.w@foodstation.co.id' in dev2)}; adminRetry=${(await req(base, 'POST', '/api/auth/login', { body: { email: adminEmail, password: adminPass } })).status}`.slice(0, 120),
+          `HTTP ${kLogin.status}; devfile_entries=${Object.keys(dev).length}; has_karyawan=${('karyawan@foodstation.co.id' in dev)}; has_karyawan_retry=${('karyawan@foodstation.co.id' in dev2)}; adminRetry=${(await req(base, 'POST', '/api/auth/login', { body: { email: adminEmail, password: adminPass } })).status}`.slice(0, 120),
           false,
         );
       }
