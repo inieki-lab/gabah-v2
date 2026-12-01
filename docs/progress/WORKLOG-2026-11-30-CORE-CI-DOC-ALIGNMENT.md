@@ -219,3 +219,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Moved the source read before the first assertion that uses it. No authorization assertion or runtime policy was weakened.
 - Combined this correction with the CI-only test-mode environment fix in this branch so the workflow can proceed through the loan authorization and shared PostgreSQL rate-limit stages.
 - Exact-head CI is pending; no claim of PASS.
+
+
+## Room queue Dynamic RBAC assertion follow-up — 1 December 2026
+
+- CI run #410 reached the meeting-room integration suite after the loan authorization harness correction and failed one stale source assertion.
+- The verifier still expected `hasApplicationRole(actor, 'ga'/'it')`, but current runtime correctly requires explicit `room_reservations.it_facilities.read` and `room_reservations.documentation.read` permission keys and fails closed in file-store mode.
+- Updated the verifier to assert the current permission-only policy and reject fixed GA/IT role fallback. Runtime authorization was not weakened.
+- Exact-head CI rerun pending.
