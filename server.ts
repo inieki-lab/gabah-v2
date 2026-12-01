@@ -259,6 +259,21 @@ async function startServer() {
     ].some(prefix => matchesApiPrefix(path, prefix));
   };
 
+  // GABAH V2 explicitly excludes meeting-room booking. Retired endpoint
+  // families are denied before any legacy handlers below can execute.
+  app.use([
+    '/api/meeting-rooms',
+    '/api/room-reservations',
+    '/api/meeting-types',
+    '/api/meeting-facilities',
+  ], (_req, res) => {
+    res.status(404).json({
+      success: false,
+      code: 'FEATURE_NOT_AVAILABLE',
+      message: 'Fitur ruang meeting tidak tersedia di GABAH V2.',
+    });
+  });
+
   // This guard runs after authentication and before all business routes.
   // Unmanaged endpoints (login, health, notifications, administration) bypass
   // module status checks; missing registry state fails closed for managed APIs.
