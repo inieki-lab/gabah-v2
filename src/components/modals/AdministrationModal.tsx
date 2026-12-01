@@ -1568,7 +1568,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
       department: user.department || '',
       job_level_code: (user as any).job_level_code || '',
       unit_id: (user as any).unit_id || '',
-      office_location_id: (user as any).office_location_id || (user.role === 'Supply Chain' ? 'OFF-RPC' : user.role === 'PIBC' ? 'OFF-PIBC' : ''),
+      office_location_id: (user as any).office_location_id || '',
       phone: user.phone || '',
       is_active: user.is_active !== undefined ? user.is_active : true,
       telegram_chat_id: user.telegram_chat_id || '',
@@ -1581,13 +1581,10 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
   // Keep client-side CSV validation aligned with the server bulk-import
   // allowlist. Role operasional dibuat dan ditetapkan terpisah melalui
   // Dynamic RBAC, tidak diimpor sebagai profil primer.
-  const validImportRoles = [...PRIMARY_PROFILE_ROLES.map(r => r.value as string), 'Superadmin', 'Supply Chain', 'SC', 'PIBC'];
-  // Legacy SC/PIBC values are allowed through the preview only so existing
-  // employee records can be preserved. The server accepts them only when the
-  // same user already has that legacy value; new assignments are rejected.
-  const validImportDivisions = [...divisions.map(d => String(d.code)), 'SC', 'PIBC'];
+  const validImportRoles = [...PRIMARY_PROFILE_ROLES.map(r => r.value as string), 'Superadmin'];
+  const validImportDivisions = divisions.filter(d => !['SC', 'PIBC'].includes(String(d.code).toUpperCase())).map(d => String(d.code));
   const validImportJobLevels = jobLevels.filter(j => j.is_active).map(j => String(j.code));
-  const validImportUnitIds = [...orgUnits.filter(u => u.is_active).map(u => String(u.id)), 'UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB'];
+  const validImportUnitIds = orgUnits.filter(u => u.is_active && !['UNIT-SC', 'UNIT-PIBC', 'UNIT-PIBC-ME', 'UNIT-PANGSUB'].includes(String(u.id).toUpperCase())).map(u => String(u.id));
   const validImportOfficeLocationIds = officeLocations.filter(l => l.is_active).map(l => String(l.id));
 
   const handleImportFilePicked = async (file: File) => {
@@ -3720,7 +3717,7 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
                   <select value={newOrgUnitData.division_code}
                     onChange={e => setNewOrgUnitData(p => ({ ...p, division_code: e.target.value }))}
                     className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-emerald-500">
-                    {['IT', 'GA', 'SC', 'PIBC', 'Audit', 'Umum'].map(d => <option key={d} value={d}>{d}</option>)}
+                    {['IT', 'GA', 'Audit', 'Umum'].map(d => <option key={d} value={d}>{d}</option>)}
                   </select>
                   <button type="submit" disabled={isSubmittingOrgMaster}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-50 flex items-center gap-1">
