@@ -211,3 +211,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - PR #26 remains a separate optional meeting-room organizer/check-in capability branch; it also requires rebase after core stabilization.
 
 - CI on head `53c578c` passed all prior authorization, RBAC, production-seed, and 112/112 contract groups before failing the dashboard-attention middleware verifier. The verifier still expected the removed role_keys fallback and direct PostgreSQL-only scope call. Updated it to assert explicit loans.read + shared hasActorRbacScope and no role-label/role_keys fallback (commit `aa6a538`). New exact-head CI pending.
+
+
+## Loan authorization CI harness follow-up — 1 December 2026
+
+- CI run #403 and its follow-up run #405 exposed `ReferenceError: Cannot access 'loanServiceSource' before initialization` in `scripts/loan-authz-verify.mjs`.
+- Moved the source read before the first assertion that uses it. No authorization assertion or runtime policy was weakened.
+- Combined this correction with the CI-only test-mode environment fix in this branch so the workflow can proceed through the loan authorization and shared PostgreSQL rate-limit stages.
+- Exact-head CI is pending; no claim of PASS.
