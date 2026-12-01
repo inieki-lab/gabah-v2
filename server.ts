@@ -4616,7 +4616,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/room-reservations/:id/checkin', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkin')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedIn = await GabahDomainService.checkinRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedIn });
@@ -4628,7 +4628,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/room-reservations/:id/checkout', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkout')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedOut = await GabahDomainService.checkoutRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedOut });
