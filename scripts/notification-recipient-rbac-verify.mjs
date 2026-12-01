@@ -10,8 +10,14 @@ const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
 
 assert.match(server, /const isNotificationRecipient = \(actor: ServerUser, notification: any\): boolean =>/);
-assert.ok((db.match(/permission_keys: \['notifications\.read'/g) || []).length >= 5,
+assert.ok((db.match(/permission_keys: \['notifications\.read'/g) || []).length >= 6,
   'file-store canonical employee fixtures must explicitly include notifications.read');
+for (const email of ['it.support@foodstation.co.id', 'ga@foodstation.co.id']) {
+  const start = db.indexOf("email: '" + email + "'");
+  const end = db.indexOf('},', start);
+  assert.ok(start >= 0 && end > start && db.slice(start, end).includes("'notifications.read'"),
+    email + ' fixture must have the explicit notification-read permission');
+}
 assert.match(server, /if \(notification\.recipient_user_id\) return notification\.recipient_user_id === actor\.id;/);
 assert.match(server, /const notificationRoleKey = \(label: string\): string =>/);
 assert.match(server, /hasApplicationRole\(actor, notificationRoleKey\(notification\.recipient_role\)\)/);
