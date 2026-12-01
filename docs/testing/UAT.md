@@ -28,6 +28,8 @@
 > **SECURITY:** Jangan menulis password, token, atau kredensial aktual di dokumen, log, screenshot, atau commit. Gunakan akun uji yang dibuat melalui provisioning/reset resmi pada database UAT. Email dan nama dari seed lama bukan daftar pegawai resmi dan tidak boleh dipakai sebagai dasar mapping HR atau assignment produksi.
 
 > **Penting:** Dynamic RBAC tidak memiliki daftar role bisnis tertutup. Baris di bawah adalah cakupan persona yang wajib diuji, bukan daftar role yang harus dikodekan permanen. Siapkan akun uji terpisah untuk setiap konteks dan catat ID/assignment aktual pada bukti UAT yang disanitasi.
+>
+> **Akun seed UAT default:** hanya Admin GABAH, pegawai IT, pegawai GA, dan satu Karyawan dengan PC terpasang. Baris persona lain di matriks adalah skenario konfigurasi yang dibuat/ditetapkan secara eksplisit saat UAT, bukan akun dummy yang otomatis disediakan.
 
 | Persona uji | Konfigurasi yang harus disiapkan | Fokus pengujian |
 |:---|:---|:---|
