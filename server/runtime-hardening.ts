@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { db, ServerUser, ServerSession } from './db';
 import { authenticateRequest, checkApiRateLimit } from './auth';
 import { isPostgresPersistenceActive, isPostgresFailureLatched } from './persistence';
-import { isSuperadminActor, isAuditorActor, isReadOnlyActor, hasRbacScope, hasRbacPermission, hasActorRbacScope } from './rbac-policy';
+import { isSuperadminActor, isAuditorActor, isReadOnlyActor, hasRbacPermission, hasActorRbacScope } from './rbac-policy';
 import { GabahDomainService } from './services';
 import { extractClientIp } from './requestContext';
 
