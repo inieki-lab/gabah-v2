@@ -27,3 +27,8 @@
 - `934c2c1828b7104aff1617faee482bf5b4ab99b5` PostgreSQL regression fixture
 - `c8992f71cb637714dfee7b6cbd70b3314988ae46` contract verifier
 - `b4596e336a274db818381d23081dcb583e11dfe4` migration 109
+
+
+## Shared identity-security cleanup — 1 December 2026
+
+- Removed the Superadmin test-account impersonation/switch-role UI, client method and backend endpoint. Account administration remains in Administration; employees authenticate as themselves.
