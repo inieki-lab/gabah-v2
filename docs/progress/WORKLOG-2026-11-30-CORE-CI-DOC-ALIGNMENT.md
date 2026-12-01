@@ -162,3 +162,11 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - CI on head `9b149be` passed the notification recipient integration (14/14), plus preceding source contracts and PostgreSQL CR-04/CR-05 integration groups (190/190 and 50/50), then failed the effective-permission UI verifier.
 - The verifier still expected a direct Auditor-specific check inside loan approval. Current implementation correctly routes every write through `hasEffectivePermission()`, which applies the generic `security.read_only` deny-write policy to any role. Updated the verifier to assert that generic policy instead of a fixed Auditor special case.
 - Latest core branch commit: `49dd05eae0813e6131572edd2adc4f482680e6a4`; exact-head CI pending.
+
+
+### Critical loan owner-scope authorization fix — 1 December 2026
+- CI on head `49dd05e` passed all preceding suites (including 14/14 notification recipient checks, 190/190 and 50/50 contract groups, effective-permission UI) and exposed a real file-store loan authorization gap.
+- In file-store test mode, `canOperateLoan()` required the operation permission but did not require an owner-domain scope. As a result, a GA custodian with loans.handover could hand over an IT-owned asset, and a non-borrower employee with loans.return could return another user's loan. PostgreSQL mode already enforced permission + owner scope.
+- Added explicit `permission_scopes` snapshots to the ServerUser test-fixture model and canonical IT/GA fixtures. File-store loan operations now require both the explicit operation permission and matching `loans` owner scope; role labels and role keys alone never grant custody authority. Borrower self-return remains allowed only for the borrower's own loan.
+- Added a source-contract assertion for file-store owner-scope enforcement. Commits: `b62fef3`, `57b6e02`, `a3056ec`.
+- This is a security fix, not a test relaxation. Exact-head CI after these commits is pending.
