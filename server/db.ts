@@ -694,7 +694,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
 ];
 
-const CORE_DEMO_USER_IDS = new Set(['USR-01', 'USR-02', 'USR-03', 'USR-SC']);
+const CORE_UAT_USER_IDS = new Set(['USR-01', 'USR-02', 'USR-03', 'USR-SC']);
 
 /**
  * Development/UAT seed catalogue is intentionally minimal: one administrator,
