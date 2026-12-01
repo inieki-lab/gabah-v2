@@ -95,3 +95,27 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Production seed branch `fix/production-seed-boundary-current` now has follow-up commit `bf8df32`; new exact-head CI is expected.
 - No PR merged. No production data or historical migration files changed.
 - These are verifier corrections only; they do not weaken application authorization.
+
+
+## Documentation cleanup and follow-up verifier alignment — 1 December 2026
+
+### Documentation corrections completed on this branch
+- Replaced the obsolete root DYNAMIC-RBAC overview with a pointer to the authoritative V2 RBAC specification. Removed stale permission-category examples that included ticketing.
+- Removed the historical ADR section titled “9 Roles” from docs/architecture/DECISIONS.md. Updated the remaining meeting-room decision to use explicit permissions/scopes and optional module lifecycle; no Humas/Sekdir name-based authorization.
+- Removed the legacy named employee/email/credential fixture roster from docs/architecture/RBAC.md. The file remains explicitly a historical GABAH-GAS reference, not a V2 account roster.
+- Updated docs/GABAH-DOCUMENTATION-CONTROL.md so the V2 RBAC spec is authoritative and the old architecture/RBAC file is historical.
+- Corrected docs/v2/LEGACY-DOCUMENTATION-MIGRATION-MAP.md: meeting-room and vehicle workflows are optional lifecycle-controlled modules; ticketing/helpdesk alone is excluded.
+- Marked docs/IMPLEMENTATION-TRUTH-REGISTER.md as a historical 24-Nov baseline and corrected its Auditor/read-only description to reflect explicit audit.read and security.read_only permissions rather than a fixed Auditor role rule.
+
+### Exact-head CI diagnosis
+- CI run #332 (head 841331b) failed in vendor/knowledge fail-closed verification because that verifier still encoded an obsolete file-store IT/GA role allowlist. Replaced it with checks for explicit Dynamic RBAC, owner-scope enforcement for vendor writes, and absence of legacy role fallbacks/file-store bypass.
+- CI run #333 (head 1652db5) failed one asset-scope assertion because its verifier did not allow TypeScript type annotations in the Dynamic RBAC wrapper signature. Updated the assertion to match the actual typed arrow-expression wrapper.
+- Earlier source-contract failures were corrected in scripts/loan-authz-verify.mjs, scripts/asset-scope-policy-verify.mjs, scripts/dynamic-rbac-foundation-verify.mjs, and scripts/vendor-knowledge-rbac-fail-closed-verify.mjs. These changes align assertions with the current code; they do not relax application authorization.
+- Current latest branch commit after these fixes: `b9ce6e263e3e055df959905099ce076ebdbe85b5`; exact-head CI is pending.
+- Production seed PR branch received corresponding verifier update commit `2368ebf1c3fff9be80e0719f6e8e13f4233a2ce6`; exact-head workflow association was not returned at time of this log update.
+
+### Remaining gates
+- Obtain a complete green exact-head CI run on the core branch.
+- Obtain a complete green exact-head CI run on production-seed PR #27; resolve dirty base/conflicts before considering integration.
+- Re-run fresh PostgreSQL and upgrade migrations, then browser UAT for Superadmin, ordinary employee, IT, GA, Auditor/read-only, and custom permission bundles.
+- Keep PR #4 and PR #27 open until these gates pass. Do not merge a failing/unstable head.
