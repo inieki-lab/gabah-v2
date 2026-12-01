@@ -15,8 +15,7 @@ import {
   ExternalLink,
   BookOpen,
   UserCheck,
-  Building2,
-  Camera
+undefined  Camera
 } from 'lucide-react';
 import { Asset, Loan, UserProfile, AuditLog } from '../../types';
 import { GabahService, formatRupiah, formatDateTime, formatDate } from '../../services/gabahService';
@@ -55,6 +54,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     return false;
   };
+  const canReadDocumentationQueue = false;
   const canCreateLoan = hasEffectivePermission('loans.create');
   const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
@@ -218,8 +218,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
             </div>
-
-          {/* Peminjaman Saya */}
           <div 
             onClick={() => onNavigate('loans')}
             className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
@@ -332,60 +330,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           
           {/* Main employee content follows explicit permission grants. */}
 
-                <div className="space-y-3">
-                  {docReservations.map((res) => (
-                    <div 
-                      key={res.id}
-                      className="p-3.5 rounded-xl bg-sky-50/60 border border-sky-200/80 hover:border-sky-300 transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="p-2.5 rounded-xl bg-sky-500 text-white mt-0.5 shadow-xs shrink-0">
-                          <Camera className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-sm text-slate-900">{res.title}</span>
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white text-sky-800 border border-sky-300 shadow-2xs">
-                              {res.room_name}
-                            </span>
-                          </div>
-                          <div className="text-xs text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
-                            <span>Tanggal: <strong>{res.date}</strong></span>
-                            <span>•</span>
-                            <span>Waktu: <strong>{res.start_time} - {res.end_time} WIB</strong></span>
-                            <span>•</span>
-                            <span>Pemohon: <strong>{res.organizer_name}</strong> ({res.organizer_department})</span>
-                          </div>
-                          {res.documentation_notes && (
-                            <p className="text-xs text-sky-900 bg-sky-100/70 p-2 rounded-lg mt-2 border border-sky-200 font-medium">
-                              📸 <strong>Instruksi Dokumentasi:</strong> {res.documentation_notes}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex sm:flex-col items-center sm:items-end justify-between shrink-0 gap-1.5">
-                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${
-                          res.status === 'approved' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
-                          res.status === 'in_use' ? 'bg-blue-100 text-blue-800 border border-blue-300 animate-pulse' :
-                          'bg-amber-100 text-amber-800 border border-amber-300'
-                        }`}>
-                          {res.status === 'approved' ? 'Disetujui GA' : res.status === 'in_use' ? 'Sedang Berlangsung' : 'Menunggu GA'}
-                        </span>
-                        <button
-                          onClick={() => onNavigate('meeting_rooms')}
-                          className="text-[11px] font-bold text-sky-700 hover:text-sky-900 underline flex items-center gap-1 mt-1"
-                        >
-                          Buka Agenda Rapat
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            /* Standard Employee Peminjaman Saya (8 cols) */
             <div className="lg:col-span-8 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -408,7 +352,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <CalendarClock className="w-10 h-10 text-slate-400 mx-auto" />
                   <p className="text-sm font-semibold text-slate-700">Belum Ada Peminjaman Barang</p>
                   <p className="text-xs text-slate-500 max-w-md mx-auto">
-                    Anda belum memiliki pengajuan peminjaman aset saat ini. Anda dapat meminjam mobil dinas, laptop cadangan, atau ruangan rapat.
+                    Anda belum memiliki pengajuan peminjaman aset saat ini. Anda dapat mengajukan peminjaman aset yang tersedia sesuai hak akses.
                   </p>
                   {canCreateLoan && (
                     <button
@@ -465,10 +409,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               )}
             </div>
-
-
-        </div>
-      ) : (
         /* Admin View: Full Reservations + Urgent Queue + Audit Trail */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
@@ -480,7 +420,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <CalendarClock className="w-4 h-4 text-emerald-600" />
                   {isDivisionDashboard ? `Jadwal Peminjaman ${divisionLabel}` : isAuditor ? 'Pemantauan Peminjaman Lintas Divisi' : 'Jadwal Peminjaman Aset Terintegrasi'}
                 </h3>
-                <p className="text-xs text-slate-500">{isDivisionDashboard ? `Data peminjaman yang terkait dengan pengelolaan ${divisionLabel}` : isAuditor ? 'Ringkasan read-only peminjaman lintas unit kerja' : 'Reservasi mobil dinas, laptop cadangan, dan fasilitas ruang rapat'}</p>
+                <p className="text-xs text-slate-500">{isDivisionDashboard ? `Data peminjaman yang terkait dengan pengelolaan ${divisionLabel}` : isAuditor ? 'Ringkasan read-only peminjaman lintas unit kerja' : 'Peminjaman aset operasional'}</p>
               </div>
               <button
                 onClick={() => onNavigate('loans')}
