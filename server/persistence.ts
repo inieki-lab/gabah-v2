@@ -198,10 +198,10 @@ function hydrateDbFromState(state: any): void {
   const existingUsers: any[] = Array.isArray(state.users) ? state.users : [];
   const mergedUsers: any[] = [...existingUsers];
 
-  // Guarantee all 9 canonical enterprise users are always present in the datastore.
-  // SECURITY (CR-02): canonical users are merged WITHOUT password material —
-  // provisioning happens in provisionCanonicalUserPasswords() from env secrets.
-  for (const cu of CANONICAL_USERS) {
+  // Canonical synthetic personas are materialized only in development/test/UAT.
+  // Production hydration must not recreate demo users from a persisted snapshot;
+  // the Admin GABAH bootstrap identity is provisioned separately below.
+  for (const cu of canonicalUsersForCurrentMode()) {
     const foundIndex = mergedUsers.findIndex(u => u.id === cu.id || (u.email && u.email.toLowerCase() === cu.email.toLowerCase()));
     if (foundIndex === -1) {
       mergedUsers.push({
