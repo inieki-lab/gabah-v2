@@ -47,3 +47,10 @@
 - Updated canonical UAT fixtures with explicit maintenance.read permission for IT, GA, Auditor and Karyawan, matching the intended read grants; Supply Chain and PIBC remain ordinary location users without implicit maintenance permission.
 - Updated file-store verifier expectations: IT/GA may read only personal-asset schedules (none in this fixture), location users without a grant receive 403, and IT/GA writes fail closed with 403. Validation/state-transition tests use Superadmin so they exercise the intended validation logic rather than failing earlier at authorization.
 - This changes tests/fixtures to match the fail-closed runtime policy; it does not weaken authorization or grant owner scopes in file-store mode. Exact-head CI pending.
+
+
+## Maintenance dynamic-scope contract verifier — 1 December 2026
+
+- CI run #519 passed the live maintenance authorization matrix (40/40 assertions) after fixture and expectation updates, but the following source-contract verifier still asserted the retired IT/GA role-name fallback in file-store mode.
+- Updated the verifier to require the current fail-closed file-store rule: only personally assigned assets can contribute maintenance visibility, and IT/GA role names alone cannot grant branch-wide schedule access. PostgreSQL continues to use explicit dynamic asset scopes.
+- This is a verifier alignment only; no runtime authorization was loosened.
