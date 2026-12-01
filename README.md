@@ -165,7 +165,8 @@ cp .env.example .env
 # - GABAH_INITIAL_USER_PASSWORD: initial user bootstrap password
 # - GABAH_RATE_LIMIT_SECRET: independent 32+ byte secret shared by replicas
 # - For isolated UAT only: GABAH_APP_MODE=uat and GABAH_TEST_PASSWORD=<temporary-shared-test-password>
-# - Development/test/UAT modes may seed synthetic persona and workflow fixtures; production mode does not.
+# - Development/UAT seed only Admin GABAH, IT, GA, and one Karyawan account with an assigned PC.
+# - Full persona fixtures (Auditor, PIBC, legacy identities) are test-mode only; production seeds only the bootstrap administrator.
 - Never enable shared test credentials in production.
 ```
 
