@@ -34,7 +34,7 @@ function canonicalUsersForCurrentMode() {
 export function provisionCanonicalUserPasswords(): void {
   const adminPass = process.env.GABAH_INITIAL_ADMIN_PASSWORD;
   const userPass = process.env.GABAH_INITIAL_USER_PASSWORD;
-  const devFallback = !adminPass && !userPass && process.env.NODE_ENV !== 'production';
+  const devFallback = !adminPass && !userPass && isDemoSeedMode();
 
   // UAT convenience: Docker keeps NODE_ENV=production for production-like
   // builds, so test credentials are gated by an explicit app mode instead.
