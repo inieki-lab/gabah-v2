@@ -9,6 +9,9 @@ const sidebar = read('src/components/Sidebar.tsx');
 const api = read('src/services/gabahApi.ts');
 const navigation = read('src/navigation/roleNavigation.ts');
 const server = read('server.ts');
+const domainServices = read('server/services.ts');
+const domainHelpers = read('src/services/gabahService.ts');
+const frontendTypes = read('src/types.ts');
 const packageJson = JSON.parse(read('package.json'));
 const readme = read('README.md');
 const retiredFiles = [
@@ -28,6 +31,9 @@ for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, a
 }
 assert.doesNotMatch(server, /app\.(?:get|post|patch|put|delete)\(['"]\/api\/(?:meeting-rooms|room-reservations|meeting-types|meeting-facilities)/, 'backend room routes must be absent');
 assert.match(server, /FEATURE_NOT_AVAILABLE[\s\S]*Fitur ruang meeting tidak tersedia di GABAH V2/, 'retired room APIs must fail closed');
+for (const [name, source] of Object.entries({ domainServices, domainHelpers, frontendTypes })) {
+  assert.doesNotMatch(source, /MeetingRoom|RoomReservation|roomReservations|room_reservations|meeting_rooms|meetingFacilities|meetingTypes|MeetingFacility|MeetingType/i, name + ' must not retain active room domain logic or frontend contracts');
+}
 assert.match(navigation, /tab === 'meeting_rooms'\) return false/, 'legacy tab key must be denied even for wildcard grants');
 assert.match(navigation, /meeting_rooms: \[\]/, 'legacy key is retained only as an empty fail-closed sentinel');
 const defaultNavigation = navigation.split('const DEFAULT_NAV_TAB_ORDER')[1]?.split('];')[0] || '';
