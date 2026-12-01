@@ -807,8 +807,11 @@ async function backfillDynamicRbacUserRoles(existingClient?: PoolClient): Promis
 export async function initializePersistence(): Promise<void> {
   // If PostgreSQL is not configured with an external address, operate standalone with local persistent file store
   if (!dbConfig.isConfigured) {
+    if (!isDemoSeedMode()) {
+      throw new Error('PostgreSQL DATABASE_URL is required in production; file-store persistence is disabled.');
+    }
     isPostgresAvailable = false;
-    console.log('[GABAH Persistence] Standalone environment active. Utilizing resilient local file storage.');
+    console.log('[GABAH Persistence] Standalone development/UAT environment active. Utilizing local file storage.');
 
     const loaded = loadStateFromFile();
     if (!loaded && isDemoSeedMode()) {
