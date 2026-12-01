@@ -1,0 +1,19 @@
+# GABAH V2 Documentation Authority + Dynamic RBAC — 1 December 2026
+
+## Branch
+- `docs/v2-authority-dynamic-rbac-20261201`
+- Base: `fix/ci-shared-rate-limit-test-mode-20261201`
+
+## Changes
+- Humas/Sekdir are ordinary users, not roles, role templates or authorization paths; special functions require explicit Dynamic RBAC permissions.
+- Removed the implied `Admin GA` role marker; GA capabilities are separately permissioned.
+- Root README now distinguishes current V2 source inventory from the historical legacy implementation truth register.
+- V2 source conflict register now excludes Helpdesk/ticketing/SLA and ticket-linked contract workflows; historical schema/records are retained only for compatibility/retention review.
+- Meeting-room reservation/documentation is described as an optional lifecycle-controlled module with explicit permissions and no assumed integration.
+- V2 README points to the current core integration branch PR #4 without implying release readiness.
+- Dynamic RBAC and employee/org separation decisions V2-004 and V2-005 are marked approved by product owner.
+
+## Verification
+- Cross-checked README, project context, V2 PRD, DECISIONS, Dynamic RBAC and source conflict register.
+- Documentation-only; no application code or production data changed.
+- Exact-head CI pending.
