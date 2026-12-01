@@ -18,7 +18,9 @@ for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, a
 assert.doesNotMatch(server, /app\.(?:get|post|patch|put|delete)\(['"]\/api\/(?:meeting-rooms|room-reservations|meeting-types|meeting-facilities)/, 'backend room routes must be absent');
 assert.match(server, /FEATURE_NOT_AVAILABLE[\s\S]*Fitur ruang meeting tidak tersedia di GABAH V2/, 'retired room APIs must fail closed');
 assert.match(navigation, /tab === 'meeting_rooms'\) return false/, 'legacy tab key must be denied even for wildcard grants');
-assert.doesNotMatch(navigation, /'meeting_rooms',\s*'assets'|meeting_rooms: \['/, 'room navigation must not be granted');
+assert.match(navigation, /meeting_rooms: \[\]/, 'legacy key is retained only as an empty fail-closed sentinel');
+const defaultNavigation = navigation.split('const DEFAULT_NAV_TAB_ORDER')[1]?.split('];')[0] || '';
+assert.doesNotMatch(defaultNavigation, /meeting_rooms/, 'room tab must not appear in default navigation');
 assert.equal(packageJson.scripts['test:meeting-room'], undefined);
 assert.equal(packageJson.scripts['test:room-domain-persistence'], undefined);
 assert.equal(packageJson.scripts['test:room-mutation-rollback'], undefined);
