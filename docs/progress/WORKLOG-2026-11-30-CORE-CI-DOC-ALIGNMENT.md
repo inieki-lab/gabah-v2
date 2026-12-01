@@ -209,3 +209,5 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - Closed PR #27 as superseded (not merged) after porting its production-seed work into PR #4, including the additional pre-persistence seed-order and PostgreSQL-only production safeguards.
 - PR #5 was not closed: comparison shows 48 unique commits across 28 files relative to the current core branch, including navigation, room UI, server and tests. Added a review comment requiring rebase and separation of genuinely unique deltas from the now-ported seed work.
 - PR #26 remains a separate optional meeting-room organizer/check-in capability branch; it also requires rebase after core stabilization.
+
+- CI on head `53c578c` passed all prior authorization, RBAC, production-seed, and 112/112 contract groups before failing the dashboard-attention middleware verifier. The verifier still expected the removed role_keys fallback and direct PostgreSQL-only scope call. Updated it to assert explicit loans.read + shared hasActorRbacScope and no role-label/role_keys fallback (commit `aa6a538`). New exact-head CI pending.
