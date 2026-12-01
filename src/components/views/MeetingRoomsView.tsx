@@ -1109,7 +1109,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
                             )}
 
                             {/* Check-In / Check-Out */}
-                            {canCheckinReservations && r.status === 'approved' && (
+                            {(canCheckinReservations || isOwner) && r.status === 'approved' && (
                               <button
                                 disabled={isLoading}
                                 onClick={() => handleCheckin(r.id)}
@@ -1120,7 +1120,7 @@ export const MeetingRoomsView: React.FC<MeetingRoomsViewProps> = ({
                               </button>
                             )}
 
-                            {canCheckoutReservations && r.status === 'in_use' && (
+                            {(canCheckoutReservations || isOwner) && r.status === 'in_use' && (
                               <button
                                 disabled={isLoading}
                                 onClick={() => handleCheckout(r.id)}

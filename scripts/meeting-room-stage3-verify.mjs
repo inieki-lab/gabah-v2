@@ -6,9 +6,14 @@ import net from 'node:net';
 import { Pool } from 'pg';
 const R=[];const rec=(n,e,a,p)=>R.push({n,e,a,p});
 const serverSource=fs.readFileSync('server.ts','utf8');
-rec('file-store room queues honor secondary GA/IT capabilities','hasApplicationRole(actor, ga/it)',
-  String(serverSource.includes(": hasApplicationRole(actor, 'ga')") && serverSource.includes(": hasApplicationRole(actor, 'it')")),
-  serverSource.includes(": hasApplicationRole(actor, 'ga')") && serverSource.includes(": hasApplicationRole(actor, 'it')"));
+rec('room queues require explicit Dynamic RBAC permission metadata and fail closed in file-store mode','permission keys only',
+  String(serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')")
+    && serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')")
+    && serverSource.includes(" : false;")),
+  serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')")
+    && serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')")
+    && serverSource.includes(" : false;")
+    && !/hasApplicationRole\(actor, ['"](?:ga|it)['"]\)/.test(serverSource));
 const req=async(b,m,p,o={})=>{const r=await fetch(b+p,{method:m,headers:{'Content-Type':'application/json',...(o.token?{Cookie:o.token}:{}),Origin:b},body:o.body===undefined?undefined:JSON.stringify(o.body)});let j={};try{j=await r.json()}catch{}return{status:r.status,json:j,setCookie:r.headers.get('set-cookie')||''}};
 const day=()=>new Date(Date.now()+10*86400000).toISOString().slice(0,10);
 async function getAvailablePort() {
@@ -66,7 +71,7 @@ async function main(){
     name:'QA Room Organizer and Documentation Access',
     role_key:`qa_room_docs_${Date.now()}`,
     description:'Temporary CI role for an explicitly granted documentation queue.',
-    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read','room_reservations.checkin','room_reservations.checkout']
+    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read']
   }});
   const overrideRole=await req(b,'POST','/api/admin/rbac/roles',{token:admin,body:{
     name:'QA Room Priority Override',

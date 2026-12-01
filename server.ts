@@ -2113,95 +2113,8 @@ async function startServer() {
     }
   });
 
-  /**
-   * SECURITY (CR-01): role/account switching is a privileged operation.
-   * - Requires an authenticated session (anonymous ⇒ 401).
-   * - Identity comes EXCLUSIVELY from the server-side session token; client
-   *   role / userId / x-user-id can never select or forge the actor.
-   * - Only Admin GABAH may switch into another account or role; every other
-   *   principal receives 403. The "SIM-*" virtual persona mechanism is removed.
-   * - Every successful switch is audit-logged and produces a NEW token
-   *   (session rotation) bound to the real target user.
-   */
-  app.post('/api/auth/switch-role', async (req, res) => {
-    try {
-      let actor: ServerUser;
-      try {
-        actor = getActor(req);
-      } catch {
-        // No valid session — never fall back to db.users[0] or any default admin.
-        return res.status(401).json({
-          success: false,
-          message: 'Autentikasi diperlukan. Role switching memerlukan sesi yang valid.',
-        });
-      }
-
-      if (!isSuperadminActor(actor)) {
-        GabahDomainService.recordAudit(
-          'AUTH_SWITCH_ROLE_DENIED',
-          'Auth',
-          `Percobaan role switch oleh principal tanpa kewenangan: ${actor.name} (${actor.role})`,
-          actor
-        );
-        return res.status(403).json({
-          success: false,
-          message: 'Akses ditolak: Hanya Admin GABAH yang berwenang melakukan alih peran ke akun/peran lain.',
-        });
-      }
-
-      const { userId, role } = req.body || {};
-      if (!userId && !role) {
-        return res.status(400).json({ success: false, message: 'Target alih peran wajib diisi (userId atau role).' });
-      }
-
-      let targetUser = userId
-        ? db.users.find(u => u.id === userId || u.email?.toLowerCase() === String(userId).toLowerCase() || u.name?.toLowerCase() === String(userId).toLowerCase())
-        : null;
-
-      if (!targetUser && role) {
-        targetUser = db.users.find(u => u.role === role);
-      }
-
-      if (!targetUser) {
-        return res.status(404).json({ success: false, message: 'User atau role target tidak ditemukan.' });
-      }
-      if (!targetUser.is_active) {
-        return res.status(403).json({ success: false, message: 'Akun target tidak aktif.' });
-      }
-
-      const currentSession = (req as any).session as ServerSession | undefined;
-      const originalAdminId = currentSession?.original_admin_id || actor.id;
-
-      // Rotate: the previous admin session is revoked; a fresh token is issued
-      // for the target identity (new token per authentication event — CR-03).
-      if (currentSession?.token) {
-        destroySession(currentSession.token);
-      }
-
-      const session = createSession(targetUser.id, req, undefined, originalAdminId);
-
-      GabahDomainService.recordAudit(
-        'AUTH_SWITCH_ROLE',
-        'Auth',
-        `Admin ${actor.name} beralih identitas aktif ke ${targetUser.name} (${targetUser.role})`,
-        actor,
-        targetUser.id
-      );
-
-      if (!(await persistBeforeSuccess(req, res))) return;
-
-      setSessionCookie(res, session.token);
-      res.json({
-        success: true,
-        data: {
-          user: serializeAuthenticatedUser(targetUser),
-          expires_at: session.expires_at,
-        },
-      });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
+  // Account impersonation / role switching is intentionally not exposed in GABAH V2.
+  // Superadmin manages accounts and permissions through Administration; each user authenticates as themselves.
 
   // Master Taxonomy
   // T2B-3: master kategori & aset tetap — respons selalu dinormalkan (kode
@@ -4703,7 +4616,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/room-reservations/:id/checkin', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkin')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedIn = await GabahDomainService.checkinRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedIn });
@@ -4715,7 +4628,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/room-reservations/:id/checkout', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkout')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedOut = await GabahDomainService.checkoutRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedOut });
@@ -4820,6 +4733,17 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     } catch (err: any) {
       res.status(400).json({ success: false, message: err.message });
     }
+  });
+
+  // Unknown API paths must never fall through to the SPA shell (which returns
+  // index.html with HTTP 200 in development and production). This also keeps
+  // retired V2 endpoint families definitively unavailable.
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      success: false,
+      code: 'API_ROUTE_NOT_FOUND',
+      message: 'API route tidak ditemukan atau tidak tersedia dalam GABAH V2.',
+    });
   });
 
   // ==========================================

@@ -211,3 +211,102 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 - PR #26 remains a separate optional meeting-room organizer/check-in capability branch; it also requires rebase after core stabilization.
 
 - CI on head `53c578c` passed all prior authorization, RBAC, production-seed, and 112/112 contract groups before failing the dashboard-attention middleware verifier. The verifier still expected the removed role_keys fallback and direct PostgreSQL-only scope call. Updated it to assert explicit loans.read + shared hasActorRbacScope and no role-label/role_keys fallback (commit `aa6a538`). New exact-head CI pending.
+
+
+## Loan authorization CI harness follow-up — 1 December 2026
+
+- CI run #403 and its follow-up run #405 exposed `ReferenceError: Cannot access 'loanServiceSource' before initialization` in `scripts/loan-authz-verify.mjs`.
+- Moved the source read before the first assertion that uses it. No authorization assertion or runtime policy was weakened.
+- Combined this correction with the CI-only test-mode environment fix in this branch so the workflow can proceed through the loan authorization and shared PostgreSQL rate-limit stages.
+- Exact-head CI is pending; no claim of PASS.
+
+
+## Room queue Dynamic RBAC assertion follow-up — 1 December 2026
+
+- CI run #410 reached the meeting-room integration suite after the loan authorization harness correction and failed one stale source assertion.
+- The verifier still expected `hasApplicationRole(actor, 'ga'/'it')`, but current runtime correctly requires explicit `room_reservations.it_facilities.read` and `room_reservations.documentation.read` permission keys and fails closed in file-store mode.
+- Updated the verifier to assert the current permission-only policy and reject fixed GA/IT role fallback. Runtime authorization was not weakened.
+- Exact-head CI rerun pending.
+
+
+## Header room notification permission assertion follow-up — 1 December 2026
+
+- CI run #413 passed the meeting-room runtime scenario matrix (35/35) and then failed the static room capability UI verifier.
+- The verifier expected `Array.isArray(currentUser.permission_keys)`, while the actual HeaderNavbar implementation uses optional chaining and checks the wildcard/explicit permission keys directly.
+- Updated the assertion to match the actual fail-closed permission contract and explicitly require `room_reservations.documentation.read`; no role-name fallback was added.
+- Exact-head CI rerun pending.
+
+
+## V2 report KPI test boundary correction — 1 December 2026
+
+- CI run #417 passed the PostgreSQL shared rate-limit integration and failed the report KPI integrity verifier.
+- The verifier still required ticket SLA metrics and ticket-to-asset ownership joins, even though the V2 ReportsView is intentionally built only from asset, loan and maintenance data and contains no ticket/SLA workflow.
+- Replaced those obsolete assertions with checks that V2 reports contain no ticket/SLA references, derive KPIs from the supported records, avoid hardcoded values, and use authoritative owner_division rather than asset-number prefixes or location labels.
+- Runtime ReportsView was not changed; only the stale regression contract was corrected.
+- Exact-head CI rerun pending.
+
+
+## Report KPI verifier word-boundary correction — 1 December 2026
+
+- The first V2 no-ticket assertion matched the substring `sla` inside CSS class/text tokens such as `slate`, rather than an actual ticket SLA reference.
+- Tightened the verifier to use word boundaries for `ticket`, `SLA`, and `resolvedTickets`; the V2 report implementation remains unchanged.
+- This is a verifier-only correction. Exact-head CI rerun pending.
+
+
+## Organization-model location-move test actor correction — 1 December 2026
+
+- CI runs #431/#474 showed that the organization-model file-store regression attempted an asset owner write as the IT persona.
+- The explicit file-store policy intentionally fails closed for asset owner writes because file-store has no authoritative normalized RBAC owner-scope catalogue; this is asserted by `asset-scope-policy-verify.mjs`.
+- The location/asset-number invariant test now uses Superadmin for the location move. IT cross-location owner scope remains governed by PostgreSQL Dynamic RBAC migrations 022/029; no asset permission is inferred from location or primary role.
+- No file-store asset scope was added to canonical users; the authoritative scope remains the normalized PostgreSQL role-scope catalogue.
+- Exact-head CI rerun pending.
+
+
+## Remove test-account impersonation from the production UI/API — 1 December 2026
+
+- Found a Superadmin-only "Akun Terdaftar / pilih akun pengujian" switcher in HeaderNavbar, an App handler calling `/api/auth/switch-role`, an API client method, and a backend endpoint that rotated the admin session into another user's identity.
+- This was a testing/impersonation feature, not a business workflow. It confused dynamic role assignment with identity switching and exposed a privileged impersonation surface in the application.
+- Removed the account switcher and identity-switch handler/API client method/endpoint. Superadmin continues to manage users and Dynamic RBAC through Administration; each employee authenticates as their own account.
+- The profile dropdown now shows only the signed-in user's profile and password-change action. User administration lists remain available in the Administration module.
+- Extended primary-role regression checks to assert no impersonation endpoint, API client method or UI switcher remains.
+- Exact-head CI pending.
+
+
+## P0 security regression updated for removed impersonation endpoint — 1 December 2026
+
+- P0 security CI correctly caught that its old live HTTP test still expected role-switch endpoint authorization/rotation behavior after the endpoint was intentionally removed.
+- Updated the regression to require a blocked response (401/403/404) for anonymous, spoofed, invalid-token, ordinary-user and Superadmin attempts; verified a failed attempt does not revoke the original Admin GABAH session. A shared auth middleware may return 401/403 before the router's 404 fallback.
+- This aligns the security test with the new no-impersonation product boundary rather than restoring the test-only endpoint.
+- Exact-head CI pending.
+
+
+## Effective-permission UI regression updated for no-impersonation model — 1 December 2026
+
+- CI run #471 passed the P0 live security checks after account-switch endpoint removal, then failed the effective-permission UI verifier because it still required a Superadmin-only account directory in HeaderNavbar and a role-switch state transition in App.tsx.
+- Updated the verifier to require no account/test-user switcher and to validate identity-scoped state clearing only on login/logout. The Administration module remains the authorized user-directory surface.
+- Effective permission and read-only assertions remain unchanged.
+- Exact-head CI rerun pending.
+
+
+## Organization-model location-move test actor correction — 1 December 2026
+
+- CI run #474 failed when the IT persona attempted to move an asset in the organization-model file-store regression.
+- The explicit file-store policy intentionally fails closed for asset owner writes because file-store has no authoritative normalized RBAC owner-scope catalogue; this is asserted by `asset-scope-policy-verify.mjs`.
+- Changed only the location/asset-number invariant test to use Superadmin for the location move. IT's cross-location owner-scope remains governed by PostgreSQL Dynamic RBAC migrations 022/029 and is not inferred from location or primary role.
+- Exact-head CI rerun pending.
+
+
+## RPC/PIBC location verifier no-ticket boundary correction — 1 December 2026
+
+- CI run #486 passed the room and organization-model regressions, then failed the RPC/PIBC location label verifier with `ENOENT: src/components/views/TicketsView.tsx`.
+- The verifier still opened a deleted legacy TicketsView and expected a ticket queue label. This contradicts the approved V2 no-ticketing boundary.
+- Replaced the stale check with a source-level assertion that the active App shell/sidebar do not expose TicketsView or a tickets navigation item. RPC/PIBC owner/location checks remain unchanged.
+- Exact-head CI rerun pending.
+
+
+## RPC/PIBC documentation assertion refresh — 1 December 2026
+
+- CI run #489 passed the updated no-ticket page assertion and all RPC/PIBC runtime/owner checks, then failed only because the verifier expected an obsolete exact README sentence.
+- The current README and project context already state that RPC/SC and PIBC are operational locations, not roles/divisions, and that asset ownership is separate from physical location.
+- Updated the documentation regression to assert the current canonical wording rather than restore the old sentence.
+- Exact-head CI rerun pending.
