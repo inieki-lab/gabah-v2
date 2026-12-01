@@ -5,7 +5,7 @@ const source = fs.readFileSync('src/components/views/ReportsView.tsx', 'utf8');
 
 // GABAH V2 has no Helpdesk/ticket/SLA reporting. KPIs must come from supported
 // asset, loan and maintenance records and must not depend on retired ticket data.
-assert.doesNotMatch(source, /\\b(?:ticket|sla|resolvedTickets)\\b/i,
+assert.doesNotMatch(source, /\b(?:ticket|sla|resolvedTickets)\b/i,
   'V2 report must not reintroduce ticket queues or ticket SLA KPIs');
 assert.doesNotMatch(source, /96\.8%?|18 Menit|100% Jadwal Akurat|96\.5%|98\.2%|2\.1 Jam|5\.4 Jam|14\.2 Jam/,
   'report KPIs must not use hardcoded operational values');
