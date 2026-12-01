@@ -66,7 +66,7 @@ Role bersifat **dinamis**, bukan statis hard-coded.
 - Setiap akun dapat menerima satu atau beberapa role dinamis; jabatan, unit, dan lokasi tidak otomatis memberikan permission.
 - Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
-- GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
+- Pemeliharaan aset merupakan domain tersendiri dengan jadwal, work order, dan riwayat servis; bukan layanan dukungan pengguna.
 
 ### 1. Role
 
