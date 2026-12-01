@@ -33,8 +33,8 @@ assert.doesNotMatch(domainServices, /createTicket|sla_breach|sla_warning|tickets
 assert.doesNotMatch(domainServices, /link_type\??:\s*'asset'\s*\|\s*'loan'\s*\|\s*'ticket'/i, 'V2 notification creation must not create links to legacy tickets');
 assert.doesNotMatch(numbering, /generateTicketNumber|ticketSeq/i, 'V2 numbering must not generate ticket identifiers');
 assert.doesNotMatch(server, /\/api\/tickets|tickets\.(read|create|update|assign)/i, 'Active backend runtime must not expose ticket routes or permissions');
-assert.match(server, /FROM gabah_modules WHERE module_key <> 'tickets'/, 'V2 module registry must hide the retired ticket module');
-assert.equal((server.match(/if \(moduleKey === 'tickets'\) return res\.status\(404\)/g) || []).length, 2, 'V2 must reject ticket module audit and reactivation routes');
+assert.match(server, /FROM gabah_modules WHERE module_key NOT IN \('tickets', 'meeting_rooms'\)/, 'V2 module registry must hide retired ticket and meeting-room modules');
+assert.equal((server.match(/if \(moduleKey === 'tickets' \|\| moduleKey === 'meeting_rooms'\) return res\.status\(404\)/g) || []).length, 2, 'V2 must reject ticket and meeting-room module audit and reactivation routes');
 
 const notificationRecipientTest = read('scripts/notification-recipient-rbac-verify.mjs');
 assert.doesNotMatch(notificationRecipientTest, /\/api\/tickets|ticket fixture|ticket notification/i, 'Notification recipient verification must not depend on retired ticket workflows');
