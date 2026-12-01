@@ -660,7 +660,6 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     role_label: 'Karyawan',
     division: 'Umum',
     department: 'Pegawai Operasional',
-    office_location_id: 'OFF-HO',
     phone: '081299887766',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     is_active: true,
