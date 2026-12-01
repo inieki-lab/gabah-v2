@@ -728,7 +728,8 @@ export function reconcileSeedReferencesWithCurrentUsers(): void {
   }
   for (const loan of db.loans) {
     if (!seededUsers.has(loan.borrower_id) && loan.status === 'pending_approval') {
-      loan.status = 'cancelled';
+      loan.status = 'rejected';
+      loan.rejection_reason = 'Pemohon fixture dinonaktifkan pada seed UAT minimal.';
     }
   }
   for (const contract of db.contracts) {
