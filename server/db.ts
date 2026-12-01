@@ -709,6 +709,42 @@ export function getCanonicalUsersForCurrentMode() {
   return CANONICAL_USERS.filter(user => CORE_DEMO_USER_IDS.has(user.id));
 }
 
+export function reconcileSeedReferencesWithCurrentUsers(): void {
+  const seededUsers = new Map(db.users.map(user => [user.id, user]));
+  for (const asset of db.assets) {
+    if (!asset.assigned_to) continue;
+    const assignedUser = seededUsers.get(asset.assigned_to.id);
+    if (!assignedUser) {
+      asset.assigned_to = null;
+      if (asset.status === 'assigned') asset.status = 'available';
+      continue;
+    }
+    asset.assigned_to = {
+      ...asset.assigned_to,
+      name: assignedUser.name,
+      email: assignedUser.email,
+      department: assignedUser.department,
+    };
+  }
+  for (const loan of db.loans) {
+    if (!seededUsers.has(loan.borrower_id) && loan.status === 'pending_approval') {
+      loan.status = 'cancelled';
+    }
+  }
+  for (const contract of db.contracts) {
+    if (seededUsers.has(contract.pic_user_id)) continue;
+    const fallback = contract.owner_division === 'GA'
+      ? seededUsers.get('USR-02')
+      : contract.owner_division === 'IT'
+        ? seededUsers.get('USR-03')
+        : seededUsers.get('USR-01');
+    if (fallback) {
+      contract.pic_user_id = fallback.id;
+      contract.pic_name = fallback.name;
+    }
+  }
+}
+
 export function seedInitialData() {
   const defaultUsers = getCanonicalUsersForCurrentMode();
   // SECURITY (CR-02): seed users are created WITHOUT password material.
@@ -1533,39 +1569,7 @@ export function seedInitialData() {
     },
   ];
 
-  // Keep seeded relations consistent with the accounts allowed in this app mode.
-  const seededUsers = new Map(db.users.map(user => [user.id, user]));
-  for (const asset of db.assets) {
-    if (!asset.assigned_to) continue;
-    const assignedUser = seededUsers.get(asset.assigned_to.id);
-    if (!assignedUser) {
-      asset.assigned_to = null;
-      if (asset.status === 'assigned') asset.status = 'available';
-      continue;
-    }
-    asset.assigned_to = {
-      ...asset.assigned_to,
-      name: assignedUser.name,
-      email: assignedUser.email,
-      department: assignedUser.department,
-    };
-  }
-  for (const loan of db.loans) {
-    if (seededUsers.has(loan.borrower_id)) continue;
-    if (loan.status === 'pending_approval') loan.status = 'cancelled';
-  }
-  for (const contract of db.contracts) {
-    if (seededUsers.has(contract.pic_user_id)) continue;
-    const fallback = contract.owner_division === 'GA'
-      ? seededUsers.get('USR-02')
-      : contract.owner_division === 'IT'
-        ? seededUsers.get('USR-03')
-        : seededUsers.get('USR-01');
-    if (fallback) {
-      contract.pic_user_id = fallback.id;
-      contract.pic_name = fallback.name;
-    }
-  }
+  reconcileSeedReferencesWithCurrentUsers();
 
   // Synchronize Numbering Engine with existing assets
   AssetNumberingEngine.syncFromExistingAssets(db.assets);
