@@ -86,3 +86,12 @@ CI #184 confirmed the HeaderNavbar ticket wording was gone, then found one more 
 - Hardened migration 109 to use ON CONFLICT DO NOTHING; it must not reactivate a permission an administrator has deliberately disabled.
 - Latest branch commits: 86543c6 (migration), 7b9117e (organizer UI), 3dfb8b5 (UI verifier), 4d940f8 (migration verifier).
 - PR #26 remains dirty against the core branch and requires rebase/port after core CI is green. Exact-head CI is pending.
+
+
+## Exact-head CI reconciliation — 1 December 2026
+
+- Reviewed CI run #330 (job 142265199154) on older commit `7a8a485f11a0056d3cb30832cf8d557d9e0ccf42`. It passed 111/112 asset-scope checks; the sole failure was the vendor API source-contract assertion.
+- Current branch HEAD at review time: `ca0a66b66a1f4ee1f114533c782ef4e89ab62cec`, six commits ahead of the tested SHA. The current `scripts/asset-scope-policy-verify.mjs` assertion now checks the shared Dynamic RBAC permission helper and owner-scope enforcement; current source includes this correction.
+- Current branch also contains migration 109 with idempotent delegated check-in/out permission registration and organizer self-service UI visibility. Backend domain service still verifies organizer ownership or explicit delegated permission.
+- Exact-head CI for `ca0a66b66a1f4ee1f114533c782ef4e89ab62cec` has not yet been observed. Re-run the complete workflow on the updated branch; do not treat the older failed run as evidence against the current SHA or claim the current SHA is green.
+- No production data or main/default branch was modified.
