@@ -111,3 +111,5 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - CI found one more obsolete UI regression assertion requiring logout to clear `meetingRooms`/`roomReservations` state. Those state stores no longer exist in V2; removed the stale assertions while preserving all active role-scoped reset checks.
 
 - CI found a mixed-purpose loan datetime contract test that still loaded `MeetingRoomsView.tsx` and asserted room table layout. Removed those unrelated room assertions; loan datetime-local, timezone, collision, and loanability checks remain intact.
+
+- CI found that the live sidebar connectivity script still treated `/api/meeting-rooms` and `/api/room-reservations` as active menus. Removed both from the active-menu matrix; the dedicated meeting-room exclusion regression continues to assert the 404 boundary.
