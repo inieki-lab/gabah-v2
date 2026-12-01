@@ -6,9 +6,14 @@ import net from 'node:net';
 import { Pool } from 'pg';
 const R=[];const rec=(n,e,a,p)=>R.push({n,e,a,p});
 const serverSource=fs.readFileSync('server.ts','utf8');
-rec('file-store room queues honor secondary GA/IT capabilities','hasApplicationRole(actor, ga/it)',
-  String(serverSource.includes(": hasApplicationRole(actor, 'ga')") && serverSource.includes(": hasApplicationRole(actor, 'it')")),
-  serverSource.includes(": hasApplicationRole(actor, 'ga')") && serverSource.includes(": hasApplicationRole(actor, 'it')"));
+rec('room queues require explicit Dynamic RBAC permission metadata and fail closed in file-store mode','permission keys only',
+  String(serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')")
+    && serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')")
+    && serverSource.includes(" : false;")),
+  serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')")
+    && serverSource.includes("hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')")
+    && serverSource.includes(" : false;")
+    && !/hasApplicationRole\(actor, ['"](?:ga|it)['"]\)/.test(serverSource));
 const req=async(b,m,p,o={})=>{const r=await fetch(b+p,{method:m,headers:{'Content-Type':'application/json',...(o.token?{Cookie:o.token}:{}),Origin:b},body:o.body===undefined?undefined:JSON.stringify(o.body)});let j={};try{j=await r.json()}catch{}return{status:r.status,json:j,setCookie:r.headers.get('set-cookie')||''}};
 const day=()=>new Date(Date.now()+10*86400000).toISOString().slice(0,10);
 async function getAvailablePort() {
@@ -29,60 +34,69 @@ async function getAvailablePort() {
 async function main(){
  const sp=path.resolve('dist/server.cjs');if(!fs.existsSync(sp)){console.error('run npm run build first');process.exit(1)}
  const sf=path.resolve('server/data/gabah_state.json');let old=null;if(fs.existsSync(sf)){old=fs.readFileSync(sf,'utf8');fs.rmSync(sf)}
- const port=await getAvailablePort(),b=`http://127.0.0.1:${port}`,ap=crypto.randomBytes(12).toString('base64url'),up=crypto.randomBytes(12).toString('base64url');
- const c=spawn(process.execPath,[sp],{env:{...process.env,PORT:String(port),NODE_ENV:'development',GABAH_INITIAL_ADMIN_PASSWORD:ap,GABAH_INITIAL_USER_PASSWORD:up,GABAH_TEST_PASSWORD:''},stdio:['ignore','pipe','pipe']});let log='';c.stdout.on('data',x=>log+=x);c.stderr.on('data',x=>log+=x);
- const clean=()=>{try{c.kill('SIGKILL')}catch{}if(old!==null)fs.writeFileSync(sf,old)};process.on('exit',clean);
+ let c=null,log='',b='',ap='',up='',adminPool=null,testDbName='';
+ let cleanupRbacFixture=async()=>{};
+ let cleanupDatabase=async()=>{};
  try{
-  let ok=false;for(let i=0;i<60;i++){try{if((await fetch(b+'/api/health')).ok){ok=true;break}}catch{}await new Promise(r=>setTimeout(r,300))}
+  if (!process.env.DATABASE_URL) throw Error('DATABASE_URL is required for the Dynamic RBAC meeting-room regression.');
+  adminPool=new Pool({connectionString:process.env.DATABASE_URL});
+  testDbName=`gabah_room_stage3_${process.pid}_${Date.now()}`;
+  await adminPool.query(`CREATE DATABASE "${testDbName}"`);
+  const testDbUrl=new URL(process.env.DATABASE_URL);testDbUrl.pathname=`/${testDbName}`;
+  const port=await getAvailablePort();b=`http://127.0.0.1:${port}`;ap=crypto.randomBytes(12).toString('base64url');up=crypto.randomBytes(12).toString('base64url');
+  c=spawn(process.execPath,[sp],{env:{...process.env,PORT:String(port),NODE_ENV:'development',GABAH_APP_MODE:'uat',DATABASE_URL:testDbUrl.toString(),GABAH_INITIAL_ADMIN_PASSWORD:ap,GABAH_INITIAL_USER_PASSWORD:up,GABAH_TEST_PASSWORD:''},stdio:['ignore','pipe','pipe']});
+  c.stdout.on('data',x=>log+=x);c.stderr.on('data',x=>log+=x);
+  const clean=()=>{try{c?.kill('SIGKILL')}catch{}if(old!==null)fs.writeFileSync(sf,old)};process.on('exit',clean);
+  cleanupDatabase=async()=>{clean();try{await adminPool.query(`DROP DATABASE IF EXISTS "${testDbName}" WITH (FORCE)`)}catch{}try{await adminPool.end()}catch{}};
+  let ok=false;for(let i=0;i<120;i++){try{const health=await fetch(b+'/api/health');if(health.ok){const state=await health.json();if(state.persistence==='postgresql'){ok=true;break}}}catch{}await new Promise(r=>setTimeout(r,500))}
   rec('boot','200',ok?'200':'down',ok);if(!ok)throw Error(log.slice(-1500));
   const login=async(e)=>{const r=await req(b,'POST','/api/auth/login',{body:{email:e,password:e.startsWith('admin@')?ap:up}});return r.setCookie.split(';',1)[0]||''};
-  const [admin,ga,sek,karyawan,humas]=await Promise.all(['admin@foodstation.co.id','ga@foodstation.co.id','sekretariat.direksi@foodstation.co.id','hendra.w@foodstation.co.id','humas@foodstation.co.id'].map(login));
-  rec('logins','5 tokens',[admin,ga,sek,karyawan,humas].filter(Boolean).length+' tokens',[admin,ga,sek,karyawan,humas].every(Boolean));
-  // Diagnostics: expose the authoritative PostgreSQL policy returned by the
-  // authenticated principal so permission failures can be traced to either
-  // missing role assignment or missing permission mapping.
-  for (const [label,token] of [['GA',ga],['Sekdir',sek],['Humas',humas]]) {
-    const me=await req(b,'GET','/api/auth/me',{token});
-    const u=me.json?.data||{};
-    console.log(`[RBAC DIAG] ${label} id=${u.id} role=${u.role} roles=${JSON.stringify(u.role_keys||[])} permissions=${JSON.stringify((u.permission_keys||[]).filter((k)=>k.startsWith('room_reservations.')))}`);
-  }
-  // Query PostgreSQL directly: the assignment-management API is PUT-only,
-  // so a GET probe would return a misleading empty/404 response.
-  if (process.env.DATABASE_URL || process.env.PGHOST) {
-    const pool = new Pool({
-      connectionString: process.env.DATABASE_URL || undefined,
-      host: process.env.PGHOST || (process.env.DATABASE_URL ? undefined : '127.0.0.1'),
-      port: Number(process.env.PGPORT || 5432),
-      database: process.env.PGDATABASE || 'gabah_db',
-      user: process.env.PGUSER || 'postgres',
-      password: process.env.PGPASSWORD || 'postgres',
-    });
-    try {
-      const diag = await pool.query(
-        `SELECT u.id, u.email, r.role_key, ur.is_primary,
-                array_agg(rp.permission_key ORDER BY rp.permission_key)
-                  FILTER (WHERE rp.permission_key LIKE 'room_reservations.%') AS room_permissions
-           FROM users u
-           LEFT JOIN gabah_user_roles ur ON ur.user_id = u.id::text
-           LEFT JOIN gabah_roles r ON r.id = ur.role_id
-           LEFT JOIN gabah_role_permissions rp ON rp.role_id = r.id
-           WHERE u.email IN ('ga@foodstation.co.id','sekretariat.direksi@foodstation.co.id','humas@foodstation.co.id')
-           GROUP BY u.id,u.email,r.role_key,ur.is_primary
-           ORDER BY u.email,r.role_key`,
-      );
-      console.log(`[RBAC DIAG] postgres assignments=${JSON.stringify(diag.rows)}`);
-      const grants = await pool.query(
-        `SELECT r.role_key, array_agg(rp.permission_key ORDER BY rp.permission_key)
-           FILTER (WHERE rp.permission_key LIKE 'room_reservations.%') AS room_permissions
-           FROM gabah_roles r LEFT JOIN gabah_role_permissions rp ON rp.role_id=r.id
-           WHERE r.role_key IN ('ga','sekretaris_direksi','humas','karyawan')
-           GROUP BY r.role_key ORDER BY r.role_key`,
-      );
-      console.log(`[RBAC DIAG] postgres role_grants=${JSON.stringify(grants.rows)}`);
-    } finally { await pool.end(); }
-  } else {
-    console.log('[RBAC DIAG] PostgreSQL connection env is absent in test parent process.');
-  }
+  let adminToken='',testUserIds=[],testRoleIds=[],originalAssignments=[];
+  cleanupRbacFixture=async()=>{
+    if (!adminToken) return;
+    for (const assignment of originalAssignments) await req(b,'PUT',`/api/admin/rbac/users/${assignment.user_id}/roles`,{token:adminToken,body:{role_ids:assignment.role_ids}});
+    for (const roleId of testRoleIds) await req(b,'DELETE',`/api/admin/rbac/roles/${roleId}`,{token:adminToken});
+    testRoleIds=[];
+  };
+  const [admin,ga]=await Promise.all(['admin@foodstation.co.id','ga@foodstation.co.id'].map(login));
+  adminToken=admin;
+  const userDirectory=(await req(b,'GET','/api/users',{token:admin})).json?.data||[];
+  const docUserId=String(userDirectory.find(u=>u.email==='hendra.w@foodstation.co.id')?.id||'');
+  const overrideUserId=String(userDirectory.find(u=>u.email==='it.support@foodstation.co.id')?.id||'');
+  const assignments=(await req(b,'GET','/api/admin/rbac/user-assignments',{token:admin})).json?.data||[];
+  const docsOriginal=assignments.find(u=>u.user_id===docUserId)?.role_ids||[];
+  const overrideOriginal=assignments.find(u=>u.user_id===overrideUserId)?.role_ids||[];
+  originalAssignments=[{user_id:docUserId,role_ids:docsOriginal},{user_id:overrideUserId,role_ids:overrideOriginal}];
+  const docsRole=await req(b,'POST','/api/admin/rbac/roles',{token:admin,body:{
+    name:'QA Room Organizer and Documentation Access',
+    role_key:`qa_room_docs_${Date.now()}`,
+    description:'Temporary CI role for an explicitly granted documentation queue.',
+    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.documentation.read']
+  }});
+  const overrideRole=await req(b,'POST','/api/admin/rbac/roles',{token:admin,body:{
+    name:'QA Room Priority Override',
+    role_key:`qa_room_override_${Date.now()}`,
+    description:'Temporary CI role for explicit high-priority room override.',
+    permission_keys:['room_reservations.read','room_reservations.create','room_reservations.override_priority']
+  }});
+  const docsRoleId=Number(docsRole.json?.data?.id)||null;
+  const overrideRoleId=Number(overrideRole.json?.data?.id)||null;
+  testRoleIds=[docsRoleId,overrideRoleId].filter(Boolean);
+  testUserIds=[docUserId,overrideUserId].filter(Boolean);
+  const docsAssigned=docUserId&&docsRoleId
+    ? await req(b,'PUT',`/api/admin/rbac/users/${docUserId}/roles`,{token:admin,body:{role_ids:[...new Set([...docsOriginal,docsRoleId])]}})
+    : {status:0};
+  const overrideAssigned=overrideUserId&&overrideRoleId
+    ? await req(b,'PUT',`/api/admin/rbac/users/${overrideUserId}/roles`,{token:admin,body:{role_ids:[...new Set([...overrideOriginal,overrideRoleId])]}})
+    : {status:0};
+  const [karyawan,it]=await Promise.all([login('hendra.w@foodstation.co.id'),login('it.support@foodstation.co.id')]);
+  console.log(`[RBAC FIXTURE] admin=${Boolean(admin)} ga=${Boolean(ga)} directory=${userDirectory.length} docsUser=${docUserId||'missing'} docsRole=${docsRole.status}/${docsRoleId||'missing'} docsAssignment=${docsAssigned.status} overrideUser=${overrideUserId||'missing'} overrideRole=${overrideRole.status}/${overrideRoleId||'missing'} overrideAssignment=${overrideAssigned.status} karyawan=${Boolean(karyawan)} it=${Boolean(it)}`);
+  rec('dynamic role fixtures','documentation + priority roles assigned',`docs ${docsAssigned.status}, override ${overrideAssigned.status}`,Boolean(admin&&ga&&docUserId&&overrideUserId&&docsRole.status===201&&overrideRole.status===201&&docsAssigned.status===200&&overrideAssigned.status===200&&karyawan&&it));
+  if (!admin||!ga||!karyawan||!it||!docsRoleId||!overrideRoleId||docsAssigned.status!==200||overrideAssigned.status!==200) throw Error('Unable to provision temporary Dynamic RBAC room capability fixtures.');
+  const me=await req(b,'GET','/api/auth/me',{token:karyawan});
+  const meIt=await req(b,'GET','/api/auth/me',{token:it});
+  console.log(`[RBAC DIAG] documentation user roles=${JSON.stringify(me.json?.data?.role_keys||[])} permissions=${JSON.stringify((me.json?.data?.permission_keys||[]).filter(k=>k.startsWith('room_reservations.')))}`);
+  console.log(`[RBAC DIAG] override user roles=${JSON.stringify(meIt.json?.data?.role_keys||[])} permissions=${JSON.stringify((meIt.json?.data?.permission_keys||[]).filter(k=>k.startsWith('room_reservations.')))}`);
   const rooms=(await req(b,'GET','/api/meeting-rooms',{token:admin})).json?.data||[],room=rooms.find(x=>x.id==='ROOM-01')||rooms[0],alt=rooms.find(x=>x.id!==room?.id&&x.status!=='maintenance');
   const types=(await req(b,'GET','/api/meeting-types',{token:admin})).json?.data||[],high=types.find(x=>x.priority_level==='high')||{code:'direksi'};
   rec('room fixtures','ROOM-01 + alt',`${room?.id}+${alt?.id}`,Boolean(room&&alt));
@@ -91,7 +105,7 @@ async function main(){
   rec('string consumption flag rejected','400',stringConsumptionFlag.status,stringConsumptionFlag.status===400);
   const stringDocumentationFlag=await make(karyawan,'Invalid string documentation flag',{documentation_requested:'false'});
   rec('string documentation flag rejected','400',stringDocumentationFlag.status,stringDocumentationFlag.status===400);
-  const stringOverrideFlag=await make(sek,'Invalid string override flag',{priority:'high',override_conflict:'false'});
+  const stringOverrideFlag=await make(it,'Invalid string override flag',{priority:'high',override_conflict:'false'});
   rec('string override flag rejected','400',stringOverrideFlag.status,stringOverrideFlag.status===400);
   const invalidPriority=await make(karyawan,'Invalid priority enum',{priority:'urgent'});
   rec('invalid priority rejected','400',invalidPriority.status,invalidPriority.status===400);
@@ -116,31 +130,33 @@ async function main(){
   const invalidServingTime=await make(karyawan,'Invalid serving time',{consumption_serving_time:'9:00'});
   rec('invalid serving time rejected','400',invalidServingTime.status,invalidServingTime.status===400);
   const base=await make(karyawan,'Stage3 existing');rec('ordinary booking','201 pending',`${base.status} ${base.json?.data?.status}`,base.status===201&&base.json?.data?.status==='pending_approval');
-  const docBooking=await make(karyawan,'Stage3 documentation brief',{start_time:'15:00',end_time:'16:00',documentation_requested:true,documentation_type:'foto',documentation_notes:'Public documentation brief',attendees_list:'PRIVATE attendee list',consumption_requested:true,consumption_type:'lunch_box',consumption_pax:10,consumption_notes:'PRIVATE consumption note',notes:'PRIVATE internal note'});
-  const humasQueue=(await req(b,'GET','/api/room-reservations',{token:humas})).json?.data||[];
-  const humasItem=humasQueue.find(x=>x.id===docBooking.json?.data?.id);
-  rec('Humas documentation queue','requested item visible',humasItem?'visible':'missing',Boolean(docBooking.status===201&&humasItem));
-  rec('Humas queue redacts attendee/contact/consumption/internal notes','private fields absent',JSON.stringify({phone:humasItem?.organizer_phone,attendees:humasItem?.attendees_list,consumption:humasItem?.consumption_notes,notes:humasItem?.notes,facilities:humasItem?.facilities_requested}),Boolean(humasItem&&humasItem.organizer_phone===''&&humasItem.attendees_list===undefined&&humasItem.consumption_notes===undefined&&humasItem.notes===undefined&&(humasItem.facilities_requested||[]).length===0));
-  rec('Humas queue retains documentation brief','foto + brief',`${humasItem?.documentation_type} ${humasItem?.documentation_notes}`,Boolean(humasItem?.documentation_type==='foto'&&humasItem?.documentation_notes==='Public documentation brief'));
-  const col=await make(humas,'Stage3 collision');rec('collision','400',col.status,col.status===400);
+  const docBooking=await make(admin,'Stage3 documentation brief',{start_time:'15:00',end_time:'16:00',documentation_requested:true,documentation_type:'foto',documentation_notes:'Public documentation brief',attendees_list:'PRIVATE attendee list',consumption_requested:true,consumption_type:'lunch_box',consumption_pax:10,consumption_notes:'PRIVATE consumption note',notes:'PRIVATE internal note'});
+  const documentationQueue=(await req(b,'GET','/api/room-reservations',{token:karyawan})).json?.data||[];
+  const documentationItem=documentationQueue.find(x=>x.id===docBooking.json?.data?.id);
+  rec('Dynamic permission documentation queue','requested item visible',documentationItem?'visible':'missing',Boolean(docBooking.status===201&&documentationItem));
+  rec('Documentation permission queue redacts attendee/contact/consumption/internal notes','private fields absent',JSON.stringify({phone:documentationItem?.organizer_phone,attendees:documentationItem?.attendees_list,consumption:documentationItem?.consumption_notes,notes:documentationItem?.notes,facilities:documentationItem?.facilities_requested}),Boolean(documentationItem&&documentationItem.organizer_phone===''&&documentationItem.attendees_list===undefined&&documentationItem.consumption_notes===undefined&&documentationItem.notes===undefined&&(documentationItem.facilities_requested||[]).length===0));
+  rec('Documentation permission queue retains documentation brief','foto + brief',`${documentationItem?.documentation_type} ${documentationItem?.documentation_notes}`,Boolean(documentationItem?.documentation_type==='foto'&&documentationItem?.documentation_notes==='Public documentation brief'));
+  const col=await make(karyawan,'Stage3 collision');rec('collision','400',col.status,col.status===400);
   const gaO=await make(ga,'Stage3 GA override',{meeting_type:high.code,priority:'high',override_conflict:true});rec('GA no interrupt','403',gaO.status,gaO.status===403);
-  const low=await make(sek,'Stage3 Sekdir low',{priority:'low',override_conflict:true});rec('Sekdir LOW no interrupt','403',low.status,low.status===403);
-  const vip=await make(sek,'Stage3 urgent Direksi',{meeting_type:high.code,priority:'high',attendees_count:5,override_conflict:true,interruption_reason:'Urgent Direksi'});rec('Sekdir HIGH interrupt','201 approved',`${vip.status} ${vip.json?.data?.status}`,vip.status===201&&vip.json?.data?.status==='approved');
+  const low=await make(it,'Stage3 low priority',{priority:'low',override_conflict:true});rec('Low priority cannot interrupt','403',low.status,low.status===403);
+  const vip=await make(it,'Stage3 urgent Direksi',{meeting_type:high.code,priority:'high',attendees_count:5,override_conflict:true,interruption_reason:'Urgent Direksi'});rec('Explicit high-priority grant can interrupt','201 approved',`${vip.status} ${vip.json?.data?.status}`,vip.status===201&&vip.json?.data?.status==='approved');
   const list=(await req(b,'GET','/api/room-reservations',{token:admin})).json?.data||[],moved=list.find(x=>x.id===base.json?.data?.id);rec('moved to alternative',`${alt.id}+interrupted`,`${moved?.room_id}+${Boolean(moved?.is_interrupted)}`,Boolean(moved&&moved.room_id===alt.id&&moved.is_interrupted));
   // FIXTURE (bukan assertion): slot 13:00-14:00 bebas bentrok dengan booking
   // VIP Direksi (ROOM-01 10:00-11:00 approved) agar skenario in_use protection
   // (running meeting) dapat dicapai tanpa melanggar aturan anti-collision.
   const run=await make(karyawan,'Stage3 running',{start_time:'13:00',end_time:'14:00'}),rid=run.json?.data?.id,app=await req(b,'POST',`/api/room-reservations/${rid}/approve`,{token:ga}),ci=await req(b,'POST',`/api/room-reservations/${rid}/checkin`,{token:karyawan});rec('checkin','200 in_use',`${ci.status} ${ci.json?.data?.status}`,ci.status===200&&ci.json?.data?.status==='in_use');
   rec('GA approval','200 approved',`${app.status} ${app.json?.data?.status}`,app.status===200&&app.json?.data?.status==='approved');
-  const ri=await make(sek,'Stage3 running interrupt',{meeting_type:high.code,priority:'high',override_conflict:true,start_time:'13:00',end_time:'14:00'});rec('running protected','409',ri.status,ri.status===409);
+  const ri=await make(it,'Stage3 running interrupt',{meeting_type:high.code,priority:'high',override_conflict:true,start_time:'13:00',end_time:'14:00'});rec('running protected','409',ri.status,ri.status===409);
   const anon=await req(b,'POST',`/api/room-reservations/${rid}/checkin`);rec('anonymous checkin','401',anon.status,anon.status===401);
-  const badout=await req(b,'POST',`/api/room-reservations/${rid}/checkout`,{token:humas});rec('unrelated checkout','403',badout.status,badout.status===403);
+  const badout=await req(b,'POST',`/api/room-reservations/${rid}/checkout`,{token:it});rec('unrelated checkout','403',badout.status,badout.status===403);
   const out=await req(b,'POST',`/api/room-reservations/${rid}/checkout`,{token:karyawan});rec('organizer checkout','200 completed',`${out.status} ${out.json?.data?.status}`,out.status===200&&out.json?.data?.status==='completed');
   const out2=await req(b,'POST',`/api/room-reservations/${rid}/checkout`,{token:karyawan});rec('double checkout','409',out2.status,out2.status===409);
   const logs=(await req(b,'GET','/api/audit-logs',{token:admin})).json?.data||[],has=(a,id)=>logs.some(x=>x.action===a&&(!id||x.entity_id===id));
   rec('interruption audit','found',has('ROOM_RESERVATION_INTERRUPTED',base.json?.data?.id)?'found':'missing',has('ROOM_RESERVATION_INTERRUPTED',base.json?.data?.id));
   rec('denied override audit','found',has('ROOM_RESERVATION_OVERRIDE_DENIED')?'found':'missing',has('ROOM_RESERVATION_OVERRIDE_DENIED'));
+  await cleanupRbacFixture();
+  await cleanupDatabase();
   const p=R.filter(x=>x.p).length;console.log('\n=== MEETING ROOM STAGE 3 VERIFY ===');R.forEach(x=>console.log(`${x.p?'PASS':'FAIL'} | ${x.n} | expected: ${x.e} | actual: ${x.a}`));console.log(`TOTAL: ${R.length} | PASS: ${p} | FAIL: ${R.length-p}`);process.exit(p===R.length?0:1);
- }catch(e){console.error('Verification error:',e.message);console.error(log.slice(-2000));process.exit(1)}
+ }catch(e){console.error('Verification error:',e.message);console.error(log.slice(-2000));try{await cleanupRbacFixture()}catch{}try{await cleanupDatabase()}catch{}process.exit(1)}
 }
 main();

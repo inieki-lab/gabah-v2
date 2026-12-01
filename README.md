@@ -64,7 +64,8 @@ Role bersifat **dinamis**, bukan statis hard-coded.
 
 - **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
 - `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
-- IT, GA, Finance, Auditor, Humas, Sekretariat Direksi, dan fungsi ME adalah contoh assignment/capability yang dapat dibuat dan diatur; daftar ini bukan katalog role tetap.
+- Role operasional dibuat dinamis sesuai kebutuhan; contoh domain capability adalah pengelolaan aset, keuangan, audit, dan pemeliharaan. Ini bukan katalog role bawaan.
+- Humas dan Sekretariat Direksi (Sekdir) adalah user biasa, bukan role atau template role. Fungsi khusus hanya diberikan lewat permission eksplisit kepada user/role dinamis yang ditunjuk.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
 - GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
 
@@ -164,7 +165,8 @@ cp .env.example .env
 # - GABAH_INITIAL_USER_PASSWORD: initial user bootstrap password
 # - GABAH_RATE_LIMIT_SECRET: independent 32+ byte secret shared by replicas
 # - For isolated UAT only: GABAH_APP_MODE=uat and GABAH_TEST_PASSWORD=<temporary-shared-test-password>
-# - Never enable shared test credentials in production.
+# - Development/test/UAT modes may seed synthetic persona and workflow fixtures; production mode does not.
+- Never enable shared test credentials in production.
 ```
 
 ### Running

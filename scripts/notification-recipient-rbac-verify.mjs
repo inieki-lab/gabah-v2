@@ -5,10 +5,19 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 
 const server = fs.readFileSync('server.ts', 'utf8');
+const db = fs.readFileSync('server/db.ts', 'utf8');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
 
 assert.match(server, /const isNotificationRecipient = \(actor: ServerUser, notification: any\): boolean =>/);
+assert.ok((db.match(/permission_keys: \['notifications\.read'/g) || []).length >= 6,
+  'file-store canonical employee fixtures must explicitly include notifications.read');
+for (const email of ['it.support@foodstation.co.id', 'ga@foodstation.co.id']) {
+  const start = db.indexOf("email: '" + email + "'");
+  const end = db.indexOf('},', start);
+  assert.ok(start >= 0 && end > start && db.slice(start, end).includes("'notifications.read'"),
+    email + ' fixture must have the explicit notification-read permission');
+}
 assert.match(server, /if \(notification\.recipient_user_id\) return notification\.recipient_user_id === actor\.id;/);
 assert.match(server, /const notificationRoleKey = \(label: string\): string =>/);
 assert.match(server, /hasApplicationRole\(actor, notificationRoleKey\(notification\.recipient_role\)\)/);
@@ -21,6 +30,7 @@ assert.match(server, /const isRecipient = isNotificationRecipient\(actor, n\);/)
 assert.match(server, /Recipient metadata is authoritative/);
 assert.match(server, /db\.notifications\.filter\(n => isNotificationRecipient\(actor, n\)\)/);
 assert.doesNotMatch(server, /isPhotoNotification && !hasApplicationRole\(actor, 'humas'\)/);
+assert.doesNotMatch(server, /hasApplicationRole\(actor, ['\"](?:humas|sekretaris_direksi)['\"]\)/, 'department names must not be hard-coded notification roles');
 assert.equal(packageJson.scripts['test:notification-recipient-rbac'], 'node scripts/notification-recipient-rbac-verify.mjs');
 assert.match(ci, /npm run test:notification-recipient-rbac/);
 
@@ -106,7 +116,6 @@ async function liveRecipientChecks() {
       admin: 'admin@foodstation.co.id',
       it: 'it.support@foodstation.co.id',
       ga: 'ga@foodstation.co.id',
-      humas: 'humas@foodstation.co.id',
     };
     const sessions = {};
     for (const [key, email] of Object.entries(accounts)) {
@@ -125,20 +134,6 @@ async function liveRecipientChecks() {
     const gaRoleSeed = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-003');
     const gaRoleSeedOwn = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-002');
     const itRoleSeedOther = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-002');
-
-    const humasRoleNotifications = await request(base, 'GET', '/api/notifications', { cookie: sessions.humas });
-    const humasRoleSeed = (humasRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
-    const itHumasRoleSeed = (itRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
-    const gaHumasRoleSeed = (gaRoleNotifications.json?.data || []).find(item => item.id === 'NOTIF-HUMAS-001');
-    record('Humas receives role-only Humas notification', 'NOTIF-HUMAS-001 visible to Humas',
-      `HTTP ${humasRoleNotifications.status}, visible=${Boolean(humasRoleSeed)}`, humasRoleNotifications.status === 200 && Boolean(humasRoleSeed));
-    record('IT and GA cannot see role-only Humas notification', 'hidden from IT and GA',
-      `IT=${Boolean(itHumasRoleSeed)}, GA=${Boolean(gaHumasRoleSeed)}`, !itHumasRoleSeed && !gaHumasRoleSeed);
-    const wrongHumasRead = await request(base, 'PATCH', '/api/notifications/NOTIF-HUMAS-001/read', { cookie: sessions.it });
-    const correctHumasRead = await request(base, 'PATCH', '/api/notifications/NOTIF-HUMAS-001/read', { cookie: sessions.humas });
-    record('IT cannot mark Humas role-only notification as read', '404', `HTTP ${wrongHumasRead.status}`, wrongHumasRead.status === 404);
-    record('Humas can mark its own role-only notification as read', '200', `HTTP ${correctHumasRead.status}`, correctHumasRead.status === 200);
-
 
     record('IT role receives role-targeted IT notification', 'NOTIF-003 visible to IT',
       `HTTP ${itRoleNotifications.status}, visible=${Boolean(itRoleSeed)}`, itRoleNotifications.status === 200 && Boolean(itRoleSeed));

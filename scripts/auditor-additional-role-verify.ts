@@ -8,22 +8,22 @@ const auditorWithOperationalRole = {
   name: 'Auditor Capability Test',
   email: 'auditor-capability-test@example.invalid',
   role: 'IT',
-  role_label: 'IT + Auditor',
+  role_label: 'IT + Audit Reader',
   department: 'IT',
   avatar: '',
-  role_keys: ['it', 'auditor'],
-  permission_keys: ['assets.update', 'loans.approve'],
+  role_keys: ['it'],
+  permission_keys: ['assets.update', 'loans.approve', 'audit.read', 'security.read_only'],
 } as UserProfile;
 
 assert.equal(GabahService.isAuditor(auditorWithOperationalRole), true);
 assert.equal(GabahService.canEditAsset(auditorWithOperationalRole, asset), false,
-  'additional Auditor must deny asset edit even when IT grants assets.update');
+  'additional read-only policy must deny asset edit even when IT grants assets.update');
 assert.equal(GabahService.canApproveLoan(auditorWithOperationalRole), false,
-  'additional Auditor must deny loan approval even when another role grants loans.approve');
+  'additional read-only policy must deny loan approval even when another role grants loans.approve');
 
 const primaryAuditor = {
   ...auditorWithOperationalRole,
-  role: 'Auditor',
+  role: 'Custom Audit Observer',
   role_keys: undefined,
 } as UserProfile;
 assert.equal(GabahService.isAuditor(primaryAuditor), true);
@@ -33,10 +33,11 @@ const operationalUser = {
   ...auditorWithOperationalRole,
   role: 'IT',
   role_keys: ['it'],
+  permission_keys: ['assets.update', 'loans.approve'],
 } as UserProfile;
 assert.equal(GabahService.isAuditor(operationalUser), false);
 assert.equal(GabahService.canEditAsset(operationalUser, asset), true,
-  'non-Auditor with effective assets.update retains the edit action');
+  'non-read-only user with effective assets.update retains the edit action');
 
 
 const canonicalItEmployee = {
@@ -45,8 +46,8 @@ const canonicalItEmployee = {
   role_keys: ['it'],
   permission_keys: undefined,
 } as UserProfile;
-assert.equal(GabahService.canEditAsset(canonicalItEmployee, asset), true,
-  'file-store UI fallback must honor IT secondary capability on Karyawan profile');
+assert.equal(GabahService.canEditAsset(canonicalItEmployee, asset), false,
+  'secondary role keys must not grant asset writes without explicit permission metadata');
 
 const canonicalGaEmployee = {
   ...operationalUser,
@@ -55,10 +56,10 @@ const canonicalGaEmployee = {
   permission_keys: undefined,
 } as UserProfile;
 const gaAsset = { id: 'ASSET-GA-001', owner_division: 'GA' } as Asset;
-assert.equal(GabahService.canEditAsset(canonicalGaEmployee, gaAsset), true,
-  'file-store UI fallback must honor GA secondary capability on Karyawan profile');
+assert.equal(GabahService.canEditAsset(canonicalGaEmployee, gaAsset), false,
+  'secondary role keys must not grant GA asset writes without explicit permission metadata');
 assert.equal(GabahService.canEditAsset(canonicalGaEmployee, asset), false,
-  'GA may not edit IT assets through the legacy UI fallback');
+  'GA role labels do not grant IT asset writes');
 
 const customReadOnlyRole = {
   ...canonicalItEmployee,
@@ -68,7 +69,7 @@ const customReadOnlyRole = {
   permission_keys: ['security.read_only', 'assets.update', 'loans.approve'],
 } as UserProfile;
 assert.equal(GabahService.isAuditor(customReadOnlyRole), false,
-  'custom read-only roles must not be misidentified as the Auditor function');
+  'read-only policy and audit visibility are separate permissions');
 assert.equal(GabahService.isReadOnly(customReadOnlyRole), true,
   'security.read_only must apply to any custom Dynamic RBAC role');
 assert.equal(GabahService.canEditAsset(customReadOnlyRole, asset), false,
@@ -76,4 +77,4 @@ assert.equal(GabahService.canEditAsset(customReadOnlyRole, asset), false,
 assert.equal(GabahService.canApproveLoan(customReadOnlyRole), false,
   'generic read-only policy must deny loan approval even when another role grants loans.approve');
 
-console.log('Read-only policy and Auditor additional-role deny-write regression: PASS');
+console.log('Read-only policy and audit permission separation regression: PASS');

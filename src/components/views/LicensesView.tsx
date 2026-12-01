@@ -34,9 +34,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
   const isSuperAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const canCreateLicense = !isReadOnly && (isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('assets.create') || currentUser.permission_keys!.includes('*')
-      : GabahService.hasLegacyCapability(currentUser, 'it')));
+    || (hasPermissionMetadata && (currentUser.permission_keys!.includes('assets.create') || currentUser.permission_keys!.includes('*'))));
   const handleOpenCreate = onOpenCreateLicenseModal || onOpenNewAssetModal || (() => {});
   const safeAssets = Array.isArray(assets) ? assets : [];
   const licenseAssets = safeAssets.filter((a) => a.category_type === 'License');

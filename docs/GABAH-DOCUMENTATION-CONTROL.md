@@ -3,7 +3,7 @@
 **Purpose:** Shared operating context for every developer and AI agent working on this repository.
 **Applies to:** Dyad, ChatGPT, Codex, Gemini, and human contributors.
 **Status:** Active documentation governance; it does not certify that every feature is complete or production-ready.
-**Last reviewed:** 29 November 2026
+**Last reviewed:** 1 December 2026
 
 > Start here before changing code or documentation. This file defines how repository documents relate to one another; it does not replace product requirements, business decisions, source code, migrations, or test evidence.
 
@@ -25,7 +25,7 @@ If business intent and implementation differ, preserve both facts: label the bus
 Before any task:
 1. Read this guide and `README.md`.
 2. Read `docs/AI-CHANGE-GUARDRAILS.md` and `docs/PROJECT-CONTEXT.md`.
-3. Read `docs/IMPLEMENTATION-TRUTH-REGISTER.md` to distinguish source-observed behavior from owner-approved intent and test evidence.
+3. Read `docs/v2/ROADMAP-AND-ACCEPTANCE.md` for current V2 gates. Treat `docs/IMPLEMENTATION-TRUTH-REGISTER.md` as a historical 24-Nov baseline unless its specific row has been revalidated on the current V2 head.
 4. Read the relevant product/business rule and architecture documents.
 5. Inspect the relevant frontend, API route, domain service, authorization/scope policy, DB migration and tests.
 6. Check recent WORKLOG/UAT and open PRs to avoid repeating or overwriting work.
@@ -40,12 +40,14 @@ Never assume that a document is current because its title says “Authoritative�
 | `README.md` | Entry point, current stack/runtime and links to authoritative docs | Proof that every feature works |
 | `docs/AI-CHANGE-GUARDRAILS.md` | Mandatory engineering and AI-agent change rules | Product requirements catalogue |
 | `docs/PROJECT-CONTEXT.md` | Owner-approved business context and non-negotiable product constraints | Proof that the implementation already conforms |
-| `docs/IMPLEMENTATION-TRUTH-REGISTER.md` | Dated source-inspection facts, partial migrations, and implementation gaps | Test evidence or approval to change business policy |
+| `docs/v2/ROADMAP-AND-ACCEPTANCE.md` | Current V2 acceptance gates, sequencing and owner decisions | Proof that a gate passed before exact-head evidence exists |
+| `docs/IMPLEMENTATION-TRUTH-REGISTER.md` | Historical 24-Nov source-inspection baseline; revalidate before reuse | Current V2 status, test evidence, or approval to change business policy |
 | `PRD.md` | Product vision, scope, actors and business outcomes | Runtime implementation evidence |
 | `docs/product/REQUIREMENTS.md` | Traceable functional/non-functional requirements | Claim that requirements are implemented |
 | `docs/product/BUSINESS-RULES.md` | Owner-approved business rules and unresolved decisions | Guesswork inferred from old code |
 | `docs/architecture/ARCHITECTURE.md` | Actual system boundaries and component/data flow | Future architecture unless marked proposed |
-| `docs/architecture/RBAC.md` | Permission, role, scope and enforcement model | UI-only visibility matrix |
+| `docs/v2/ADMINISTRATION-AND-DYNAMIC-RBAC.md` | Authoritative V2 permission, role-assignment, scope and module model | Proof that runtime enforcement is complete |
+| `docs/architecture/RBAC.md` | Historical GABAH-GAS reference; use only for explicitly retained legacy context | Current V2 role catalogue, account roster, or authorization contract |
 | `docs/architecture/DATABASE-DESIGN.md` | Actual schema, migrations, constraints and data lifecycle | A schema design that ignores migrations |
 | `docs/architecture/API-DESIGN.md` | Actual API contracts, auth transport, validation and authorization | Endpoint inventory copied from memory |
 | `docs/architecture/DECISIONS.md` | Dated decisions, rationale, status and supersession | Undated list of aspirations |
@@ -78,7 +80,8 @@ These are owner-provided project constraints, recorded in detail in `docs/PROJEC
 - “Supply Chain” is referred to as RPC in current organizational terminology; do not reintroduce SC as a role or treat a location as a division without an approved rule.
 - Job level (Direksi/Kadiv/Kadep/Kasi/Staf), organizational unit, application role, permissions, data scope, asset owner and physical location are separate dimensions.
 - Superadmin has full administration authority. Other access must be permission- and scope-driven on the server, not inferred from labels or hidden UI controls.
-- PIBC maintenance includes ME (Mechanical/Electrical/Perawatan). IT helpdesk routing is direct to IT Support unless an approved workflow changes it.
+- There is no fixed operational-role catalog. Humas and Sekretariat Direksi (Sekdir) are ordinary users, never built-in roles or role templates. Any special capability must be explicitly assigned through Dynamic RBAC. Do not infer an `Admin GA` role from job title or organizational unit.
+- PIBC maintenance includes ME (Mechanical/Electrical/Perawatan). GABAH V2 excludes IT Helpdesk, tickets, ticket queues, ticket intake, and ticket SLAs. Maintenance remains a separate asset-maintenance domain; do not infer a helpdesk workflow from legacy code.
 - Do not finalize or invent corporate asset-number formats until the company standard is confirmed. Existing numbering implementation and historical records must be preserved pending an approved decision.
 - Preserve existing data and workflows. No destructive migration, bulk reclassification, reset, or merge without explicit approval and a verified rollback plan.
 

@@ -599,23 +599,13 @@ export class GabahService {
   }
 
   // RBAC Permission helpers
-  static hasLegacyCapability(user: UserProfile, capability: string): boolean {
-    const normalize = (value: unknown) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    const expected = normalize(capability);
-    return normalize(user.role) === expected || (user.role_keys || []).some(key => normalize(key) === expected);
-  }
-
   static isAuditor(user?: UserProfile): boolean {
-    if (!user) return false;
-    // Auditor is deny-write even when another assigned role grants writes;
-    // retain the legacy primary-label fallback for older client snapshots.
-    return this.hasLegacyCapability(user, 'auditor');
+    return user?.permission_keys?.includes('audit.read') === true;
   }
 
   /** Read-only is a policy that may be assigned to any Dynamic RBAC role. */
   static isReadOnly(user?: UserProfile): boolean {
-    return this.isAuditor(user)
-      || user?.permission_keys?.includes('security.read_only') === true;
+    return user?.permission_keys?.includes('security.read_only') === true;
   }
 
   static isSuperAdmin(user?: UserProfile): boolean {
@@ -632,32 +622,12 @@ export class GabahService {
       && (user.permission_keys.includes('*') || user.permission_keys.includes(permission));
   }
 
-  static canEditAsset(user?: UserProfile, asset?: Asset | null): boolean {
-    if (!user || !asset || this.isReadOnly(user)) return false;
-    // PostgreSQL/Dynamic RBAC: the API has already applied the object's owner
-    // scope. The client checks the effective operation permission only.
-    if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
-      return this.hasEffectivePermission(user, 'assets.update');
-    }
-    // File-store compatibility only. This fallback is not an authorization
-    // boundary; production authorization is enforced by the API.
-    if (user.role === 'Admin GABAH') return true;
-    if (this.hasLegacyCapability(user, 'it') && asset.owner_division === 'IT') return true;
-    if (this.hasLegacyCapability(user, 'ga') && asset.owner_division === 'GA') return true;
-    return false;
+  static canEditAsset(user?: UserProfile, _asset?: Asset | null): boolean {
+    return !!user && this.hasEffectivePermission(user, 'assets.update');
   }
 
-  static canApproveLoan(user?: UserProfile, loan?: Loan | null): boolean {
-    if (!user || this.isReadOnly(user)) return false;
-    if (Array.isArray(user.permission_keys) || this.isSuperAdmin(user)) {
-      return this.hasEffectivePermission(user, 'loans.approve');
-    }
-    if (user.role === 'Admin GABAH') return true;
-    if (!loan) return false;
-    const ownerDiv = loan.owner_division || (loan.category_type === 'IT' ? 'IT' : 'GA');
-    if (this.hasLegacyCapability(user, 'it') && ownerDiv === 'IT') return true;
-    if (this.hasLegacyCapability(user, 'ga') && ownerDiv === 'GA') return true;
-    return false;
+  static canApproveLoan(user?: UserProfile, _loan?: Loan | null): boolean {
+    return !!user && this.hasEffectivePermission(user, 'loans.approve');
   }
 
   static generateCorporateAssetNumber(categoryCodeOrAssets?: any, year: number = new Date().getFullYear()): string {

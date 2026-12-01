@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { db, ServerUser, ServerSession } from './db';
 import { authenticateRequest, checkApiRateLimit } from './auth';
 import { isPostgresPersistenceActive, isPostgresFailureLatched } from './persistence';
-import { isSuperadminActor, isAuditorActor, isReadOnlyActor, hasRbacScope, hasRbacPermission } from './rbac-policy';
+import { isSuperadminActor, isAuditorActor, isReadOnlyActor, hasRbacPermission, hasActorRbacScope } from './rbac-policy';
 import { GabahDomainService } from './services';
 import { extractClientIp } from './requestContext';
 
@@ -30,16 +30,13 @@ function scopedAttention(actor: ServerUser, items: any[]) {
     if (item.link_type === 'loan') {
       const loan = db.loans.find(l => l.id === item.link_id);
       if (!loan) return false;
+      const canReadLoans = isPostgresPersistenceActive()
+        ? hasRbacPermission(String(actor.id), 'loans.read')
+        : actor.permission_keys?.includes('loans.read') === true;
+      if (!canReadLoans) return false;
       if (loan.borrower_id === actor.id) return true;
-      if (isPostgresPersistenceActive()) {
-        const owner = String(loan.owner_division || '').trim();
-        return Boolean(owner) && hasRbacScope(String(actor.id), 'division', owner, 'loans');
-      }
-      // File-store compatibility only. Production PostgreSQL uses explicit
-      // module scope, never a primary-role label, for owner-division visibility.
-      const capabilities = new Set([actor.role, ...(actor.role_keys || [])]
-        .map(value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').toUpperCase()));
-      return capabilities.has(String(loan.owner_division || '').trim().toUpperCase());
+      const owner = String(loan.owner_division || '').trim();
+      return Boolean(owner) && hasActorRbacScope(actor, 'division', owner, 'loans');
     }
     return false;
   });
@@ -148,8 +145,8 @@ export async function gabahSecurityMiddleware(req: Request, res: Response, next:
   }
 
   // Read-only policy blocks every mutation, regardless of the role name that carries it.
-  // The legacy Auditor role remains a compatible source of this policy, while
-  // custom roles can receive it through the security.read_only permission.
+  // Any administrator-defined role may receive security.read_only; audit.read is a
+  // separate permission for global observer visibility and does not itself imply write denial.
   if (isReadOnlyActor(actor) && req.method !== 'GET') {
     const allowedReadOnlyActions = ['/api/auth/logout', '/api/notifications/read-all'];
     const isNotificationRead = normalizedPath.match(/^\/api\/notifications\/[^/]+\/read$/);

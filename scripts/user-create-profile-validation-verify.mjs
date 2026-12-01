@@ -22,7 +22,7 @@ assert.ok(route.includes('const normalizedPhone ='), 'normalize phone before per
 assert.ok(route.includes('division: normalizedDivision'));
 assert.ok(route.includes('department: normalizedDepartment'));
 assert.ok(route.includes('phone: normalizedPhone'));
-assert.ok(route.includes("Humas/Sekretariat adalah role fungsi; RPC/SC dan PIBC adalah lokasi kerja"), 'keep org location/function role separation');
+assert.ok(route.includes("Role dan permission operasional dikelola terpisah melalui Dynamic RBAC"), 'keep org location/function role separation');
 assert.ok(route.includes('crypto.randomBytes(12)'), 'initial password must remain server-generated');
 assert.ok(!route.includes('password: generatedTempPassword'), 'never return plaintext generated password');
 

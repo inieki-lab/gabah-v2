@@ -6,7 +6,7 @@ Record date, decision, rationale, impact and superseding decision. New decisions
 |---|---|---|---|
 | V2-001 | 2026-11-30 | GABAH-V2 is the successor product based on reviewed GABAH-GAS source, not a greenfield rewrite. | Proposed |
 | V2-002 | 2026-11-30 | Keep React/TypeScript + Node.js/Express + PostgreSQL + Docker Compose for first V2 release; no full Rust rewrite. | Proposed |
-| V2-003 | 2026-11-30 | IT Helpdesk/ticketing is excluded from GABAH V2. Meeting reservation/documentation remains a separate coexistence/integration workstream; vehicle booking is future scope. | Approved by product owner |
+| V2-003 | 2026-11-30 | IT Helpdesk/ticketing is excluded from GABAH V2. Meeting-room reservation/documentation and vehicle borrowing may exist as optional lifecycle-controlled modules; existing applications may coexist and integrations require explicit approval. | Approved by product owner |
 | V2-004 | 2026-11-30 | All employees remain users; account profile, organization, role, permission and data scope are separate concepts. | Proposed |
 | V2-005 | 2026-11-30 | Roles and menu/module access are dynamic and administrator-configurable; role names are not authorization logic. | Proposed |
 | V2-006 | 2026-11-30 | Asset-category access for GA to IT assets is configurable. Initial default recommendation is read-only for IT laptops/desktops and no access to other categories until granted. | Proposed |
@@ -14,9 +14,10 @@ Record date, decision, rationale, impact and superseding decision. New decisions
 | V2-008 | 2026-11-30 | V2 uses isolated database, secrets, volumes and deployment namespace; never share legacy production database. | Proposed |
 | V2-009 | 2026-11-30 | No destructive legacy data deletion or migration without backup, retention decision, approval and tested rollback. | Proposed |
 | V2-010 | 2026-11-30 | Production merge requires CI, automated security/RBAC regression and persona UAT evidence. | Proposed |
+| V2-011 | 2026-11-30 | Every operational role is administrator-defined Dynamic RBAC. Humas and Sekretariat Direksi are not roles or built-in capability rules; their legacy templates/assignments are removed from the active role catalogue by migration 108. Any future access is granted through ordinary configurable roles and explicit permissions. | Approved by product owner |
 
 ## Pending approvals and evidence
-- Confirm the owner and technical boundary of the separate meeting-room/documentation application and any future vehicle-booking system.
+- Confirm system-of-record and integration boundaries for optional meeting-room/documentation and vehicle-borrowing modules.
 - Confirm which asset maintenance workflows remain native.
 - Confirm retention and migration approach for legacy tickets and reservations.
 - Confirm authoritative organizational/employee data source.

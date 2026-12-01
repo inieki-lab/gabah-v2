@@ -4,9 +4,9 @@
  * Self-terminating: boots the compiled server bundle on a random port with the
  * development file store, logs in with provisioned canonical credentials, and
  * asserts maintenance access follows asset owner scope:
- *   - Super Admin/Auditor read all; IT sees IT-owned schedules; GA sees GA-owned schedules
- *   - employee/branch-location accounts do not see branch-wide schedules
- *   - writes remain restricted to Super Admin / IT / GA and matching owner scope
+ *   - Super Admin/Auditor read all; file-store IT/GA reads fail closed to personal-asset schedules
+ *   - Karyawan may read only schedules for personally assigned assets; locations without grants are denied
+ *   - file-store operational writes fail closed because it has no authoritative owner-scope catalogue
  * PostgreSQL-mode enforcement is verified statically by
  * dynamic-rbac-foundation-verify.mjs; CI has no PostgreSQL instance, so no
  * runtime-PG claim is made here.
@@ -158,24 +158,22 @@ async function main() {
       auditorList.status === 200 && codes(auditorList.json?.data).has('MNT-2026-001') && codes(auditorList.json?.data).has('MNT-2026-002'));
 
     const itList = await req(base, 'GET', '/api/maintenances', { token: tokens.it });
-    record('GET IT filtered to IT scope only', 'MNT-002 only', `HTTP ${itList.status} (${[...codes(itList.json?.data)].join(',')})`,
-      itList.status === 200 && codes(itList.json?.data).has('MNT-2026-002') && !codes(itList.json?.data).has('MNT-2026-001'));
+    record('GET IT file-store scope fails closed to assigned assets only', 'HTTP 200 + no branch-wide schedules', `HTTP ${itList.status} (${[...codes(itList.json?.data)].join(',')})`,
+      itList.status === 200 && codes(itList.json?.data).size === 0);
 
     const gaList = await req(base, 'GET', '/api/maintenances', { token: tokens.ga });
-    record('GET GA filtered to GA owner scope only', 'MNT-001 only', `HTTP ${gaList.status} (${[...codes(gaList.json?.data)].join(',')})`,
-      gaList.status === 200 && codes(gaList.json?.data).has('MNT-2026-001') && !codes(gaList.json?.data).has('MNT-2026-002') && !codes(gaList.json?.data).has('MNT-2026-003'));
+    record('GET GA file-store scope fails closed to assigned assets only', 'HTTP 200 + no branch-wide schedules', `HTTP ${gaList.status} (${[...codes(gaList.json?.data)].join(',')})`,
+      gaList.status === 200 && codes(gaList.json?.data).size === 0);
 
     const scList = await req(base, 'GET', '/api/maintenances', { token: tokens.sc });
-    record('GET Supply Chain location sees no branch-wide maintenance schedules', 'empty list', `HTTP ${scList.status} (${[...codes(scList.json?.data)].join(',')})`,
-      scList.status === 200 && codes(scList.json?.data).size === 0);
+    record('GET Supply Chain location has no implicit maintenance permission', '403', `HTTP ${scList.status}`, scList.status === 403);
 
     const karList = await req(base, 'GET', '/api/maintenances', { token: tokens.karyawan });
     record('GET Karyawan sees no unassigned asset maintenance schedules', 'empty list', `HTTP ${karList.status} (${codes(karList.json?.data).size} sched)`,
       karList.status === 200 && codes(karList.json?.data).size === 0);
 
     const pibcList = await req(base, 'GET', '/api/maintenances', { token: tokens.pibc });
-    record('GET PIBC location sees no branch-wide maintenance schedules', 'empty list', `HTTP ${pibcList.status} (${codes(pibcList.json?.data).size} sched)`,
-      pibcList.status === 200 && codes(pibcList.json?.data).size === 0);
+    record('GET PIBC location has no implicit maintenance permission', '403', `HTTP ${pibcList.status}`, pibcList.status === 403);
 
     // ---------- CREATE (allowlist + division authority) ----------
     const anonPost = await req(base, 'POST', '/api/maintenances', { body: { asset_id: 'AST-HSV-001' } });
@@ -200,17 +198,17 @@ async function main() {
     record('POST IT on GA asset blocked (division authority)', '403', `HTTP ${itOnGa.status}`, itOnGa.status === 403);
 
     const itOnIt = await req(base, 'POST', '/api/maintenances', { token: tokens.it, body: { asset_id: 'AST-HSV-001', title: 'IT jadwal verify' } });
-    record('POST IT on IT asset allowed', '201', `HTTP ${itOnIt.status}`, itOnIt.status === 201);
+    record('POST IT in file-store fails closed without PostgreSQL owner scope', '403', `HTTP ${itOnIt.status}`, itOnIt.status === 403);
     const createdId = itOnIt.json?.data?.id;
 
-    const nullBodyCreate = await req(base, 'POST', '/api/maintenances', { token: tokens.it, body: null });
+    const nullBodyCreate = await req(base, 'POST', '/api/maintenances', { token: tokens.admin, body: null });
     record('POST rejects a JSON null payload without crashing', '400', `HTTP ${nullBodyCreate.status}`, nullBodyCreate.status === 400);
 
     const nullBodyUpdate = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.admin, body: null });
     record('PATCH rejects a JSON null payload without crashing', '400', `HTTP ${nullBodyUpdate.status}`, nullBodyUpdate.status === 400);
 
     const directCompletedCreate = await req(base, 'POST', '/api/maintenances', {
-      token: tokens.it,
+      token: tokens.admin,
       body: { asset_id: 'AST-HSV-001', title: 'Invalid direct completion', status: 'completed' },
     });
     record('POST cannot create an already-completed maintenance schedule', '400', `HTTP ${directCompletedCreate.status}`, directCompletedCreate.status === 400);
@@ -232,12 +230,10 @@ async function main() {
     record('PATCH GA on IT schedule blocked (division authority)', '403', `HTTP ${gaOnItPatch.status}`, gaOnItPatch.status === 403);
 
     const gaPatchOwn = await req(base, 'PATCH', '/api/maintenances/mnt-001', { token: tokens.ga, body: { notes: 'GA ubah jadwal GA' } });
-    record('PATCH GA on GA schedule allowed', '200', `HTTP ${gaPatchOwn.status}`, gaPatchOwn.status === 200);
+    record('PATCH GA in file-store fails closed without PostgreSQL owner scope', '403', `HTTP ${gaPatchOwn.status}`, gaPatchOwn.status === 403);
 
-    const itPatchOwn = createdId
-      ? await req(base, 'PATCH', `/api/maintenances/${createdId}`, { token: tokens.it, body: { notes: 'IT perbarui jadwalnya' } })
-      : { status: 0 };
-    record('PATCH IT on IT schedule allowed', '200', `HTTP ${itPatchOwn.status}`, itPatchOwn.status === 200);
+    const itPatchOwn = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.it, body: { notes: 'IT perbarui jadwalnya' } });
+    record('PATCH IT in file-store fails closed without PostgreSQL owner scope', '403', `HTTP ${itPatchOwn.status}`, itPatchOwn.status === 403);
 
 
     const skipCompletion = await req(base, 'PATCH', '/api/maintenances/mnt-002', { token: tokens.admin, body: { status: 'completed' } });

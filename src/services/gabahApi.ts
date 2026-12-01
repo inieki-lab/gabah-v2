@@ -212,19 +212,6 @@ class GabahApiClient {
     return this.request<any>('/api/auth/me');
   }
 
-  async switchRole(target: string | { userId?: string; role?: string }): Promise<any> {
-    const payload = typeof target === 'string' ? { userId: target } : target;
-    const data = await this.request<any>('/api/auth/switch-role', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-
-    const user = data?.user || data?.data?.user;
-    if (user?.id) {
-      this.setActor(user.id);
-    }
-    return data;
-  }
 
   // Taxonomy
   async getCategories(): Promise<any[]> {

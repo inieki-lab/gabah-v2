@@ -117,12 +117,12 @@ export function startRbacPolicyRefresh(intervalMs = 5000): void {
 const READ_ONLY_POLICY_PERMISSION = 'security.read_only';
 
 function isAuditorUserId(userId: string): boolean {
-  return (policiesByUser.get(String(userId)) || []).some(policy => policy.roleKey === 'auditor');
+  return (policiesByUser.get(String(userId)) || []).some(policy => policy.permissions.has('audit.read'));
 }
 
 function isReadOnlyUserId(userId: string): boolean {
   return (policiesByUser.get(String(userId)) || []).some(policy =>
-    policy.roleKey === 'auditor' || policy.permissions.has(READ_ONLY_POLICY_PERMISSION)
+    policy.permissions.has(READ_ONLY_POLICY_PERMISSION)
   );
 }
 
@@ -156,18 +156,16 @@ export function isSuperadminActor(actor: { id: string; role?: string; role_keys?
     && (actor.role === 'Admin GABAH' || actor.role_keys?.includes('superadmin') === true);
 }
 
-/** Generic read-only policy; the legacy Auditor role remains a compatible source of this policy. */
+/** Generic read-only policy is granted only by the explicit security.read_only permission. */
 export function isReadOnlyActor(actor: { id: string; role?: string; role_keys?: string[]; permission_keys?: string[] }): boolean {
   if (isPostgresPersistenceActive()) return isReadOnlyUserId(actor.id);
-  return actor.role === 'Auditor'
-    || actor.role_keys?.includes('auditor') === true
-    || actor.permission_keys?.includes(READ_ONLY_POLICY_PERMISSION) === true;
+  return actor.permission_keys?.includes(READ_ONLY_POLICY_PERMISSION) === true;
 }
 
-/** Auditor identity remains distinct because its read visibility is broader than a generic scoped read-only role. */
-export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[] }): boolean {
+/** Global audit visibility is a permission, not a fixed Auditor role identity. */
+export function isAuditorActor(actor: { id: string; role?: string; role_keys?: string[]; permission_keys?: string[] }): boolean {
   if (isPostgresPersistenceActive()) return isAuditorUserId(actor.id);
-  return actor.role === 'Auditor' || actor.role_keys?.includes('auditor') === true;
+  return actor.permission_keys?.includes('audit.read') === true;
 }
 
 export function countRbacSuperadmins(activeUserIds?: string[]): number {
@@ -257,6 +255,37 @@ export function hasRbacScope(
     }
   }
   return false;
+}
+
+/**
+ * Resolve a scope for a verified actor. PostgreSQL reads the cached DB policy;
+ * isolated file-store fixtures must carry explicit scope snapshots. No role or
+ * department label is ever interpreted as an owner-domain grant.
+ */
+export function hasActorRbacScope(
+  actor: { id: string; permission_scopes?: RbacScope[] },
+  type: RbacScope['type'],
+  value?: string | null,
+  module?: string | null,
+): boolean {
+  if (isPostgresPersistenceActive()) return hasRbacScope(actor.id, type, value, module);
+  const scopes = Array.isArray(actor.permission_scopes) ? actor.permission_scopes : [];
+  const moduleMatches = (scope: RbacScope) =>
+    scope.module == null || scope.module === '*' || (module != null && scope.module === module);
+
+  if (type === 'division') {
+    const owner = value == null ? '' : String(value).trim().toUpperCase();
+    const relevant = scopes.filter(moduleMatches);
+    if (relevant.some(scope => scope.type === 'division' && String(scope.value || '').trim().toUpperCase() === owner)) return true;
+    if (relevant.some(scope => scope.type === 'division_except' && String(scope.value || '').trim().toUpperCase() === owner)) return false;
+    return relevant.some(scope => scope.type === 'all'
+      || (scope.type === 'division_except' && String(scope.value || '').trim().toUpperCase() !== owner));
+  }
+
+  return scopes.some(scope => moduleMatches(scope)
+    && (scope.type === 'all'
+      || (scope.type === 'own' && type === 'own')
+      || (scope.type === type && scope.value === (value == null ? null : String(value)))));
 }
 
 export function getRbacPolicyStatus(): { source: 'postgresql' | 'unavailable'; loaded_at: string | null; cached_users: number } {

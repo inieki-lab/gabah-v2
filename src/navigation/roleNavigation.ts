@@ -80,9 +80,8 @@ export function isStaffNavigationPersona(
     if (permissionKeys.includes('*')) return false;
     if (OPERATIONAL_NAVIGATION_PERMISSIONS.some(permission => permissionKeys.includes(permission))) return false;
   }
-  // Primary identity is intentionally limited to Karyawan/Admin GABAH.
-  // Humas, Sekretariat, RPC/SC and PIBC are capabilities or org/location data,
-  // never alternate employee personas.
+  // The account profile is not an authorization role. Department/function labels
+  // and office locations never grant navigation; Dynamic RBAC permissions do.
   return role === 'Karyawan';
 }
 

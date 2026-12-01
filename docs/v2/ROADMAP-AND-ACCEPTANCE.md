@@ -13,7 +13,9 @@
 ## Phase 1 — Source and product inventory
 - [ ] Inventory all routes, pages, forms, APIs, services, migrations, tables and background jobs.
 - [ ] Classify each feature as retain, refactor, disable, external integration candidate or archive.
-- [x] Product boundary documented and initial decommissioning implemented: IT Helpdesk/ticketing is excluded from GABAH V2; active navigation/dashboard/API references are removed, ticket permissions/module are deactivated by migration 106, and legacy records are preserved. Migration 107 also retires SC/PIBC division rows and location-placeholder org units while keeping office locations active and preserving historical references. Remaining verification: clean/upgrade PostgreSQL migration test, exact-head CI and source-wide API/security scan. Preserve the existing meeting-room application as a separate coexistence/integration workstream; vehicle booking remains future scope.
+- [x] IT Helpdesk/ticketing is excluded from GABAH V2; active navigation/dashboard/API references are removed, ticket permissions/module are deactivated by migration 106, and legacy records are preserved. Migration 107 retires SC/PIBC division rows and location-placeholder org units while keeping office locations active and preserving historical references.
+- [ ] Verify meeting-room reservation/documentation is an optional lifecycle-controlled module with explicit permissions; preserve coexistence with the existing application and do not assume an integration. Define vehicle borrowing/booking as a separately approved optional module before implementation.
+- [ ] Complete clean/upgrade PostgreSQL migration verification, exact-head CI and source-wide API/security scan.
 - [ ] Preserve legacy records; no destructive data cleanup in this phase.
 - [ ] Verify all docs against source and label obsolete documents rather than blindly copying them.
 

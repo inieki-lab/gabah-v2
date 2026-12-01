@@ -18,8 +18,8 @@ Provide one reliable internal platform for asset governance and related business
 
 ## 3. Non-goals
 - Replacing the company's existing ERP/accounting systems or claiming automatic ERP synchronization without a verified interface.
-- Rebuilding the existing meeting-room/meeting-documentation web application inside the first GABAH V2 release. Preserve coexistence and plan an integration only after its owner, API and operational boundary are confirmed.
-- Vehicle booking in the first release; it may coexist as a separate application or become a later approved module.
+- Replacing the existing meeting-room/meeting-documentation application or claiming an integration that has not been verified. Meeting-room reservation/documentation may be enabled as an optional GABAH module under module lifecycle controls and must coexist cleanly with the existing application.
+- Building a parallel vehicle-booking system without approved ownership, process boundaries and integration design. Vehicle borrowing may be introduced as a separately approved optional module.
 - A Windows/Linux endpoint inventory agent in the first release. Such an agent may be a later, separately threat-modelled integration.
 
 **Scope clarification:** GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, ticket intake, or ticket workflows. Do not implement ticket tables, APIs, pages, menus, notifications, SLA tracking, or ticket permissions. Asset maintenance is a separate asset lifecycle capability and must not be modeled as ticketing.
@@ -57,6 +57,7 @@ These are examples, not hard-coded role names. Administrators must be able to cr
 - Support permission overrides only through an explicit, audited policy; avoid silent privilege escalation.
 - Prevent removal of mandatory recovery authority.
 - Never derive permissions solely from display name, job title, department label or location.
+- Do not ship function-specific built-in roles or name-based shortcuts for Humas, Sekretariat Direksi, or any other department/function. All operational roles and grants are administrator-configurable.
 
 ### FR-03 Permission and scope administration
 Each grant must be expressible as resource, action, data scope, location scope and optional conditions/validity. Suggested actions: read, create, update, delete, approve, reject, assign, transfer, export and administer. Deny by default applies when no matching grant exists. The backend must evaluate the same policy for direct API calls as the UI.
@@ -103,7 +104,7 @@ Each grant must be expressible as resource, action, data scope, location scope a
 ### FR-10 Reports and dashboards
 - Build dashboards from authorized data only.
 - Show asset, loan, maintenance, vendor, contract and other approved business metrics only when the user has the relevant permission and data scope.
-- Do not display meeting-room or vehicle metrics unless a verified integration is approved.
+- Display meeting-room or vehicle metrics only when the relevant module is active and the user has explicit permissions; keep external-app metrics separate unless an approved integration exists.
 - Apply identical data scope to exports and downloadable reports.
 - Record sensitive exports in audit logs.
 
@@ -135,7 +136,7 @@ Record actor, timestamp, action, target, previous/new values where appropriate, 
 - All acceptance results are tied to commit SHA and test run.
 
 ## 8. Open decisions
-- Official names and owners of the separate meeting/documentation application and any future vehicle-booking system.
+- Confirm ownership, system-of-record boundaries and integration requirements for optional meeting-room and vehicle-borrowing modules.
 - Whether maintenance remains a GABAH system of record and exact scope.
 - Authoritative employee/organizational data source and synchronization method.
 - Official asset numbering standard (do not hard-code tentative formats).

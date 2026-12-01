@@ -49,20 +49,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentRoleKeys.includes('superadmin')
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[] = []): boolean => {
+  const hasEffectivePermission = (permission: string): boolean => {
     if (isReadOnly) return false;
     if (isSuperAdmin) return true;
     if (hasPermissionMetadata) {
       return currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission);
     }
-    return legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role));
+    return false;
   };
-  // Superadmin is a system-wide persona, not a Humas/Sekdir persona merely because
-  // its wildcard permission set includes their module-specific capabilities.
-  const isHumas = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read', ['Humas']);
-  const isSekdir = !isSuperAdmin && hasEffectivePermission('room_reservations.override_priority', ['Sekretaris Direksi']);
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
-  const canCreateAsset = hasEffectivePermission('assets.create', ['Admin GABAH', 'IT', 'GA']);
+  const canReadDocumentationQueue = !isSuperAdmin && hasEffectivePermission('room_reservations.documentation.read');
+  const canCreateLoan = hasEffectivePermission('loans.create');
+  const canCreateAsset = hasEffectivePermission('assets.create');
   const operationalManagementPermissions = [
     'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign',
     'assets.move', 'assets.lifecycle', 'loans.approve', 'loans.reject',
@@ -74,7 +71,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     'vendors.create', 'vendors.update', 'organization.manage', 'master_data.manage',
   ];
   const hasOperationalManagementAccess = operationalManagementPermissions.some(permission =>
-    hasEffectivePermission(permission, ['Admin GABAH', 'IT', 'GA'])
+    hasEffectivePermission(permission)
   );
   // A non-auditor without operational-management capabilities gets the self-service dashboard.
   // Do not infer staff status from legacy role labels: departments and job titles are configurable.
@@ -101,16 +98,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const attentionAssets = dashboardAssets.filter(a =>
     ['in_repair', 'damaged', 'maintenance', 'lost'].includes(a.status)
   );
-  const isLicenseDashboard = isGlobalDashboard || hasEffectivePermission('licenses.read', ['IT']);
+  const isLicenseDashboard = isGlobalDashboard || hasEffectivePermission('licenses.read');
   const roleDescription = isAuditor
     ? auditorDescription
     : isSuperAdmin
       ? adminDescription
-      : isHumas
-        ? 'Pantau permintaan dokumentasi kegiatan dan agenda ruang rapat sesuai permission Humas.'
-        : isSekdir
-          ? 'Ajukan dan pantau reservasi ruang rapat serta kebutuhan agenda Direksi sesuai permission.'
-          : employeeDescription;
+      : employeeDescription;
   const expiringLicenses = dashboardAssets.filter(asset => {
     const expiry = asset.license_detail?.expiration_date;
     if (!expiry) return false;
@@ -213,8 +206,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {isEmployee ? (
         /* Employee KPI Stats (4 Cards) */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: If Humas -> Request Foto Dokumentasi; If other staff -> Aset Saya */}
-          {isHumas ? (
+          {/* Employee quick access uses the same base asset card; optional actions follow explicit permissions. */}
+          {canReadDocumentationQueue ? (
             <div 
               onClick={() => onNavigate('meeting_rooms')}
               className="p-5 rounded-2xl bg-white border border-sky-200 hover:border-sky-400 hover:shadow-md cursor-pointer transition-all hover:translate-y-[-2px] group"
@@ -293,7 +286,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {isHumas ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
+                {canReadDocumentationQueue ? 'Agenda Ruang Rapat' : 'Ruang Rapat & GA'}
               </span>
               <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Building2 className="w-5 h-5" />
@@ -305,7 +298,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {safeReservations.length} Total Jadwal Rapat
               </div>
               <div className="text-[11px] text-emerald-700 font-bold mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span>{isHumas ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
+                <span>{canReadDocumentationQueue ? 'Pantau Semua Ruang' : 'Pesan & Cek Jadwal'}</span>
                 <ArrowRight className="w-3 h-3 text-emerald-600" />
               </div>
             </div>
@@ -393,11 +386,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Main Content Layout */}
       {isEmployee ? (
-        /* Employee View: Shows only the user's loans and Humas photo requests */
+        /* Employee self-service view, limited to the current user's authorized records. */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
-          {/* Main 8 Cols: If Humas -> Antrean Request Foto Ruang Rapat; If other staff -> Peminjaman Barang Saya */}
-          {isHumas ? (
+          {/* Main employee content follows explicit permission grants. */}
+          {canReadDocumentationQueue ? (
             <div className="lg:col-span-8 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -459,7 +452,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </div>
                           {res.documentation_notes && (
                             <p className="text-xs text-sky-900 bg-sky-100/70 p-2 rounded-lg mt-2 border border-sky-200 font-medium">
-                              📸 <strong>Instruksi Liputan Humas:</strong> {res.documentation_notes}
+                              📸 <strong>Instruksi Dokumentasi:</strong> {res.documentation_notes}
                             </p>
                           )}
                         </div>

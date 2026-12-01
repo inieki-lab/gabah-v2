@@ -5,7 +5,7 @@ import { parseTrustedProxyConfig } from './server/trustedProxy';
 import multer from 'multer';
 import fs from 'node:fs/promises';
 import path from 'path';
-import { db, seedInitialData, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
+import { db, ServerUser, ServerAsset, ServerSession, CANONICAL_USERS } from './server/db';
 import { CANONICAL_TAXONOMY, FIXED_ASSET_MAIN_TYPES, isFixedAssetMainType, isGabahCategoryType, isOwnerDivision, normalizeCategoryMaster, resolveTaxonomyByHumanName } from './server/taxonomy';
 import { AssetNumberingEngine } from './server/numbering';
 import { GabahDomainService, assetVisibleUnderDynamicScopes, canMutateAssetOwner, filterMaintenanceSchedulesByDynamicScopes, isNonLoanableInfrastructureAsset } from './server/services';
@@ -14,7 +14,7 @@ import { ContractDomainService, canSeeContract, canEditContract } from './server
 import { isEmailConfigured } from './server/notifications/emailProvider';
 import { isTelegramConfigured } from './server/notifications/telegramProvider';
 import { initializePersistence, persistDataStore, isPostgresPersistenceActive, isPostgresFailureLatched, queryRbac, withRbacTransaction, withLastSuperadminGuard } from './server/persistence';
-import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey } from './server/rbac-policy';
+import { refreshRbacPolicy, startRbacPolicyRefresh, isRbacSuperadmin, isSuperadminActor, hasRbacPermission, hasRbacScope, getEffectivePermissionKeys, getEffectiveRoleKeys, isAuditorActor, isReadOnlyActor, isReadOnlyPermissionKey, hasActorRbacScope } from './server/rbac-policy';
 import { startReminderScheduler, runManualOnce as runReminderManualOnce, getSchedulerStatus } from './server/notifications/reminderScheduler';
 import { gabahSecurityMiddleware, actorFor } from './server/runtime-hardening';
 import { requestContext, extractClientIp } from './server/requestContext';
@@ -34,9 +34,6 @@ import {
   sanitizeUser,
   validateRateLimitSecretConfiguration,
 } from './server/auth';
-
-// Initialize seed data
-seedInitialData();
 
 async function startServer() {
   // Fail before opening listeners or initializing production services if the
@@ -389,35 +386,20 @@ async function startServer() {
   };
 
   const hasApplicationRole = (actor: ServerUser, roleKey: string): boolean => {
-    const legacyLabels: Record<string, string> = {
-      superadmin: 'Admin GABAH',
-      it: 'IT',
-      ga: 'GA',
-      karyawan: 'Karyawan',
-      auditor: 'Auditor',
-      humas: 'Humas',
-      sekretaris_direksi: 'Sekretaris Direksi',
-      supply_chain: 'Supply Chain',
-      pibc: 'PIBC',
-    };
-    // Production authorization is assignment-only: legacy profile labels must
-    // never grant operational capabilities without an active Dynamic RBAC role.
+    // Role keys are administrator-defined Dynamic RBAC records. Display labels,
+    // job titles, department names and legacy profile values never grant access.
     if (isPostgresPersistenceActive()) {
       return getEffectiveRoleKeys(String(actor.id)).includes(roleKey);
     }
-    // File-store development retains compatibility while PostgreSQL is absent.
-    return actor.role === legacyLabels[roleKey] || actor.role_keys?.includes(roleKey) === true;
+    return actor.role_keys?.includes(roleKey) === true;
   };
 
-  // Permission guard for migrated endpoints. PostgreSQL policy is authoritative in
-  // production; JSON/file-store development retains legacy behavior during migration.
-  // Dynamic RBAC is authoritative whenever PostgreSQL persistence is active.
-  // File-store remains a development compatibility mode; each migrated write
-  // route must retain its explicit, narrow legacy allowlist and owner checks there.
-  const requireDynamicRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean => {
-    if (!isPostgresPersistenceActive()) return true;
-    return requireRbacPermission(req, res, permissionKey);
-  };
+  // PostgreSQL Dynamic RBAC is authoritative for production authorization.
+  // File-store development/test mode may use only explicit permission_keys and
+  // administrator-defined role_keys from controlled fixtures; it must fail closed
+  // when grants are absent. Never infer access from role labels, department or title.
+  const requireDynamicRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean =>
+    requireRbacPermission(req, res, permissionKey);
 
   const requireRbacPermission = (req: express.Request, res: express.Response, permissionKey: string): boolean => {
     const actor = (req as any).user as ServerUser | undefined;
@@ -427,7 +409,12 @@ async function startServer() {
       res.status(403).json({ success: false, message: 'Akses ditolak: akun ini memiliki kebijakan read-only.' });
       return false;
     }
-    if (!isPostgresPersistenceActive()) return true;
+    if (!isPostgresPersistenceActive()) {
+      const permissionKeys = Array.isArray((actor as any)?.permission_keys) ? (actor as any).permission_keys as string[] : [];
+      if (actor && (isSuperadminActor(actor) || permissionKeys.includes('*') || permissionKeys.includes(permissionKey))) return true;
+      res.status(403).json({ success: false, message: 'Akses ditolak: permission ' + permissionKey + ' tidak diberikan kepada user ini.' });
+      return false;
+    }
     if (!actor || !hasRbacPermission(actor.id, permissionKey)) {
       res.status(403).json({ success: false, message: 'Akses ditolak: permission ' + permissionKey + ' tidak diberikan kepada user ini.' });
       return false;
@@ -450,14 +437,13 @@ async function startServer() {
     return actor;
   };
   // Notification recipient_role stores a functional role label, not a primary profile.
-  // Never collapse IT/GA/Humas/etc. into the canonical Karyawan profile.
+  // Dynamic role assignments are independent of the employee's primary profile.
   const notificationRoleKey = (label: string): string => {
     const normalized = String(label || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     const aliases: Record<string, string> = {
       admin_gabah: 'superadmin',
       super_admin: 'superadmin',
       superadmin: 'superadmin',
-      sekretaris_direksi: 'sekretaris_direksi',
       supply_chain: 'supply_chain',
     };
     return aliases[normalized] || normalized;
@@ -501,14 +487,14 @@ async function startServer() {
   // shared advisory lock is held; process-local RBAC caches are not sufficient.
   const isActiveSuperadminInDatabase = async (userId: string): Promise<boolean> => {
     const result = await queryRbac<{ is_superadmin: boolean }>(
-      "SELECT EXISTS (SELECT 1 FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.id = $1 AND u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id WHERE aur.user_id = u.id::text AND ar.role_key = 'auditor')) AS is_superadmin",
+      "SELECT EXISTS (SELECT 1 FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.id = $1 AND u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_role_permissions arp ON arp.role_id = aur.role_id WHERE aur.user_id = u.id::text AND arp.permission_key = 'security.read_only')) AS is_superadmin",
       [userId],
     );
     return result.rows[0]?.is_superadmin === true;
   };
   const countActiveSuperadminsInDatabase = async (): Promise<number> => {
     const result = await queryRbac<{ count: number }>(
-      "SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id WHERE aur.user_id = u.id::text AND ar.role_key = 'auditor')",
+      "SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN gabah_user_roles ur ON ur.user_id = u.id::text JOIN gabah_roles r ON r.id = ur.role_id WHERE u.is_active = TRUE AND r.is_superadmin = TRUE AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_role_permissions arp ON arp.role_id = aur.role_id WHERE aur.user_id = u.id::text AND arp.permission_key = 'security.read_only')",
     );
     return Number(result.rows[0]?.count || 0);
   };
@@ -760,7 +746,7 @@ async function startServer() {
           "SELECT 1 FROM gabah_role_permissions WHERE role_id = ANY($1::bigint[]) AND permission_key = 'security.read_only' LIMIT 1",
           [assignmentIds],
         );
-        const hasReadOnlyPolicy = valid.rows.some(row => row.role_key === 'auditor') || readOnlyRole.rowCount > 0;
+        const hasReadOnlyPolicy = readOnlyRole.rowCount > 0;
         if (hasReadOnlyPolicy && valid.rows.some(row => row.is_superadmin)) {
           throw new Error('RBAC_READONLY_SUPERADMIN_CONFLICT');
         }
@@ -774,7 +760,7 @@ async function startServer() {
             'WHERE r.is_superadmin = TRUE AND ur.user_id <> $1 ' +
             'AND NOT EXISTS (SELECT 1 FROM gabah_user_roles aur JOIN gabah_roles ar ON ar.id = aur.role_id ' +
             'LEFT JOIN gabah_role_permissions arp ON arp.role_id = ar.id AND arp.permission_key = \'security.read_only\' ' +
-            'WHERE aur.user_id = ur.user_id AND (ar.role_key = \'auditor\' OR arp.permission_key IS NOT NULL))',
+            'WHERE aur.user_id = ur.user_id AND arp.permission_key IS NOT NULL)',
             [userId],
           );
           if (Number(remaining.rows[0]?.count || 0) === 0) throw new Error('RBAC_LAST_SUPERADMIN');
@@ -988,8 +974,8 @@ async function startServer() {
     const actor = getActor(req);
     if (isPostgresPersistenceActive()) {
       if (!requireRbacPermission(req, res, 'users.read')) return;
-    } else if (!isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses direktori pegawai hanya untuk Super Admin, IT, dan GA.' });
+    } else if (!isSuperadminActor(actor)) {
+      return res.status(403).json({ success: false, message: 'Akses direktori pegawai memerlukan permission users.read.' });
     }
     res.json({ success: true, data: db.users.map(u => sanitizeUser(u, { includeTelegramChatId: isSuperadminActor(actor) })) });
   });
@@ -1017,7 +1003,7 @@ async function startServer() {
       }
       const requestedPrimaryRole = role === 'Superadmin' ? 'Admin GABAH' : (role || 'Karyawan');
       if (typeof requestedPrimaryRole !== 'string' || !validPrimaryRoles.includes(requestedPrimaryRole)) {
-        return res.status(400).json({ success: false, message: 'Role primer tidak valid. Humas/Sekretariat adalah role fungsi; RPC/SC dan PIBC adalah lokasi kerja.' });
+        return res.status(400).json({ success: false, message: 'Profil akun tidak valid. Role dan permission operasional dikelola terpisah melalui Dynamic RBAC.' });
       }
       if (typeof name !== 'string' || !name.trim() || name.includes('\u0000') || name.length > 160
         || typeof email !== 'string' || email.includes('\u0000') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) || email.length > 254) {
@@ -1222,7 +1208,7 @@ async function startServer() {
         const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';
         if (requestedRole !== role) {
           const locationNote = ['Supply Chain', 'SC'].includes(requestedRole) ? ' Lokasi RPC diterapkan.' : requestedRole === 'PIBC' ? ' Lokasi PIBC diterapkan.' : '';
-          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil utama; akun disimpan sebagai Karyawan. Tetapkan role fungsi melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
+          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
         }
 
         const existing = existingUser;
@@ -1481,11 +1467,7 @@ async function startServer() {
           'Auditor': 'Satuan Pengawas Internal (SPI)',
           'Karyawan': 'Karyawan / Pemohon',
         };
-        const existingFunctionLabel = String(targetUser.role_label || '');
-        const hasFunctionLabel = /humas|sekretariat/i.test(existingFunctionLabel);
-        (targetUser as any).role_label = hasFunctionLabel
-          ? existingFunctionLabel
-          : (roleLabels[primaryRole] || primaryRole);
+        (targetUser as any).role_label = roleLabels[primaryRole] || primaryRole;
       }
       if (normalizedDivision !== undefined) targetUser.division = normalizedDivision;
       if (normalizedDepartment !== undefined) targetUser.department = normalizedDepartment;
@@ -2131,95 +2113,8 @@ async function startServer() {
     }
   });
 
-  /**
-   * SECURITY (CR-01): role/account switching is a privileged operation.
-   * - Requires an authenticated session (anonymous ⇒ 401).
-   * - Identity comes EXCLUSIVELY from the server-side session token; client
-   *   role / userId / x-user-id can never select or forge the actor.
-   * - Only Admin GABAH may switch into another account or role; every other
-   *   principal receives 403. The "SIM-*" virtual persona mechanism is removed.
-   * - Every successful switch is audit-logged and produces a NEW token
-   *   (session rotation) bound to the real target user.
-   */
-  app.post('/api/auth/switch-role', async (req, res) => {
-    try {
-      let actor: ServerUser;
-      try {
-        actor = getActor(req);
-      } catch {
-        // No valid session — never fall back to db.users[0] or any default admin.
-        return res.status(401).json({
-          success: false,
-          message: 'Autentikasi diperlukan. Role switching memerlukan sesi yang valid.',
-        });
-      }
-
-      if (!isSuperadminActor(actor)) {
-        GabahDomainService.recordAudit(
-          'AUTH_SWITCH_ROLE_DENIED',
-          'Auth',
-          `Percobaan role switch oleh principal tanpa kewenangan: ${actor.name} (${actor.role})`,
-          actor
-        );
-        return res.status(403).json({
-          success: false,
-          message: 'Akses ditolak: Hanya Admin GABAH yang berwenang melakukan alih peran ke akun/peran lain.',
-        });
-      }
-
-      const { userId, role } = req.body || {};
-      if (!userId && !role) {
-        return res.status(400).json({ success: false, message: 'Target alih peran wajib diisi (userId atau role).' });
-      }
-
-      let targetUser = userId
-        ? db.users.find(u => u.id === userId || u.email?.toLowerCase() === String(userId).toLowerCase() || u.name?.toLowerCase() === String(userId).toLowerCase())
-        : null;
-
-      if (!targetUser && role) {
-        targetUser = db.users.find(u => u.role === role);
-      }
-
-      if (!targetUser) {
-        return res.status(404).json({ success: false, message: 'User atau role target tidak ditemukan.' });
-      }
-      if (!targetUser.is_active) {
-        return res.status(403).json({ success: false, message: 'Akun target tidak aktif.' });
-      }
-
-      const currentSession = (req as any).session as ServerSession | undefined;
-      const originalAdminId = currentSession?.original_admin_id || actor.id;
-
-      // Rotate: the previous admin session is revoked; a fresh token is issued
-      // for the target identity (new token per authentication event — CR-03).
-      if (currentSession?.token) {
-        destroySession(currentSession.token);
-      }
-
-      const session = createSession(targetUser.id, req, undefined, originalAdminId);
-
-      GabahDomainService.recordAudit(
-        'AUTH_SWITCH_ROLE',
-        'Auth',
-        `Admin ${actor.name} beralih identitas aktif ke ${targetUser.name} (${targetUser.role})`,
-        actor,
-        targetUser.id
-      );
-
-      if (!(await persistBeforeSuccess(req, res))) return;
-
-      setSessionCookie(res, session.token);
-      res.json({
-        success: true,
-        data: {
-          user: serializeAuthenticatedUser(targetUser),
-          expires_at: session.expires_at,
-        },
-      });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
+  // Account impersonation / role switching is intentionally not exposed in GABAH V2.
+  // Superadmin manages accounts and permissions through Administration; each user authenticates as themselves.
 
   // Master Taxonomy
   // T2B-3: master kategori & aset tetap — respons selalu dinormalkan (kode
@@ -3440,7 +3335,7 @@ async function startServer() {
     // primary-role labels here: that would hide scoped assets from employees
     // who hold additional operational roles.
     const isEmployeeBaseline = actor.role === 'Karyawan'
-      && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga');
+      && !isSuperadminActor(actor) && !isAuditorActor(actor);
     const scopedAssets = GabahDomainService.getScopedAssets(actor);
     // Employee baseline may see unassigned loanable assets in the asset catalogue
     // to request a loan, but that catalogue visibility must not expose their
@@ -3474,9 +3369,7 @@ async function startServer() {
       ? db.loans
       : db.loans.filter(loan =>
           loan.borrower_id === actor.id
-          || (isPostgresPersistenceActive()
-            ? hasRbacScope(String(actor.id), 'division', loan.owner_division, 'loans')
-            : hasApplicationRole(actor, String(loan.owner_division || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')))
+          || hasActorRbacScope(actor, 'division', loan.owner_division, 'loans')
         );
 
     // Return server-authoritative action capabilities with each visible loan.
@@ -3702,20 +3595,12 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       return res.json({ success: true, data: filtered });
     }
 
-    // File-store compatibility must honor the secondary operational roles
-    // carried by canonical Karyawan profiles. IT and GA maintenance queues are
-    // restricted to their owner domains; ordinary employees see assigned assets only.
-    const canReadItMaintenance = hasApplicationRole(actor, 'it');
-    const canReadGaMaintenance = hasApplicationRole(actor, 'ga');
-    const hasOperationalMaintenanceRole = canReadItMaintenance || canReadGaMaintenance;
-    const employeeBaseline = !hasOperationalMaintenanceRole && actor.role === 'Karyawan';
+    // File-store has no authoritative owner-scope catalogue. Fail closed for
+    // operational queues; employees retain only maintenance records for assets
+    // assigned directly to them. PostgreSQL handles all configurable scopes.
+    const employeeBaseline = actor.role === 'Karyawan';
     const visibleAssetIds = new Set(GabahDomainService.getScopedAssets(actor)
-      .filter(asset => {
-        const owner = String(asset.owner_division || '').trim().toUpperCase();
-        if (canReadItMaintenance && owner === 'IT') return true;
-        if (canReadGaMaintenance && owner === 'GA') return true;
-        return employeeBaseline && asset.assigned_to?.id === actor.id;
-      })
+      .filter(asset => employeeBaseline && asset.assigned_to?.id === actor.id)
       .map(asset => asset.id));
     const filtered = db.maintenances.filter(item => visibleAssetIds.has(item.asset_id));
     return res.json({ success: true, data: filtered });
@@ -3747,14 +3632,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
 
   app.post('/api/maintenances', async (req, res) => {
     const actor = getActor(req);
-    // RBAC: mode file-store mempertahankan allowlist legacy (Admin GABAH / IT /
-    // GA) secara eksplisit; mode PostgreSQL beralih ke permission dinamis
-    // `maintenances.create` (Stage 13F, seed 020 mirror daftar yang sama).
-    if (isPostgresPersistenceActive()) {
-      if (!requireRbacPermission(req, res, 'maintenances.create')) return;
-    } else if (!isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang mengelola jadwal servis.' });
-    }
+    if (!requireRbacPermission(req, res, 'maintenances.create')) return;
     const validationError = validateMaintenanceInput(req.body);
     if (validationError) return res.status(400).json({ success: false, message: validationError });
     if (req.body?.status !== undefined && req.body.status !== 'scheduled') {
@@ -3810,13 +3688,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
 
   app.patch('/api/maintenances/:id', async (req, res) => {
     const actor = getActor(req);
-    // RBAC: file-store mempertahankan allowlist legacy; PostgreSQL beralih ke
-    // permission dinamis `maintenances.update` (Stage 13F, seed 020 mirror).
-    if (isPostgresPersistenceActive()) {
-      if (!requireRbacPermission(req, res, 'maintenances.update')) return;
-    } else if (!isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang mengubah jadwal servis.' });
-    }
+    if (!requireRbacPermission(req, res, 'maintenances.update')) return;
     const schedule = db.maintenances.find(m => m.id === req.params.id);
     if (!schedule) return res.status(404).json({ success: false, message: 'Jadwal servis tidak ditemukan' });
 
@@ -3896,7 +3768,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       if (!owner) return false;
       return isPostgresPersistenceActive()
         ? hasRbacScope(String(actor.id), 'division', owner, 'vendors')
-        : hasApplicationRole(actor, owner.toLowerCase());
+        : false;
     });
     return res.json({ success: true, data: data.map(v => ({ ...v, active_contracts_count: getActiveVendorContractCount(v.name) })) });
   });
@@ -3904,9 +3776,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/vendors', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'vendors.create')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang dapat mengelola vendor.' });
-    }
     const requestedCategory = String(req.body?.category || '').trim();
     if (!requestedCategory || requestedCategory.includes('\u0000') || Array.from(requestedCategory).length > 80) {
       return res.status(400).json({ success: false, message: 'Kategori vendor wajib diisi (maksimal 80 karakter).' });
@@ -3920,8 +3789,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     }
     const requestedOwner = String(ownerMaster.code).trim().toUpperCase();
     const canManageRequestedOwner = isSuperadminActor(actor) || (isPostgresPersistenceActive()
-      ? hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors')
-      : (actor.role === requestedOwner || hasApplicationRole(actor, requestedOwner.toLowerCase().replace(/[^a-z0-9]+/g, '_'))));
+      && hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors'));
     if (!canManageRequestedOwner) {
       return res.status(403).json({ success: false, message: 'Akses ditolak: scope pengguna tidak mencakup domain vendor yang dipilih.' });
     }
@@ -3970,9 +3838,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.patch('/api/vendors/:id', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'vendors.update')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang dapat mengelola vendor.' });
-    }
     const existingVendor = db.vendors.find(v => v.id === req.params.id);
     if (!existingVendor) return res.status(404).json({ success: false, message: 'Vendor tidak ditemukan.' });
     const existingOwner = String(existingVendor.owner_division || '').trim().toUpperCase();
@@ -4020,11 +3885,9 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       return res.status(400).json({ success: false, message: 'Rating vendor harus berada pada rentang 1 sampai 5.' });
     }
     const canManageExisting = isSuperadminActor(actor) || (isPostgresPersistenceActive()
-      ? hasRbacScope(String(actor.id), 'division', existingOwner, 'vendors')
-      : (actor.role === existingOwner || hasApplicationRole(actor, existingOwner.toLowerCase().replace(/[^a-z0-9]+/g, '_'))));
+      && hasRbacScope(String(actor.id), 'division', existingOwner, 'vendors'));
     const canManageRequested = isSuperadminActor(actor) || (isPostgresPersistenceActive()
-      ? hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors')
-      : (actor.role === requestedOwner || hasApplicationRole(actor, requestedOwner.toLowerCase().replace(/[^a-z0-9]+/g, '_'))));
+      && hasRbacScope(String(actor.id), 'division', requestedOwner, 'vendors'));
     if (!canManageExisting || !canManageRequested) {
       return res.status(403).json({ success: false, message: 'Akses ditolak: scope pengguna tidak mencakup domain vendor ini.' });
     }
@@ -4056,9 +3919,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/knowledge', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'knowledge.create')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang menulis artikel panduan.' });
-    }
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
     const content = typeof req.body.content === 'string' ? req.body.content : '';
     if (!title || !content) {
@@ -4084,9 +3944,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.patch('/api/knowledge/:id', async (req, res) => {
     const actor = getActor(req);
     if (!requireDynamicRbacPermission(req, res, 'knowledge.update')) return;
-    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor) && !hasApplicationRole(actor, 'it') && !hasApplicationRole(actor, 'ga')) {
-      return res.status(403).json({ success: false, message: 'Akses ditolak: hanya Admin GABAH, IT, atau GA yang berwenang mengubah artikel.' });
-    }
     const article = db.knowledgeArticles.find(a => a.id === req.params.id);
     if (!article) return res.status(404).json({ success: false, message: 'Artikel tidak ditemukan' });
     // SECURITY (CR-06): explicit allowlist — view_count/helpful_votes only via dedicated endpoints.
@@ -4138,9 +3995,8 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     
     if (!requireRbacPermission(req, res, 'notifications.read')) return;
     const actor = getActor(req);
-    // Recipient metadata is authoritative. Do not infer Humas-only access from
-    // title/message keywords: an explicit user or division recipient must remain
-    // visible even when the notification text mentions photo documentation.
+    // Recipient metadata is authoritative. Never infer access from a job title,
+    // department label, role display name or notification text.
     const filtered = db.notifications.filter(n => isNotificationRecipient(actor, n));
     res.json({ success: true, data: filtered });
   });
@@ -4182,9 +4038,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     const inRepairAssets = assets.filter(a => a.status === 'in_repair').length;
 
     const canReadOwnerScope = (owner: string, module: 'loans') =>
-      isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', owner, module)
-        : hasApplicationRole(actor, owner.toLowerCase());
+      isPostgresPersistenceActive() && hasRbacScope(String(actor.id), 'division', owner, module);
     const visibleLoans = isSuperadminActor(actor) || isAuditorActor(actor)
       ? db.loans
       : db.loans.filter(loan =>
@@ -4233,9 +4087,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     const isGlobalReader = isSuperadminActor(actor) || isAuditorActor(actor);
     const visibleAssets = isGlobalReader ? db.assets : GabahDomainService.getScopedAssets(actor);
     const canReadOwnerScope = (module: 'loans', owner: string) =>
-      isPostgresPersistenceActive()
-        ? hasRbacScope(String(actor.id), 'division', owner, module)
-        : hasApplicationRole(actor, owner.toLowerCase());
+      isPostgresPersistenceActive() && hasRbacScope(String(actor.id), 'division', owner, module);
     const visibleItems = filterDashboardAttentionItems(items, {
       actorId: String(actor.id),
       isGlobalReader,
@@ -4650,15 +4502,13 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     // by explicit capabilities, never by the employee's primary role label.
     if (!isSuperadminActor(actor) && !isAuditorActor(actor)) {
       const canOperateRooms = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.approve')
-          || hasRbacPermission(String(actor.id), 'room_reservations.reject')
-        : hasApplicationRole(actor, 'ga');
+        && (hasRbacPermission(String(actor.id), 'room_reservations.approve')
+          || hasRbacPermission(String(actor.id), 'room_reservations.reject'));
       const canReadITFacilityQueue = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read')
-        : hasApplicationRole(actor, 'it');
+        && hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read');
       const canReadDocumentationQueue = isPostgresPersistenceActive()
         ? hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')
-        : hasApplicationRole(actor, 'humas');
+        : false;
       if (canOperateRooms) {
         data = data.map(item => item.organizer_id === actor.id ? item : ({
           ...item,
@@ -4693,8 +4543,8 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
             interruption_reason: undefined,
           }));
       } else if (canReadDocumentationQueue) {
-        // Humas needs the schedule and documentation brief, not the meeting's
-        // private attendee/contact/consumption or internal operational details.
+        // Explicit documentation permission exposes only the schedule and brief,
+        // not private attendee/contact/consumption or operational details.
         data = data.filter(item => Boolean(item.documentation_requested))
           .map(item => item.organizer_id === actor.id ? item : ({
             ...item,
@@ -4728,7 +4578,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
       res.status(201).json({ success: true, data: created });
     } catch (err: any) {
       // RBAC: preserve domain-service status codes — 403 for override/interupsi
-      // denial (GA / Sekretaris Direksi non-HIGH), 409 for running (in_use)
+      // denial (missing explicit permission or non-HIGH priority), 409 for running (in_use)
       // protection, 400 for ordinary validation/conflict errors.
       res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({
         success: false,
@@ -4766,7 +4616,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/room-reservations/:id/checkin', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkin')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedIn = await GabahDomainService.checkinRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedIn });
@@ -4778,7 +4628,7 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/room-reservations/:id/checkout', async (req, res) => {
     try {
       
-    if (!requireRbacPermission(req, res, 'room_reservations.checkout')) return;
+    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
     const actor = getActor(req);
       const checkedOut = await GabahDomainService.checkoutRoomReservation(req.params.id, actor);
       res.json({ success: true, data: checkedOut });
@@ -4883,6 +4733,17 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     } catch (err: any) {
       res.status(400).json({ success: false, message: err.message });
     }
+  });
+
+  // Unknown API paths must never fall through to the SPA shell (which returns
+  // index.html with HTTP 200 in development and production). This also keeps
+  // retired V2 endpoint families definitively unavailable.
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      success: false,
+      code: 'API_ROUTE_NOT_FOUND',
+      message: 'API route tidak ditemukan atau tidak tersedia dalam GABAH V2.',
+    });
   });
 
   // ==========================================

@@ -43,13 +43,11 @@ export const MyAssetsView: React.FC<MyAssetsViewProps> = ({
   const hasPermissionMetadata = Array.isArray(currentUser.permission_keys);
   const isSuperAdmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
-  const hasEffectivePermission = (permission: string, legacyRoles: string[]): boolean => !isReadOnly && (
-    isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)
-      : legacyRoles.some(role => currentUser.role === role || GabahService.hasLegacyCapability(currentUser, role)))
+  const hasEffectivePermission = (permission: string): boolean => !isReadOnly && (
+    isSuperAdmin || (hasPermissionMetadata
+      && (currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes(permission)))
   );
-  const canCreateLoan = hasEffectivePermission('loans.create', ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi']);
+  const canCreateLoan = hasEffectivePermission('loans.create');
 
   // Find assets assigned to this user
   const assignedAssets = assets.filter((asset) => {
