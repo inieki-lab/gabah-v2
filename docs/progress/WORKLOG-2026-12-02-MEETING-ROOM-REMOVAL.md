@@ -4,7 +4,7 @@
 **Repository:** `inieki-lab/gabah-v2`  
 **Branch:** `fix/remove-meeting-room-module-20261202`  
 **Base:** `docs/v2-current-status-20261202`  
-**Status:** Product scope and active UI/API paths corrected on this branch. Draft PR #41 is open against `docs/v2-current-status-20261202`. GitHub reports the PR mergeable, but no CI workflow runs are attached to the latest head. Build, lint, automated tests, migration tests, and browser UAT have not yet been run; this branch is not declared green.
+**Status:** Product scope and active UI/API paths corrected on this branch. Draft PR #41 is open against `docs/v2-current-status-20261202`. CI now runs on the PR. The first CI attempts exposed a pre-existing high-severity `ws` dependency advisory and then a typecheck regression from accidentally removing Dynamic RBAC API client methods; `ws` was upgraded to 8.23.0 and the RBAC methods were restored. A fresh CI run for the corrected head is queued/in progress. The branch is not declared green.
 
 ## Owner decisions enforced
 
@@ -25,7 +25,9 @@
 - API client: removed meeting-room, reservation, meeting-type, and facility methods/imports.
 - Backend: removed legacy room route handlers and room module path classification. An explicit 404 guard remains ahead of legacy paths so retired URLs cannot become available accidentally.
 - User deletion flow: removed automatic cancellation of room reservations.
-- Package scripts: removed the obsolete meeting-room test script.
+- Package scripts and CI: removed the old room-feature tests and replaced them with `test:no-meeting-room-scope`, a negative-scope regression check. Removed the obsolete room UI view, three room reservation/master modals, and four room-specific feature test scripts.
+- Security: upgraded the transitive production dependency `ws` from 8.22.0 to patched 8.23.0 after CI's production vulnerability gate identified the high-severity memory-exhaustion advisory.
+- Typecheck correction: restored all Dynamic RBAC administration methods in `gabahApi.ts` after CI caught that the initial API cleanup had removed methods located after the legacy room API block.
 - README and API comments: removed obsolete Helpdesk/service-desk terminology; confirmed README no longer contains the old term.
 - No historical SQL migration or existing room data was deleted or migrated.
 
@@ -33,7 +35,7 @@
 
 The following are intentionally not deleted in this pass because their use in legacy persistence and historical migrations needs a dependency/migration audit first:
 
-- Legacy room-reservation types and state shape in shared domain storage.
+- Legacy room-reservation types and state shape in shared domain storage, plus dormant domain-service methods in `server/services.ts`.
 - Historical room-related SQL migrations and any old fixture/test files not wired into the active runtime.
 - The internal `meeting_rooms` tab sentinel, which is hard-denied and absent from default navigation.
 
@@ -43,9 +45,13 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 
 - GitHub source inspection: completed for README, App, DashboardView, HeaderNavbar, Sidebar, roleNavigation, gabahApi, server, and package.json.
 - Confirmed no room-reservation references remain in active App, DashboardView, HeaderNavbar, Sidebar, or API client.
+- Confirmed the retired room view/modals and feature-specific test scripts are deleted; CI now checks their absence.
 - Confirmed backend route handlers and module path classification were removed; retired paths retain explicit 404 denial.
 - Confirmed package.json parses after removal of the retired script.
-- Not run: npm ci, build, lint, unit/integration tests, Docker, migration upgrade tests, API smoke tests, browser UAT.
+- `npm ci`: passed in GitHub Actions.
+- Production dependency vulnerability gate: passed after upgrading `ws` to 8.23.0.
+- Typecheck (lint): an earlier CI run failed because the API cleanup accidentally removed Dynamic RBAC client methods; those methods have since been restored. Awaiting the latest corrected-head CI result.
+- Not yet verified on the corrected head: typecheck, full build, unit/integration tests, Docker runtime smoke, migration upgrade tests, API smoke tests, browser UAT.
 - Do not merge until CI and local/runtime acceptance are green.
 
 ## Review handoff
@@ -54,3 +60,8 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - Latest reviewed head at worklog update: `403c326b4efacfe24c87033fe70bfef26dc434c1`.
 - PR base: `docs/v2-current-status-20261202` at `0de23e7a1941f2622e3c490d2bfc57f010615327`.
 - PR is intentionally draft and is not merged to `main`.
+
+## CI evidence
+
+- Earlier failing CI run: https://github.com/inieki-lab/gabah-v2/actions/runs/46761427708 — dependency audit passed; typecheck found missing Dynamic RBAC client methods. Those methods were restored in commit `734ea5bd1b4f7263625cdcbe43f6543ec1153ceb`.
+- Latest corrected-head run is queued/in progress; check PR #41 before considering this work green.
