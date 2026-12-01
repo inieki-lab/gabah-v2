@@ -54,3 +54,10 @@
 - CI run #519 passed the live maintenance authorization matrix (40/40 assertions) after fixture and expectation updates, but the following source-contract verifier still asserted the retired IT/GA role-name fallback in file-store mode.
 - Updated the verifier to require the current fail-closed file-store rule: only personally assigned assets can contribute maintenance visibility, and IT/GA role names alone cannot grant branch-wide schedule access. PostgreSQL continues to use explicit dynamic asset scopes.
 - This is a verifier alignment only; no runtime authorization was loosened.
+
+
+## Maintenance input-validation contract verifier — 1 December 2026
+
+- CI run #520 passed the live maintenance authorization matrix (40/40) and the updated dynamic-scope contract verifier (11/11), then exposed a stale source assertion that still required an IT/GA role-name branch before input validation.
+- Updated the verifier to require explicit `maintenances.create` / `maintenances.update` permission guards and explicitly reject IT/GA role-name authorization shortcuts. Input validation and lifecycle assertions remain unchanged.
+- Exact-head CI pending.
