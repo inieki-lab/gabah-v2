@@ -77,3 +77,11 @@ These are not exposed as an active GABAH V2 feature. They must not be reactivate
 - `server/db.ts` keeps empty legacy persistence collections but no longer seeds sample rooms, facilities, meeting types, or reservations into fresh file-store state.
 - The module registry API omits `meeting_rooms`; status/audit endpoints reject attempts to access or reactivate it; the lifecycle panel hides it.
 - CI regression `test:no-meeting-room-scope` now checks the UI, API client, domain services, frontend types, seed data, migration, module registry, and retired source files.
+
+## Dynamic role and location consistency follow-up
+
+- Bulk user import now accepts only the primary account profiles (`Admin GABAH`, `Karyawan`, with `Superadmin` as a normalized compatibility alias). `Supply Chain`, `SC`, and `PIBC` cannot be imported as profile roles.
+- Bulk import no longer infers office location from a role string or accepts SC/PIBC as division values. The office location must be supplied explicitly through `office_location_id`.
+- Imported profile labels are normalized to the primary profile; stale labels such as `Karyawan — Lokasi RPC/PIBC` are no longer generated or preserved by bulk import.
+- User edit and CSV preview no longer offer legacy Supply Chain/SC/PIBC role aliases or SC/PIBC division/unit assignments. Organizational master unit creation no longer offers SC/PIBC as division codes.
+- Added regression assertions to the primary-role policy suite. This is an additional correction discovered during the same core-scope audit, not a change to the meeting-room product boundary.
