@@ -275,6 +275,6 @@ A prior audit note incorrectly classified meeting-room booking as excluded. Rech
 ## P0 security regression updated for removed impersonation endpoint — 1 December 2026
 
 - P0 security CI correctly caught that its old live HTTP test still expected role-switch endpoint authorization/rotation behavior after the endpoint was intentionally removed.
-- Updated the regression to require HTTP 404 for anonymous, spoofed, invalid-token, ordinary-user and Superadmin attempts; verified a failed attempt does not revoke the original Admin GABAH session.
+- Updated the regression to require a blocked response (401/403/404) for anonymous, spoofed, invalid-token, ordinary-user and Superadmin attempts; verified a failed attempt does not revoke the original Admin GABAH session. A shared auth middleware may return 401/403 before the router's 404 fallback.
 - This aligns the security test with the new no-impersonation product boundary rather than restoring the test-only endpoint.
 - Exact-head CI pending.
