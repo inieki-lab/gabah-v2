@@ -175,7 +175,7 @@ export const ContractDomainService = {
     );
     const ownerScopeAllowed = ownerExists
       && (isSuperadminActor(actor) || (isPostgresPersistenceActive()
-        && hasRbacScope(String(actor.id), 'division', ownerDivision, 'contracts'));
+        && hasRbacScope(String(actor.id), 'division', ownerDivision, 'contracts')));
     if (!ownerScopeAllowed) {
       throw new Error(`Akses ditolak: scope pengguna tidak mencakup owner kontrak ${ownerDivision}.`);
     }
