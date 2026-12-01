@@ -14,7 +14,8 @@ export interface ServerUser {
   /** Explicit owner/data-scope snapshot for isolated file-store tests only; PostgreSQL RBAC remains authoritative in production. */
   permission_scopes?: Array<{ module: string | null; type: 'all' | 'own' | 'division' | 'division_except' | 'unit' | 'location'; value: string | null }>;
   role_label?: string;
-  division: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
+  /** Dynamic organizational/owner domain attribute; office locations are stored separately. */
+  division: string;
   department: string;
   /** ORG-MODEL: Jabatan/Level organisasi — atribut independen, BUKAN permission.
    *  Merujuk kode pada db.jobLevels (master configurable; direksi/kadiv/kadep/kasi/staf = seed default). */
@@ -51,8 +52,8 @@ export interface OrgJobLevel {
 export interface OrgUnit {
   id: string;
   name: string;
-  /** Divisi pemilik unit (IT/GA/SC/PIBC/Audit/Umum) — unit milik divisi, jabatan tidak. */
-  division_code: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
+  /** Dynamic division/owner-domain master code; office location codes are not valid division codes. */
+  division_code: string;
   is_active: boolean;
 }
 
