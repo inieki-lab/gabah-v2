@@ -54,3 +54,5 @@ The larger integration persona matrix (Auditor, PIBC, legacy identities, and add
 - Loan authorization regression showed the retained Karyawan fixture needed the ordinary employee capability baseline. Added `assets.read`, `loans.read`, `loans.create`, `loans.return`, and `maintenances.read` alongside notifications; the UAT seed regression now asserts the asset/loan permissions explicitly.
 
 - UAT seed regression also verifies the GA staff account retains its assigned desktop PC, in addition to the ordinary Karyawan RPC account.
+
+- Organization-model integration is a full persona-matrix test, so it now explicitly opts into `GABAH_APP_MODE=test` and looks up the normalized Karyawan RPC account rather than the retired `sc.warehouse` email. This preserves Auditor/PIBC test personas without seeding them into UAT.
