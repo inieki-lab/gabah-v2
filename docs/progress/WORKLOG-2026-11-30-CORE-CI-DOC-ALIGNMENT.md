@@ -76,3 +76,13 @@ CI #184 confirmed the HeaderNavbar ticket wording was gone, then found one more 
 3. Rebase production-seed boundary work after the core branch is stable; rerun clean production PostgreSQL boot and upgrade checks.
 4. Continue full Dynamic RBAC audit: no role-name/department/title authorization fallbacks; all menus and modules permission/lifecycle-driven.
 5. Reconcile documentation against the actual active runtime and remove obsolete role catalogues, ticket/helpdesk, and room-booking guidance.
+
+
+## Room organizer check-in/out follow-up — 1 December 2026
+
+- Confirmed meeting-room booking remains an approved optional V2 module; only ticketing/helpdesk is excluded.
+- Reviewed organizer self-service: the domain service already permits the reservation organizer to check in/out their own reservation, or a delegated operator with explicit Dynamic RBAC permission. Updated MeetingRoomsView so the organizer sees the buttons as well as delegated operators.
+- Added regression assertions for organizer-or-permission visibility.
+- Hardened migration 109 to use ON CONFLICT DO NOTHING; it must not reactivate a permission an administrator has deliberately disabled.
+- Latest branch commits: 86543c6 (migration), 7b9117e (organizer UI), 3dfb8b5 (UI verifier), 4d940f8 (migration verifier).
+- PR #26 remains dirty against the core branch and requires rebase/port after core CI is green. Exact-head CI is pending.
