@@ -67,7 +67,7 @@
   2. Login sebagai Karyawan dengan role tambahan GA. Pastikan aset owner GA terlihat lintas lokasi. Jika permission assets.read.it_workstations aktif, hanya Laptop/PC owner IT yang dapat dibaca; mutasi langsung via API harus ditolak.
   3. Login sebagai Karyawan di lokasi RPC dan PIBC. Pastikan fungsi dasar karyawan tersedia; lokasi kerja tidak otomatis membuka katalog aset unit/lokasi.
   4. Uji aset historis dengan owner SC/PIBC secara read/review sesuai grant sementara yang disahkan. Jangan menganggap RPC/SC atau PIBC sebagai owner domain baru. Aset owner ambigu tetap menunggu klasifikasi per aset; lokasi fisik tidak memberi hak mutasi.
-  5. Login sebagai Karyawan dengan role tambahan Humas dan Sekretariat Direksi. Pastikan fungsi dasar karyawan tersedia serta kapabilitas tambahan muncul hanya bila role tambahan/permission diberikan.
+  5. Login sebagai Karyawan dengan satu custom role yang dibuat Admin. Pastikan fungsi dasar karyawan tetap ada dan menu/API tambahan hanya muncul sesuai permission serta scope custom role.
   6. Login sebagai Karyawan dengan role tambahan Auditor. Pastikan data yang diberi scope audit dapat dibaca dan seluruh operasi mutasi ditolak.
   7. Uji user tanpa role, role nonaktif, dan role tanpa scope: akses harus gagal tertutup.
 - **Kriteria Lulus**: API list dan detail-by-ID mengembalikan record sesuai permission + scope; endpoint mutasi menolak akses di luar scope. Verifikasi dilakukan langsung ke API, bukan hanya menu.
@@ -137,7 +137,7 @@
 ### Skenario 5: Peminjaman Barang & Deteksi Tabrakan Jadwal (Anti-Collision)
 - **Tujuan**: Membuktikan server menolak tabrakan peminjaman aset yang sama pada tanggal tumpang tindih.
 - **Langkah Pengujian (Happy Path & Collision Test)**:
-  1. Login sebagai `Karyawan` (Hendra). Buka *Peminjaman Barang* $\to$ ajukan pinjaman mobil Toyota Avanza (`GA-KDR-2026-0001`) tanggal 1 s/d 5 Oktober 2026.
+  1. Login sebagai `Karyawan` (akun UAT dengan PC terpasang). Buka *Peminjaman Barang* $\to$ ajukan pinjaman mobil Toyota Avanza (`GA-KDR-2026-0001`) tanggal 1 s/d 5 Oktober 2026.
   2. Login sebagai Karyawan dengan role tambahan GA (Siti) $\to$ buka menu *Peminjaman* $\to$ klik *Setujui Pinjaman*. Status berubah `approved`.
   3. Login sebagai Karyawan lain (atau alih peran) $\to$ ajukan pinjaman untuk mobil Avanza yang sama pada tanggal 3 s/d 7 Oktober 2026 (periode bertabrakan).
 - **Kriteria Lulus**: Permohonan kedua ditolak oleh server dengan pesan error: `Tabrakan Jadwal: Aset sudah direservasi atau dipinjam pada rentang tanggal tersebut.`
@@ -155,26 +155,7 @@
 
 ---
 
-### Skenario 7: Reservasi Ruang Rapat VIP & Notifikasi Multi-Divisi
-- **Tujuan**: Memverifikasi alur VIP auto-approval dan notifikasi otomatis lintas divisi.
-- **Langkah Pengujian**:
-  1. Login sebagai Karyawan dengan capability tambahan Sekretaris Direksi yang telah disahkan. Buka modul *Ruang Rapat* $\to$ buat reservasi di "Ruang Rapat VIP Direksi".
-  2. Centang:
-     - Fasilitas IT: *Polycom Studio Video Conference* & *Smart TV 85" 4K*
-     - Fasilitas GA: *Sound System & Wireless Mic*
-     - Konsumsi: *VIP Buffet (15 Pax)*
-     - Dokumentasi: *Dokumentasi Foto & Video Liputan*
-  3. Submit reservasi.
-  4. **Verifikasi Status**: Reservasi otomatis berstatus `approved` tanpa menunggu persetujuan GA.
-  5. **Verifikasi Notifikasi**:
-     - Login sebagai `IT` $\to$ Cek lonceng notifikasi: Muncul *"Permintaan Fasilitas IT Ruang Rapat"*.
-     - Login sebagai `GA` $\to$ Cek lonceng: Muncul *"Kebutuhan Sarana GA"* dan *"Permintaan Konsumsi Pantry"*.
-     - Login sebagai Karyawan dengan role tambahan Humas $\to$ Cek lonceng: Muncul *"Permintaan Dokumentasi Humas: VIP Buffet & Liputan"*.
-- **Kriteria Lulus**: Keempat divisi menerima notifikasi sesuai tugas masing-masing secara akurat.
-
----
-
-### Skenario 8: Contract Management (Domain Tersendiri)
+### Skenario 7: Contract Management (Domain Tersendiri)
 1. **Create Contract** untuk owner domain yang sah — masing-masing tersimpan dengan PIC yang ditugaskan.
 2. **Dokumen kontrak**: unggah PDF/DOC/JPG yang sah, unduh kembali sebagai PIC/owner yang berwenang, dan pastikan user di luar scope menerima 404. Restart aplikasi; file harus tetap dapat diunduh. Backup database dan volume uploads harus diuji bersama.
 3. **Reminder 60/35/7 hari**: kontrak dengan end_date mendekati threshold menampilkan status WARNING/URGENT/CRITICAL beserta sisa hari; `POST /api/contracts/reminders/run` mengantre notifikasi sekali per threshold per hari.
@@ -275,7 +256,7 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
 ### Skenario 2D: Isolasi Penerima Notifikasi berdasarkan Role Fungsi
 
 - **Tujuan:** Memastikan notifikasi untuk IT, GA, dan Humas hanya terlihat dan dapat ditandai dibaca oleh penerima yang tepat.
-- **Langkah:** Gunakan akun Karyawan dengan role tambahan IT, GA, dan Humas. Verifikasi notifikasi IT tidak tampil pada GA/Humas, notifikasi GA tidak tampil pada IT/Humas, dan notifikasi Humas tidak tampil pada IT/GA. Coba akses langsung `PATCH /api/notifications/:id/read` dari akun yang bukan penerima; API harus mengembalikan 404. Penerima yang benar harus dapat menandai notifikasi dibaca.
+- **Langkah:** Gunakan akun Karyawan dengan role dinamis IT, GA, dan satu custom role. Verifikasi notifikasi hanya tampil pada penerima sesuai rule aktif. Coba akses langsung `PATCH /api/notifications/:id/read` dari akun yang bukan penerima; API harus mengembalikan 404. Penerima yang benar harus dapat menandai notifikasi dibaca.
 - **Bukti otomatis:** PR #321, CI run `45641748515` (live HTTP matrix IT/GA/Humas).
 - **Status Browser UAT:** NOT RUN.
 
