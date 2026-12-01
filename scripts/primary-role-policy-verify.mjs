@@ -21,7 +21,7 @@ const bulk = routeBody("app.post('/api/users/bulk-import'", ["app.patch('/api/us
 const patch = routeBody("app.patch('/api/users/:id'", ["app.delete('/api/users/:id'"]);
 
 const applicationRoleStart = server.indexOf('const hasApplicationRole');
-const applicationRoleEnd = server.indexOf('// Permission guard for migrated endpoints', applicationRoleStart);
+const applicationRoleEnd = server.indexOf('const requireDynamicRbacPermission', applicationRoleStart);
 assert.ok(applicationRoleStart >= 0 && applicationRoleEnd > applicationRoleStart, 'Dynamic RBAC role resolver exists');
 const applicationRole = server.slice(applicationRoleStart, applicationRoleEnd);
 assert.ok(applicationRole.includes('return getEffectiveRoleKeys(String(actor.id)).includes(roleKey);'));
