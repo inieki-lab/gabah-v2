@@ -8,7 +8,7 @@
 
 - **Frontend**: React 19.0+, TypeScript (~5.8), Vite 6, Tailwind CSS v4, Lucide React, Motion.
 - **Backend / API**: Node.js 22 (runtime), TypeScript (~5.8), Express 4.21, esbuild (production bundler).
-- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, 52 migrations SQL otomatis.
+- **Authoritative Database**: PostgreSQL 17 (driver `pg`), normalized relational schema, versioned SQL migrations.
 - **Containerization**: Docker Compose V2 (`gabah-v2` project, fully isolated from legacy GABAH-GAS).
 - **Entry point (runtime)**: `server.ts` → compiled to `dist/server.cjs` via `scripts/build-server.cjs` (production). In development, `npm run dev` runs Docker Compose.
 
@@ -44,17 +44,16 @@
 
 1. **Pemeliharaan aset** — maintenance schedule, work order, service history.
 2. **Akses lintas owner** — GA dapat diberi akses baca terbatas ke kategori aset IT tertentu; hak baca tidak memberikan hak mutasi atau pengelolaan aset IT.
-3. **ME / Perawatan** — pengelolaan pemeliharaan aset sesuai penugasan dan lokasi; ini bukan helpdesk atau antrean tiket.
+3. **ME / Perawatan** — pengelolaan jadwal, work order, dan riwayat servis aset sesuai penugasan dan lokasi.
 4. **Administrasi vendor & kontrak** — vendor management dan contract lifecycle.
 
 ### C. Pengembangan mendatang (scope forthcoming)
 
-1. Booking kendaraan.
-2. Integrasi aplikasi ruang rapat.
-3. Agent inventaris endpoint Windows/Linux.
-4. Integrasi sistem eksternal lainnya.
+1. Booking kendaraan — calon pengembangan mendatang setelah scope disetujui.
+2. Agent inventaris endpoint Windows/Linux.
+3. Integrasi sistem eksternal lainnya.
 
-> **Note on meeting room**: the existing meeting room booking app is a separate module that can integrate. Do not assume it is part of a single unified application.
+> **Meeting-room boundary**: meeting-room booking remains a separate application and is not part of GABAH V2. Do not add its menus, modules, APIs, permissions, notifications, dashboards, or reservation workflows to GABAH.
 
 ---
 
@@ -62,12 +61,13 @@
 
 Role bersifat **dinamis**, bukan statis hard-coded.
 
-- **Hanya ada dua profil utama akun:** `Admin GABAH` dan `Karyawan`.
-- `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan daftar profil pegawai tambahan.
-- Role operasional dibuat sesuai kebutuhan administrator dan tidak dibatasi katalog tetap (misalnya fungsi pengelolaan aset, keuangan, audit, atau pemeliharaan).
-- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Akses khusus seperti dokumentasi hanya diberikan melalui permission eksplisit kepada user/role dinamis yang ditunjuk.
+- **Role operasional tidak dikunci di kode.** Administrator membuat dan mengelola role, permission, serta scope secara dinamis sesuai kebutuhan organisasi.
+- Profil dasar akun hanya identitas sistem (`Admin GABAH` untuk bootstrap administrator dan `Karyawan` untuk akun pegawai); profil ini bukan pengganti role operasional.
+- `Superadmin` adalah kewenangan administrator sistem melalui Dynamic RBAC, bukan jabatan atau profil pegawai.
+- Setiap akun dapat menerima satu atau beberapa role dinamis; jabatan, unit, dan lokasi tidak otomatis memberikan permission.
+- Humas dan Sekretariat Direksi adalah user biasa, bukan role. Jika suatu proses bisnis memerlukan akses khusus, berikan permission eksplisit melalui role dinamis atau assignment user.
 - HO, PIBC, RPC/SC, Pangsub, dan Kantor Perawatan adalah lokasi/konteks operasional, bukan role aplikasi.
-- GABAH V2 **tidak memiliki IT Helpdesk, tiket, antrean tiket, atau SLA tiket**. Pemeliharaan aset tetap menjadi domain tersendiri.
+- Pemeliharaan aset merupakan domain tersendiri dengan jadwal, work order, dan riwayat servis; bukan layanan dukungan pengguna.
 
 ### 1. Role
 

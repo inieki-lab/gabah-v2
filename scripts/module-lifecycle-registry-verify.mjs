@@ -8,7 +8,7 @@ const navigation = fs.readFileSync(path.join(root, 'src/navigation/roleNavigatio
 const decommission = fs.readFileSync(path.join(root, 'server/migrations/106_disable_legacy_ticketing_module.sql'), 'utf8');
 
 const expectedTabs = [
-  'dashboard', 'my_assets', 'meeting_rooms', 'assets', 'maintenance', 'loans',
+  'dashboard', 'my_assets', 'assets', 'maintenance', 'loans',
   'licenses', 'contracts', 'vendors', 'knowledge', 'reports',
 ];
 

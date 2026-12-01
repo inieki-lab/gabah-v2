@@ -31,8 +31,8 @@ assert.equal(isNavTabAllowedForRole('Custom Role', 'reports', ['assets.read']), 
   'source data permission alone does not grant the reports workspace');
 
 // A page is visible only when its read contract is satisfied.
-assert.ok(isNavTabAllowedForRole('Any Dynamic Role', 'meeting_rooms', ['meeting_rooms.read', 'room_reservations.read']));
-assert.equal(isNavTabAllowedForRole('Any Dynamic Role', 'meeting_rooms', ['room_reservations.read']), false);
+assert.equal(isNavTabAllowedForRole('Any Dynamic Role', 'meeting_rooms', ['meeting_rooms.read', 'room_reservations.read']), false,
+  'retired meeting-room tab must remain denied even when old permissions or wildcard grants exist');
 assert.ok(isNavTabAllowedForRole('Any Dynamic Role', 'assets', ['assets.read', 'assets.catalog.read']));
 assert.equal(isNavTabAllowedForRole('Any Dynamic Role', 'assets', ['assets.read']), false);
 assert.equal(isNavTabAllowedForRole('Any Dynamic Role', 'assets', ['assets.catalog.read']), false);
@@ -58,27 +58,23 @@ assert.ok(isSuperadminNavigationAllowed('Custom Role', false, ['*']));
 assert.ok(isSuperadminNavigationAllowed('Admin GABAH', false, undefined));
 
 
-assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reservations.documentation.read']), true,
-  'ordinary employees and documentation-only users keep the staff persona');
+assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read']), true,
+  'ordinary employees keep the staff persona');
 assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'assets.update', 'loans.approve']), false,
   'IT/GA/ME operators with operational asset and loan permissions are not classified as staff-only');
 assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'assets.create']), false,
   'asset operators with a canonical Karyawan profile retain operational labels and badges');
-assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reservations.documentation.read']), true,
-  'documentation-only permission remains a staff persona');
+
 assert.equal(isStaffNavigationPersona('Karyawan', ['*']), false,
   'Superadmin wildcard permissions are never classified as staff-only');
 for (const legacyLabel of ['Humas', 'Sekretaris Direksi', 'Supply Chain', 'PIBC', 'IT', 'GA', 'Auditor']) {
   assert.equal(isStaffNavigationPersona(legacyLabel as any, ['dashboard.read']), false,
     `${legacyLabel} is not a primary employee profile`);
 }
-assert.equal(isStaffNavigationPersona('Karyawan', ['dashboard.read', 'room_reservations.override_priority']), true,
-  'a Karyawan with a special non-operational capability remains an employee persona');
+
 
 const sidebar = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
-assert.match(sidebar, /const canReadDocumentation = !isSuperAdmin && hasPermission/,
-  'Superadmin wildcard must not trigger the documentation-specific sidebar state');
-assert.match(sidebar, /const canOverridePriority = !isSuperAdmin && hasPermission/,
-  'Superadmin wildcard must not trigger the priority-override-specific sidebar state');
+assert.doesNotMatch(sidebar, /room_reservations|meeting_rooms|meeting-facilities/i,
+  'sidebar must not contain meeting-room permissions or menu state');
 
 console.log('Dynamic navigation policy: PASS (no fixed role catalogue; permissions and landing-page checks)');

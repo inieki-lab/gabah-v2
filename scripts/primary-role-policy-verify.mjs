@@ -34,12 +34,14 @@ assert.doesNotMatch(applicationRole, /secondaryRoleAliases|admin_tiket_me/);
 
 assert.ok(create.includes("const validPrimaryRoles = ['Admin GABAH', 'Karyawan'];"));
 assert.ok(patch.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];"));
-assert.ok(bulk.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];"));
+assert.ok(bulk.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];"));
 assert.ok(bulk.includes('Role primer "${roleRaw}" adalah role tambahan, bukan profil utama. Gunakan role profil utama yang valid.'));
 assert.ok(bulk.includes("const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';"));
 assert.ok(bulk.includes('Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor'));
-assert.ok(bulk.includes("const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';"));
-assert.ok(bulk.includes("const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;"));
+assert.ok(bulk.includes("const officeLocationId = requestedOfficeLocation;"));
+assert.doesNotMatch(bulk, /inferredOfficeLocation|legacyDivisionLocation|requestedRole.*(?:Supply Chain|PIBC|SC)/);
+assert.doesNotMatch(bulk, /Karyawan — Lokasi (?:RPC|PIBC)|existingFunctionLabel/);
+assert.ok(bulk.includes("if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode))"));
 
 const roleCatalogue = modal.slice(modal.indexOf('export const SYSTEM_ROLES'), modal.indexOf('// T2B-3'));
 assert.ok(roleCatalogue.includes("value: 'Admin GABAH'") && roleCatalogue.includes("value: 'Karyawan'"));
@@ -75,6 +77,9 @@ assert.ok(modal.includes('PRIMARY_PROFILE_ROLES.map'));
 assert.ok(modal.includes('job_level_code'));
 assert.ok(modal.includes('unit_id'));
 assert.ok(modal.includes('office_location_id'));
+assert.doesNotMatch(modal, /'Supply Chain', 'SC', 'PIBC'|user\.role === 'Supply Chain'|user\.role === 'PIBC'/);
+assert.doesNotMatch(modal, /\['IT', 'GA', 'SC', 'PIBC', 'Audit', 'Umum'\]/);
+assert.doesNotMatch(server, /role === 'Supply Chain'.*OFF-RPC|role === 'PIBC'.*OFF-PIBC/);
 assert.ok(service.includes("'Kode Jabatan', 'ID Unit', 'ID Lokasi Kantor'"));
 
 assert.doesNotMatch(navigation, /ROLE_NAVIGATION|nine-role|9 roles/i);

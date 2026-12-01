@@ -1,4 +1,4 @@
-import { Asset, Loan, UserProfile, AssetMovement, AttentionItem, AuditLog, OwnerDivision, MeetingRoom, RoomReservation, MeetingTypeItem, MeetingFacilityItem, Contract, MaintenanceSchedule, Vendor, KnowledgeArticle } from '../types';
+import { Asset, Loan, UserProfile, AssetMovement, AttentionItem, AuditLog, OwnerDivision, Contract, MaintenanceSchedule, Vendor, KnowledgeArticle } from '../types';
 
 export interface AssetNumberingRule {
   id: string;
@@ -664,7 +664,6 @@ class GabahApiClient {
     return this.request<any[]>(`/api/contracts/${id}/notification-logs`);
   }
 
-  // Meeting Types CRUD API
   // Maintenance, vendors, knowledge base and audit
   async getMaintenances(): Promise<MaintenanceSchedule[]> {
     return this.request<MaintenanceSchedule[]>('/api/maintenances');
@@ -727,101 +726,6 @@ class GabahApiClient {
 
   async getAuditLogs(): Promise<AuditLog[]> {
     return this.request<AuditLog[]>('/api/audit-logs');
-  }
-
-  // Meeting-room and reservation operations (separate coexistence workflow)
-  async getMeetingRooms(): Promise<MeetingRoom[]> {
-    return this.request<MeetingRoom[]>('/api/meeting-rooms');
-  }
-
-  async updateMeetingRoom(id: string, updates: Partial<MeetingRoom>): Promise<MeetingRoom> {
-    return this.request<MeetingRoom>(`/api/meeting-rooms/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async getRoomReservations(): Promise<RoomReservation[]> {
-    return this.request<RoomReservation[]>('/api/room-reservations');
-  }
-
-  async createRoomReservation(payload: Partial<RoomReservation>): Promise<RoomReservation> {
-    return this.request<RoomReservation>('/api/room-reservations', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async approveRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/approve`, { method: 'POST' });
-  }
-
-  async rejectRoomReservation(id: string, reason: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/reject`, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    });
-  }
-
-  async checkinRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/checkin`, { method: 'POST' });
-  }
-
-  async checkoutRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/checkout`, { method: 'POST' });
-  }
-
-  async cancelRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
-  }
-
-  async getMeetingTypes(): Promise<MeetingTypeItem[]> {
-    return this.request<MeetingTypeItem[]>('/api/meeting-types');
-  }
-
-  async createMeetingType(payload: Partial<MeetingTypeItem>): Promise<MeetingTypeItem> {
-    return this.request<MeetingTypeItem>('/api/meeting-types', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async updateMeetingType(id: string, payload: Partial<MeetingTypeItem>): Promise<MeetingTypeItem> {
-    return this.request<MeetingTypeItem>(`/api/meeting-types/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async deleteMeetingType(id: string): Promise<{ success: boolean }> {
-    return this.request<{ success: boolean }>(`/api/meeting-types/${id}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Meeting Facilities CRUD API
-  async getMeetingFacilities(): Promise<MeetingFacilityItem[]> {
-    return this.request<MeetingFacilityItem[]>('/api/meeting-facilities');
-  }
-
-  async createMeetingFacility(payload: Partial<MeetingFacilityItem>): Promise<MeetingFacilityItem> {
-    return this.request<MeetingFacilityItem>('/api/meeting-facilities', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async updateMeetingFacility(id: string, payload: Partial<MeetingFacilityItem>): Promise<MeetingFacilityItem> {
-    return this.request<MeetingFacilityItem>(`/api/meeting-facilities/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async deleteMeetingFacility(id: string): Promise<{ success: boolean }> {
-    return this.request<{ success: boolean }>(`/api/meeting-facilities/${id}`, {
-      method: 'DELETE',
-    });
   }
 
   // Dynamic RBAC administration — all writes are enforced by the server.

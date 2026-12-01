@@ -14,10 +14,10 @@ The legacy repository is a useful source for V2, but it is not a clean V2 implem
 
 The source tree contains:
 - Frontend entry and application shell: `src/App.tsx`, `src/main.tsx`, `src/components/Sidebar.tsx`, `src/navigation/roleNavigation.ts`.
-- Domain views for assets, personal assets, loans, maintenance, licences, vendors, contracts, knowledge base, reports, dashboard, tickets and meeting rooms.
+- The original source baseline also contained legacy ticket and meeting-room views. In this V2 branch, the meeting-room view and reservation/master modals have been deleted; ticket references in the baseline remain historical inventory only and are not active V2 scope.
 - Backend domain services and policy modules including `server/services.ts`, `server/rbac-policy.ts`, `server/role-capabilities.ts`, `server/persistence.ts`, `server/numbering.ts`, authentication, notifications and runtime hardening.
 - SQL migrations under `server/migrations/`, including asset, loan, contracts, dynamic RBAC, module lifecycle, room reservation, ticket-related and audit/security changes.
-- A substantial verification suite under `scripts/`, covering asset lifecycle, RBAC, module lifecycle, dashboard scope, loans, contracts, notifications, user administration, tickets, and meeting-room reservations.
+- The original verification suite covered asset lifecycle, RBAC, module lifecycle, dashboard scope, loans, contracts, notifications, user administration, tickets, and meeting-room reservations. The room-feature tests were removed and replaced by `scripts/no-meeting-room-scope-verify.mjs`, which guards the exclusion boundary.
 
 This is a source-tree inventory only. Presence of a file or route does not prove that the workflow is correct, secure, or production-tested.
 
@@ -28,7 +28,7 @@ The following legacy artifacts prove that these workflows are implemented beyond
 | Domain | Frontend evidence | Migration / test evidence | V2 action |
 |---|---|---|---|
 | Helpdesk tickets (legacy/out of scope) | `TicketsView.tsx`, `CreateTicketModal.tsx`, ticket-related actions/components | `036_dynamic_rbac_auditor_ticket_create_deny.sql`, `044_pibc_me_helpdesk_queue.sql`, `046_dynamic_me_queue_capability.sql`, `047_me_ticket_assignment_permission.sql`; multiple `ticket-*-verify` scripts | Exclude all ticket/helpdesk/SLA workflows from GABAH V2 runtime, menus, APIs, permissions and acceptance tests. Preserve historical schema/records only for compatibility and retention; do not add new ticket data or workflow paths. |
-| Meeting / room reservation | `MeetingRoomsView.tsx`, `CreateRoomReservationModal.tsx`, `MeetingMasterSettingsModal.tsx`, reservation slip UI | `015_room_reservations.sql`, `034_dynamic_rbac_room_reservation_capabilities.sql`, `099_room_reservation_collision_lock.sql`, `105_room_reservation_exclusion_constraint.sql`; room/reservation verification scripts | May remain as an optional lifecycle-controlled GABAH V2 module with explicit Dynamic RBAC permissions. It must coexist safely with the existing application; do not claim integration or duplicate system-of-record data until boundaries are approved and verified. |
+| Meeting / room reservation | Legacy view and reservation/master modals deleted from V2; legacy domain persistence/service structures remain dormant and are not routed | `015_room_reservations.sql`, `034_dynamic_rbac_room_reservation_capabilities.sql`, `099_room_reservation_collision_lock.sql`, `105_room_reservation_exclusion_constraint.sql` and `110_disable_meeting_room_module.sql` preserved as migration history; migration 110 disables the module and room permissions without deleting historical data; old room-feature tests deleted and replaced by `no-meeting-room-scope-verify.mjs` | Exclude completely from GABAH V2 runtime: no page, menu, API client, backend route, permission, notification, dashboard metric, test workflow, or new reservation data. Keep historical migration files immutable and preserve any existing data; the separate meeting-room application remains the system of record. |
 | Ticket-linked contract action (legacy/out of scope) | `ContractsView.tsx` is a known historical cross-domain integration point | Contract domain and ticket domain coexist in the legacy source | Do not retain ticket-linked contract actions in GABAH V2. Contract/vendor lifecycle remains a standalone business domain with its own permissions, scope and audit trail. |
 
 The source also contains `SlaTimer.tsx`. Do not delete SLA-related code solely by filename: determine whether it is exclusively helpdesk SLA or shared with asset/maintenance service commitments.
@@ -57,7 +57,7 @@ Do not remove a workflow by deleting only its menu entry. For each retained, opt
 ## 6. V2 scope guardrails reaffirmed
 
 - In scope: asset register/lifecycle, employee asset self-service, asset loans and BAST, approved maintenance register, licence inventory, vendors/contracts, scoped reports, dynamic administration and audit.
-- Product boundary: IT helpdesk is core; GA/PIBC ME queues are optional. Meeting-room booking remains a separate coexistence/integration workstream; vehicle booking is future scope.
+- Product boundary: Helpdesk/ticketing and meeting-room reservation are excluded from GABAH V2. Maintenance remains an asset-maintenance register, not a ticket queue. Vehicle booking is future scope only.
 - All employees remain eligible GABAH users; module availability and permissions are independent of account status.
 - A role is dynamic and distinct from job title, organizational unit, physical location and asset owner.
 - IT/GA category visibility is configurable by role and category. Initial defaults are proposals, not hard-coded permanent rules.
@@ -74,7 +74,7 @@ Do not remove a workflow by deleting only its menu entry. For each retained, opt
 ## 8. Next work items
 
 - [ ] Inspect actual route mount table and map every route to auth middleware, permission checks and service authorization.
-- [ ] Inspect schema migration inventory and classify ticket dependencies for historical retention only, optional meeting-room module dependencies, and shared infrastructure.
+- [ ] Inspect schema migration inventory and classify ticket/room dependencies for historical retention only versus shared infrastructure. Meeting-room booking is not an optional GABAH module.
 - [ ] Inspect frontend menu registry and dashboard routing against the V2 scope.
 - [ ] Build role/persona × module × action × data-scope acceptance matrix.
 - [ ] Prepare a source-copy manifest that excludes secrets, generated state, local DBs, uploads and build artifacts.

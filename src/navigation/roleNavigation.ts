@@ -2,8 +2,8 @@ import type { UserRole } from '../types';
 
 export type AppNavTab =
   | 'dashboard'
-  | 'my_assets'
   | 'meeting_rooms'
+  | 'my_assets'
   | 'assets'
   | 'maintenance'
   | 'loans'
@@ -27,9 +27,9 @@ export function isCoreNavigationTab(tab: AppNavTab): boolean {
 }
 
 const NAV_TAB_PERMISSIONS: Readonly<Record<AppNavTab, readonly string[]>> = {
+  meeting_rooms: [],
   dashboard: ['dashboard.read'],
   my_assets: ['assets.read'],
-  meeting_rooms: ['meeting_rooms.read', 'room_reservations.read'],
   assets: ['assets.read', 'assets.catalog.read', 'assets.audit.read'],
   maintenance: ['maintenances.read'],
   loans: ['loans.read'],
@@ -56,15 +56,12 @@ export function isSuperadminNavigationAllowed(
  * Canonical employee profiles are all "Karyawan". Do not use that profile
  * alone to classify an operational user as a staff-only persona: IT/GA/ME
  * operators also have the Karyawan primary profile and must retain operational
- * navigation labels and queue badges.
+ * navigation labels.
  */
 const OPERATIONAL_NAVIGATION_PERMISSIONS: readonly string[] = [
   'assets.create', 'assets.update', 'assets.bulk_import', 'assets.assign', 'assets.move', 'assets.lifecycle',
   'loans.approve', 'loans.reject', 'loans.handover', 'loans.return',
   'maintenances.create', 'maintenances.update',
-  'room_reservations.approve', 'room_reservations.reject',
-  'meeting_rooms.update', 'meeting_types.manage', 'meeting_facilities.manage',
-  'room_reservations.checkin', 'room_reservations.checkout',
   'licenses.manage', 'knowledge.create', 'knowledge.update',
   'contracts.create', 'contracts.update', 'contracts.documents.upload',
   'vendors.create', 'vendors.update', 'organization.manage', 'master_data.manage',
@@ -86,7 +83,7 @@ export function isStaffNavigationPersona(
 }
 
 const DEFAULT_NAV_TAB_ORDER: readonly AppNavTab[] = [
-  'dashboard', 'my_assets', 'loans', 'meeting_rooms', 'assets',
+  'dashboard', 'my_assets', 'loans', 'assets',
   'maintenance', 'contracts', 'vendors', 'licenses', 'knowledge', 'reports',
 ];
 
@@ -113,14 +110,10 @@ export function isNavTabAllowedForRole(
   tab: AppNavTab,
   permissionKeys?: readonly string[],
 ): boolean {
-  if (!role) return false;
+  if (!role || tab === 'meeting_rooms') return false;
   if (permissionKeys !== undefined) {
     if (permissionKeys.includes('*')) return true;
     const required = NAV_TAB_PERMISSIONS[tab];
-    if (tab === 'meeting_rooms') {
-      return permissionKeys.includes('meeting_rooms.read')
-        && permissionKeys.includes('room_reservations.read');
-    }
     if (tab === 'licenses') return required.every(key => permissionKeys.includes(key));
     if (tab === 'reports') return permissionKeys.includes('reports.read')
       && ['assets.read', 'loans.read', 'maintenances.read'].some(key => permissionKeys.includes(key));

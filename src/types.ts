@@ -258,12 +258,10 @@ export interface AuditLog {
   user_agent?: string;
   user_name: string;
   role: UserRole;
-  module: 'Assets' | 'Loans' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
+  module: 'Assets' | 'Loans' | 'Licenses' | 'Vendors' | 'Auth';
   details: string;
   timestamp: string;
 }
-
-export type RoomStatus = 'available' | 'in_use' | 'maintenance';
 
 /**
  * CONTRACT MANAGEMENT — separate business domain for vendor obligations and renewals.
@@ -340,92 +338,6 @@ export interface Contract {
   notes?: string | null;
   created_by: string;
   created_by_name: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface MeetingRoom {
-  id: string;
-  name: string;
-  code: string;
-  building: string;
-  floor: string;
-  capacity: number;
-  facilities: string[];
-  status: RoomStatus;
-  color: string;
-  description: string;
-  pic_ga: string;
-  image_url?: string;
-}
-
-export type ReservationStatus = 'pending_approval' | 'approved' | 'rejected' | 'in_use' | 'completed' | 'cancelled';
-export type MeetingType = string;
-export type MeetingPriority = 'high' | 'medium' | 'low';
-
-export interface MeetingTypeItem {
-  id: string;
-  name: string;
-  code: string;
-  description: string;
-  priority_level: MeetingPriority;
-  color: string;
-  is_system?: boolean;
-}
-
-export interface MeetingFacilityItem {
-  id: string;
-  name: string;
-  category: 'GA' | 'IT';
-  description?: string;
-  is_active: boolean;
-  is_system?: boolean;
-}
-
-export interface RoomReservation {
-  id: string;
-  reservation_number: string; // e.g. RSV-2026-0001
-  room_id: string;
-  room_name: string;
-  room_code?: string;
-  room_location: string;
-  title: string; // Agenda / Subject
-  description?: string;
-  organizer_id: string;
-  organizer_name: string;
-  organizer_department: string;
-  organizer_phone: string;
-  organizer_role?: string;
-  attendees_count: number;
-  attendees_list?: string; // Multiline or comma-separated list of attendees
-  meeting_type: string;
-  priority: MeetingPriority;
-  date: string; // YYYY-MM-DD
-  start_time: string; // HH:mm
-  end_time: string; // HH:mm
-  start_datetime: string; // ISO string
-  end_datetime: string; // ISO string
-  facilities_requested: string[];
-  consumption_requested: boolean;
-  consumption_type?: 'snack_box' | 'lunch_box' | 'coffee_tea' | 'vip_buffet' | 'custom';
-  consumption_pax?: number;
-  consumption_serving_time?: string;
-  consumption_notes?: string;
-  documentation_requested?: boolean;
-  documentation_type?: 'foto' | 'video' | 'press_release' | 'notulensi' | 'lengkap';
-  documentation_notes?: string;
-  status: ReservationStatus;
-  approver_id?: string | null;
-  approver_name?: string | null;
-  approved_at?: string | null;
-  rejection_reason?: string | null;
-  is_interrupted?: boolean;
-  interrupted_by_name?: string;
-  interruption_reason?: string;
-  original_room_name?: string;
-  checkin_at?: string | null;
-  checkout_at?: string | null;
-  notes?: string;
   created_at: string;
   updated_at: string;
 }

@@ -1,4 +1,4 @@
-import { Asset, AssetStatus, AssetCondition, Loan, UserProfile, UserRole, RoomReservation, MeetingFacilityItem } from '../types';
+import { Asset, AssetStatus, AssetCondition, Loan, UserProfile, UserRole } from '../types';
 import { parseLoanDateTimestamp } from '../../shared/loan-datetime';
 
 /**
@@ -639,35 +639,5 @@ export class GabahService {
     return `ACC-${catCode.toUpperCase()}-${year}-${randomSuffix}`;
   }
 
-  static isITFacility(facilityName: string, knownFacilities?: MeetingFacilityItem[]): boolean {
-    if (!facilityName) return false;
-    const clean = facilityName.trim().toLowerCase();
-    if (knownFacilities && knownFacilities.length > 0) {
-      const match = knownFacilities.find(f => f.name.toLowerCase() === clean);
-      if (match) return match.category === 'IT';
-    }
-    const itKeywords = ['polycom', 'projector', 'proyektor', 'tv', 'hdmi', 'converter', 'video conference', 'vicon', 'zoom', 'camera', 'laptop', 'wifi', 'lan', 'audio visual', 'network'];
-    return itKeywords.some(kw => clean.includes(kw));
-  }
 
-  static isGAFacility(facilityName: string, knownFacilities?: MeetingFacilityItem[]): boolean {
-    if (!facilityName) return false;
-    const clean = facilityName.trim().toLowerCase();
-    if (knownFacilities && knownFacilities.length > 0) {
-      const match = knownFacilities.find(f => f.name.toLowerCase() === clean);
-      if (match) return match.category === 'GA';
-    }
-    const gaKeywords = ['sound', 'mic', 'wireless', 'whiteboard', 'spidol', 'kursi', 'meja', 'podium', 'ac', 'kebersihan', 'ruangan', 'pantry', 'snack', 'makan'];
-    return gaKeywords.some(kw => clean.includes(kw));
-  }
-
-  static getITFacilities(reservation: RoomReservation, knownFacilities?: MeetingFacilityItem[]): string[] {
-    if (!reservation.facilities_requested || !Array.isArray(reservation.facilities_requested)) return [];
-    return reservation.facilities_requested.filter(f => this.isITFacility(f, knownFacilities));
-  }
-
-  static getGAFacilities(reservation: RoomReservation, knownFacilities?: MeetingFacilityItem[]): string[] {
-    if (!reservation.facilities_requested || !Array.isArray(reservation.facilities_requested)) return [];
-    return reservation.facilities_requested.filter(f => this.isGAFacility(f, knownFacilities));
-  }
 }

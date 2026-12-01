@@ -22,7 +22,7 @@ const checks = [
   ['App refreshes menu after module changes', /onModulesChanged=\{refreshModuleStatuses\}/.test(app)],
   ['Sidebar hides inactive navigation modules', /Array\.isArray\(activeModuleKeys\) && activeModuleKeys\.includes\(item\.id\)/.test(sidebar)],
   ['Sidebar does not exempt core employee modules from global deactivation', !/isCoreNavigationTab\(item\.id\)/.test(sidebar) && /Array\.isArray\(activeModuleKeys\) && activeModuleKeys\.includes\(item\.id\)/.test(sidebar)],
-  ['Sidebar derives documentation and priority states from Dynamic RBAC permission keys', /const canReadDocumentation = !isSuperAdmin && hasPermission\('room_reservations\.documentation\.read'\)/.test(sidebar) && /const canOverridePriority = !isSuperAdmin && hasPermission\('room_reservations\.override_priority'\)/.test(sidebar) && /hasPermissionMetadata/.test(sidebar)],
+  ['Module lifecycle panel hides the permanently excluded meeting-room module', /getModules\(\)\)\.filter\(module => module\.module_key !== 'meeting_rooms'\)/.test(panel)],
   ['Administration exposes a module lifecycle section', /id: 'modules' as AdminSection/.test(admin) && /activeSection === 'modules'/.test(admin)],
   ['Module panel requires a reason and updates status', /reason\.trim\(\)\.length < 5/.test(panel) && /gabahApi\.updateModuleStatus/.test(panel)],
   ['Module panel displays append-only audit history', /gabahApi\.getModuleAudit/.test(panel) && /row\.previous_is_active/.test(panel)],

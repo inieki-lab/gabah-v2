@@ -4,19 +4,13 @@ import {
   Search, 
   Bell, 
   ChevronDown, 
-  UserCheck, 
   CheckCircle2, 
-  Laptop, 
   Clock,
   ScanLine,
-  Camera,
   LogOut,
-  Coffee,
-  CalendarClock,
   KeyRound
 } from 'lucide-react';
-import { UserProfile, Loan, RoomReservation } from '../types';
-import { GabahService } from '../services/gabahService';
+import { UserProfile, Loan } from '../types';
 
 interface HeaderNavbarProps {
   currentUser: UserProfile;
@@ -25,9 +19,7 @@ interface HeaderNavbarProps {
   onLogout: () => void;
   onChangePassword?: () => void;
   pendingLoans?: Loan[];
-  roomReservations?: RoomReservation[];
   onNavigateToLoans: () => void;
-  onNavigateToMeetingRooms?: (categoryFilter?: 'all' | 'consumption' | 'documentation' | 'it_facilities' | 'ga_facilities') => void;
 }
 
 export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
@@ -37,52 +29,13 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   onLogout,
   onChangePassword,
   pendingLoans = [],
-  roomReservations = [],
   onNavigateToLoans,
-  onNavigateToMeetingRooms,
 }) => {
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
 
   const safeLoans = Array.isArray(pendingLoans) ? pendingLoans : [];
-  const isSuperadmin = currentUser.is_superadmin === true || currentUser.role_keys?.includes('superadmin') === true;
-  const hasEffectivePermission = (permission: string) => isSuperadmin
-    || currentUser.permission_keys?.includes('*') === true
-    || currentUser.permission_keys?.includes(permission) === true;
-  const canReadDocumentationQueue = hasEffectivePermission('room_reservations.documentation.read');
-  const isIT = hasEffectivePermission('room_reservations.it_facilities.read');
-  const isGA = hasEffectivePermission('room_reservations.approve') || hasEffectivePermission('room_reservations.reject');
-
-  // 1. Documentation request notifications require an explicit permission grant.
-  const docReservations = (canReadDocumentationQueue || isSuperadmin)
-    ? (roomReservations || []).filter(
-        r => r.documentation_requested && !['cancelled', 'rejected'].includes(r.status)
-      )
-    : [];
-
-  // 2. IT Support facility notifications: reservations requesting IT items (Polycom, Projector, Smart TV, HDMI, etc.)
-  const itFacilityReservations = isIT
-    ? (roomReservations || []).filter(
-        r => !['cancelled', 'rejected'].includes(r.status) && GabahService.getITFacilities(r).length > 0
-      )
-    : [];
-
-  // 3. GA facility & pantry notifications: reservations requesting GA facilities, pantry consumption, or pending approval
-  const gaReservations = isGA
-    ? (roomReservations || []).filter(
-        r => !['cancelled', 'rejected'].includes(r.status) && (
-          GabahService.getGAFacilities(r).length > 0 ||
-          r.consumption_requested ||
-          r.status === 'pending_approval'
-        )
-      )
-    : [];
-
-  const totalNotifications =
-    safeLoans.length +
-    (canReadDocumentationQueue || isSuperadmin ? docReservations.length : 0) +
-    (isIT ? itFacilityReservations.length : 0) +
-    (isGA ? gaReservations.length : 0);
+  const totalNotifications = safeLoans.length;
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#e1ebe4] text-slate-800 shadow-[0_1px_2px_rgba(20,60,35,0.04)]">
@@ -171,110 +124,6 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
                 </div>
 
                 <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto mt-2 space-y-2">
-                  {/* IT Facility Requests - For IT and Admin GABAH */}
-                  {itFacilityReservations.map(res => {
-                    const itItems = GabahService.getITFacilities(res);
-                    return (
-                      <div 
-                        key={`it-fac-${res.id}`}
-                        onClick={() => {
-                          setShowNotifications(false);
-                          onNavigateToMeetingRooms?.('it_facilities');
-                        }}
-                        className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100/70 cursor-pointer transition-colors"
-                      >
-                        <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-bold text-sky-900 flex items-center gap-1">
-                            <Laptop className="w-3.5 h-3.5 text-sky-600" /> Fasilitas IT: {res.room_name}
-                          </span>
-                          <span className="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">{res.date}</span>
-                        </div>
-                        <p className="text-xs text-slate-800 font-semibold line-clamp-1">{res.title}</p>
-                        <p className="text-[11px] text-slate-600 mt-0.5">
-                          {res.start_time} - {res.end_time} WIB • {res.organizer_name} ({res.organizer_department})
-                        </p>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {itItems.map((item, idx) => (
-                            <span key={idx} className="text-[10px] bg-sky-100/90 text-sky-900 px-1.5 py-0.2 rounded font-medium">
-                              🖥️ {item}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* GA Facility & Pantry Requests - For GA and Admin GABAH */}
-                  {gaReservations.map(res => {
-                    const gaItems = GabahService.getGAFacilities(res);
-                    return (
-                      <div 
-                        key={`ga-fac-${res.id}`}
-                        onClick={() => {
-                          setShowNotifications(false);
-                          onNavigateToMeetingRooms?.(res.consumption_requested ? 'consumption' : 'ga_facilities');
-                        }}
-                        className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100/70 cursor-pointer transition-colors"
-                      >
-                        <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-bold text-emerald-900 flex items-center gap-1">
-                            {res.status === 'pending_approval' ? (
-                              <CalendarClock className="w-3.5 h-3.5 text-amber-600" />
-                            ) : (
-                              <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-                            )}
-                            {res.status === 'pending_approval' ? 'Approval Ruangan' : 'Fasilitas & Pantry GA'}: {res.room_name}
-                          </span>
-                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">{res.date}</span>
-                        </div>
-                        <p className="text-xs text-slate-800 font-semibold line-clamp-1">{res.title}</p>
-                        <p className="text-[11px] text-slate-600 mt-0.5">
-                          {res.start_time} - {res.end_time} WIB • {res.organizer_name} ({res.organizer_department})
-                        </p>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {res.consumption_requested && (
-                            <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-medium flex items-center gap-1">
-                              <Coffee className="w-3 h-3 text-amber-700" /> {res.consumption_type || 'Pantry'}
-                            </span>
-                          )}
-                          {gaItems.map((item, idx) => (
-                            <span key={idx} className="text-[10px] bg-emerald-100/90 text-emerald-900 px-1.5 py-0.2 rounded font-medium">
-                              🏢 {item}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Documentation requests are permission-scoped. */}
-                  {(canReadDocumentationQueue || isSuperadmin) && docReservations.map(res => (
-                    <div 
-                      key={`doc-${res.id}`}
-                      onClick={() => {
-                        setShowNotifications(false);
-                        onNavigateToMeetingRooms?.('documentation');
-                      }}
-                      className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100/70 cursor-pointer transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-bold text-sky-800 flex items-center gap-1">
-                          <Camera className="w-3.5 h-3.5 text-sky-600" /> Request Foto: {res.room_name}
-                        </span>
-                        <span className="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">{res.date}</span>
-                      </div>
-                      <p className="text-xs text-slate-800 font-semibold line-clamp-1">{res.title}</p>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
-                        {res.start_time} - {res.end_time} WIB • {res.organizer_name} ({res.organizer_department})
-                      </p>
-                      {res.documentation_notes && (
-                        <p className="text-[11px] text-sky-700 italic mt-0.5 bg-sky-100/50 px-1.5 py-0.5 rounded">
-                          "{res.documentation_notes}"
-                        </p>
-                      )}
-                    </div>
-                  ))}
-
                   {pendingLoans.map(loan => (
                     <div 
                       key={loan.id}

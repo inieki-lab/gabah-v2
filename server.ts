@@ -243,7 +243,6 @@ async function startServer() {
     if (matchesApiPrefix(path, '/api/vendors')) return 'vendors';
     if (matchesApiPrefix(path, '/api/knowledge')) return 'knowledge';
     if (matchesApiPrefix(path, '/api/contracts')) return 'contracts';
-    if (matchesApiPrefix(path, '/api/meeting-rooms') || matchesApiPrefix(path, '/api/room-reservations') || matchesApiPrefix(path, '/api/meeting-types') || matchesApiPrefix(path, '/api/meeting-facilities')) return 'meeting_rooms';
     return null;
   };
 
@@ -254,10 +253,24 @@ async function startServer() {
       '/api/assets', '/api/taxonomy', '/api/numbering', '/api/movements',
       '/api/master/asset-locations', '/api/dashboard', '/api/loans',
       '/api/maintenances', '/api/vendors', '/api/knowledge',
-      '/api/contracts', '/api/meeting-rooms', '/api/room-reservations',
-      '/api/meeting-types', '/api/meeting-facilities',
+      '/api/contracts',
     ].some(prefix => matchesApiPrefix(path, prefix));
   };
+
+  // GABAH V2 explicitly excludes meeting-room booking. Retired endpoint
+  // families are denied before any legacy handlers below can execute.
+  app.use([
+    '/api/meeting-rooms',
+    '/api/room-reservations',
+    '/api/meeting-types',
+    '/api/meeting-facilities',
+  ], (_req, res) => {
+    res.status(404).json({
+      success: false,
+      code: 'FEATURE_NOT_AVAILABLE',
+      message: 'Fitur ruang meeting tidak tersedia di GABAH V2.',
+    });
+  });
 
   // This guard runs after authentication and before all business routes.
   // Unmanaged endpoints (login, health, notifications, administration) bypass
@@ -301,7 +314,7 @@ async function startServer() {
         return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE', message: 'Registry modul memerlukan PostgreSQL aktif.' });
       }
       const result = await queryRbac(
-        "SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules WHERE module_key <> 'tickets' ORDER BY sort_order, module_key",
+        "SELECT module_key, name, description, is_active, is_system, sort_order, updated_at FROM gabah_modules WHERE module_key NOT IN ('tickets', 'meeting_rooms') ORDER BY sort_order, module_key",
       );
       res.json({ success: true, data: result.rows });
     } catch (err: any) {
@@ -316,7 +329,7 @@ async function startServer() {
       if (!isPostgresPersistenceActive()) return res.status(503).json({ success: false, code: 'MODULE_REGISTRY_UNAVAILABLE' });
       const moduleKey = String(req.params.moduleKey || '').trim();
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
-      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
+      if (moduleKey === 'tickets' || moduleKey === 'meeting_rooms') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       const exists = await queryRbac('SELECT 1 FROM gabah_modules WHERE module_key = $1', [moduleKey]);
       if (!exists.rows.length) return res.status(404).json({ success: false, message: 'Modul tidak ditemukan.' });
       const audit = await queryRbac(
@@ -337,7 +350,7 @@ async function startServer() {
       const moduleKey = String(req.params.moduleKey || '').trim();
       const { is_active, reason } = req.body || {};
       if (!/^[a-z][a-z0-9_]{1,79}$/.test(moduleKey)) return res.status(400).json({ success: false, message: 'Kode modul tidak valid.' });
-      if (moduleKey === 'tickets') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
+      if (moduleKey === 'tickets' || moduleKey === 'meeting_rooms') return res.status(404).json({ success: false, message: 'Modul tidak tersedia dalam GABAH V2.' });
       if (typeof is_active !== 'boolean') return res.status(400).json({ success: false, message: 'is_active harus berupa boolean true atau false.' });
       if (typeof reason !== 'string' || reason.trim().length < 5 || reason.trim().length > 500) {
         return res.status(400).json({ success: false, message: 'Alasan perubahan wajib 5–500 karakter.' });
@@ -1052,9 +1065,6 @@ async function startServer() {
       const roleLabels: Record<string, string> = {
         'Admin GABAH': 'Super Admin',
         'Superadmin': 'Super Admin',
-        'IT': 'IT Technical Support',
-        'GA': 'Fasilitas & Gedung',
-        'Auditor': 'Internal Auditor',
         'Karyawan': 'Pegawai Operasional'
       };
 
@@ -1139,7 +1149,7 @@ async function startServer() {
       const superadminDemotionCandidates = new Set<string>();
       const usersToRevokeSessions = new Set<string>();
 
-      const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];
+      const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];
       const roleLabels: Record<string, string> = {
         'Admin GABAH': 'Super Admin',
         'IT': 'IT Technical Support',
@@ -1175,9 +1185,7 @@ async function startServer() {
         // Unit is an organizational attribute; SC/RPC and PIBC are office locations.
         const unitId = String(row.unit_id || '').trim().toUpperCase();
         const requestedOfficeLocation = String(row.office_location_id || '').trim().toUpperCase();
-        const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';
-        const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;
-        const officeLocationId = requestedOfficeLocation || inferredOfficeLocation;
+        const officeLocationId = requestedOfficeLocation;
 
         if (!name) { errors.push(`Baris ${rowNo}: Nama wajib diisi.`); continue; }
         if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errors.push(`Baris ${rowNo}: Email "${email}" tidak valid.`); continue; }
@@ -1186,8 +1194,7 @@ async function startServer() {
           continue;
         }
         const normalizedDivisionCode = division.toUpperCase();
-        if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode)
-          && (!existingUser || String(existingUser.division || '').trim().toUpperCase() !== normalizedDivisionCode)) {
+        if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode)) {
           errors.push(`Baris ${rowNo}: "${division}" adalah lokasi kantor legacy, bukan divisi. Isi divisi organisasi yang benar dan gunakan office_location_id untuk lokasi.`);
           continue;
         }
@@ -1207,8 +1214,7 @@ async function startServer() {
         const requestedRole = roleRaw || 'Karyawan';
         const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';
         if (requestedRole !== role) {
-          const locationNote = ['Supply Chain', 'SC'].includes(requestedRole) ? ' Lokasi RPC diterapkan.' : requestedRole === 'PIBC' ? ' Lokasi PIBC diterapkan.' : '';
-          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.${locationNote}`);
+          warnings.push(`Baris ${rowNo}: "${requestedRole}" bukan profil akun yang valid; akun disimpan sebagai Karyawan. Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor.`);
         }
 
         const existing = existingUser;
@@ -1224,11 +1230,7 @@ async function startServer() {
           if (previousPrimaryRole !== existing.role) {
             usersToRevokeSessions.add(existing.id);
           }
-          const existingFunctionLabel = String(existing.role_label || '').trim();
-          (existing as any).role_label = existingFunctionLabel
-            || (['Supply Chain', 'SC'].includes(requestedRole) ? 'Karyawan — Lokasi RPC'
-              : requestedRole === 'PIBC' ? 'Karyawan — Lokasi PIBC'
-                : (roleLabels[requestedRole] || roleLabels[role] || 'Pegawai'));
+          (existing as any).role_label = roleLabels[role] || 'Pegawai Operasional';
           existing.division = division as ServerUser['division'];
           existing.department = department;
           if (jobLevelCode) existing.job_level_code = jobLevelCode;
@@ -1253,9 +1255,7 @@ async function startServer() {
             name,
             email,
             role: role as ServerUser['role'],
-            role_label: ['Supply Chain', 'SC'].includes(requestedRole) ? 'Karyawan — Lokasi RPC'
-              : requestedRole === 'PIBC' ? 'Karyawan — Lokasi PIBC'
-                : (roleLabels[requestedRole] || roleLabels[role] || 'Pegawai Operasional'),
+            role_label: roleLabels[role] || 'Pegawai Operasional',
             division: division as ServerUser['division'],
             department,
             job_level_code: jobLevelCode || undefined,
@@ -1462,9 +1462,6 @@ async function startServer() {
         targetUser.role = primaryRole;
         const roleLabels: Record<string, string> = {
           'Admin GABAH': 'Admin GABAH (Super Admin)',
-          'IT': 'Staff Divisi IT',
-          'GA': 'Staff Divisi General Affairs',
-          'Auditor': 'Satuan Pengawas Internal (SPI)',
           'Karyawan': 'Karyawan / Pemohon',
         };
         (targetUser as any).role_label = roleLabels[primaryRole] || primaryRole;
@@ -1477,8 +1474,6 @@ async function startServer() {
       if (orgJobLevel !== undefined) targetUser.job_level_code = orgJobLevel ?? undefined;
       if (orgUnit !== undefined) targetUser.unit_id = orgUnit;
       if (orgOffice !== undefined) targetUser.office_location_id = orgOffice;
-      if (role === 'Supply Chain' && !targetUser.office_location_id && orgOffice === undefined) targetUser.office_location_id = 'OFF-RPC';
-      if (role === 'PIBC' && !targetUser.office_location_id && orgOffice === undefined) targetUser.office_location_id = 'OFF-PIBC';
 
       const passwordChanged = typeof password === 'string' && password.trim().length > 0;
       if (passwordChanged) {
@@ -1576,12 +1571,7 @@ async function startServer() {
         return res.status(409).json({ success: false, message: 'Superadmin aktif terakhir tidak boleh dihapus.' });
       }
 
-      // Cancel any pending reservations organized by this user
-      for (const r of db.roomReservations) {
-        if (r.organizer_id === targetId && ['pending_approval', 'approved', 'in_use'].includes(r.status)) {
-          r.status = 'cancelled';
-        }
-      }
+
 
       // Invalidate all active sessions for this user
       destroyAllUserSessions(targetId);
@@ -4466,270 +4456,6 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     if (!requireRbacPermission(req, res, 'contracts.read')) return;
     const actor = getActor(req);
       res.json({ success: true, data: ContractDomainService.getNotificationLogs(actor, req.params.id) });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  });
-
-  // ==========================================
-  // MEETING ROOMS & RESERVATIONS API
-  // ==========================================
-  app.get('/api/meeting-rooms', (req, res) => {
-    if (!requireRbacPermission(req, res, 'meeting_rooms.read')) return;
-    
-    res.json({ success: true, data: GabahDomainService.getMeetingRooms() });
-  });
-
-  app.patch('/api/meeting-rooms/:id', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_rooms.update')) return;
-    const actor = getActor(req);
-      const updated = await GabahDomainService.updateMeetingRoom(req.params.id, req.body, actor);
-      res.json({ success: true, data: updated });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.get('/api/room-reservations', (req, res) => {
-    if (!requireRbacPermission(req, res, 'room_reservations.read')) return;
-    const actor = getActor(req);
-    const { room_id, date, status, organizer_id } = req.query as any;
-    let data = GabahDomainService.getRoomReservations({ room_id, date, status, organizer_id });
-
-    // Agenda details are private by default. Operational queues are granted
-    // by explicit capabilities, never by the employee's primary role label.
-    if (!isSuperadminActor(actor) && !isAuditorActor(actor)) {
-      const canOperateRooms = isPostgresPersistenceActive()
-        && (hasRbacPermission(String(actor.id), 'room_reservations.approve')
-          || hasRbacPermission(String(actor.id), 'room_reservations.reject'));
-      const canReadITFacilityQueue = isPostgresPersistenceActive()
-        && hasRbacPermission(String(actor.id), 'room_reservations.it_facilities.read');
-      const canReadDocumentationQueue = isPostgresPersistenceActive()
-        ? hasRbacPermission(String(actor.id), 'room_reservations.documentation.read')
-        : false;
-      if (canOperateRooms) {
-        data = data.map(item => item.organizer_id === actor.id ? item : ({
-          ...item,
-          title: 'Reservasi ruang rapat',
-          description: undefined,
-          attendees_list: undefined,
-          organizer_phone: '',
-          consumption_notes: undefined,
-          documentation_type: undefined,
-          documentation_notes: undefined,
-          notes: undefined,
-          rejection_reason: undefined,
-          interruption_reason: undefined,
-        }));
-      } else if (canReadITFacilityQueue) {
-        const itFacilityNames = new Set(db.meetingFacilities
-          .filter(facility => facility.category === 'IT')
-          .map(facility => facility.name));
-        data = data.filter(item => item.organizer_id === actor.id
-          || (item.facilities_requested || []).some(name => itFacilityNames.has(name)))
-          .map(item => item.organizer_id === actor.id ? item : ({
-            ...item,
-            title: 'Reservasi dengan kebutuhan fasilitas IT',
-            description: undefined,
-            attendees_list: undefined,
-            organizer_phone: '',
-            consumption_notes: undefined,
-            documentation_type: undefined,
-            documentation_notes: undefined,
-            notes: undefined,
-            rejection_reason: undefined,
-            interruption_reason: undefined,
-          }));
-      } else if (canReadDocumentationQueue) {
-        // Explicit documentation permission exposes only the schedule and brief,
-        // not private attendee/contact/consumption or operational details.
-        data = data.filter(item => Boolean(item.documentation_requested))
-          .map(item => item.organizer_id === actor.id ? item : ({
-            ...item,
-            title: 'Kegiatan membutuhkan dokumentasi',
-            description: undefined,
-            attendees_list: undefined,
-            organizer_phone: '',
-            facilities_requested: [],
-            consumption_requested: false,
-            consumption_type: undefined,
-            consumption_pax: undefined,
-            consumption_serving_time: undefined,
-            consumption_notes: undefined,
-            notes: undefined,
-            rejection_reason: undefined,
-            interruption_reason: undefined,
-          }));
-      } else {
-        data = data.filter(item => item.organizer_id === actor.id);
-      }
-    }
-    res.json({ success: true, data });
-  });
-
-  app.post('/api/room-reservations', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'room_reservations.create')) return;
-    const actor = getActor(req);
-      const created = await GabahDomainService.requestRoomReservation(req.body, actor);
-      res.status(201).json({ success: true, data: created });
-    } catch (err: any) {
-      // RBAC: preserve domain-service status codes — 403 for override/interupsi
-      // denial (missing explicit permission or non-HIGH priority), 409 for running (in_use)
-      // protection, 400 for ordinary validation/conflict errors.
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({
-        success: false,
-        message: err.message,
-        conflict: err.conflict || null,
-        can_override: Boolean(err.can_override),
-      });
-    }
-  });
-
-  app.post('/api/room-reservations/:id/approve', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'room_reservations.approve')) return;
-    const actor = getActor(req);
-      const approved = await GabahDomainService.approveRoomReservation(req.params.id, actor);
-      res.json({ success: true, data: approved });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.post('/api/room-reservations/:id/reject', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'room_reservations.reject')) return;
-    const actor = getActor(req);
-      const rejected = await GabahDomainService.rejectRoomReservation(req.params.id, req.body.reason, actor);
-      res.json({ success: true, data: rejected });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.post('/api/room-reservations/:id/checkin', async (req, res) => {
-    try {
-      
-    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
-    const actor = getActor(req);
-      const checkedIn = await GabahDomainService.checkinRoomReservation(req.params.id, actor);
-      res.json({ success: true, data: checkedIn });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.post('/api/room-reservations/:id/checkout', async (req, res) => {
-    try {
-      
-    // The domain service authorizes the reservation organizer or an explicitly granted Dynamic RBAC operator.
-    const actor = getActor(req);
-      const checkedOut = await GabahDomainService.checkoutRoomReservation(req.params.id, actor);
-      res.json({ success: true, data: checkedOut });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.post('/api/room-reservations/:id/cancel', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'room_reservations.cancel')) return;
-    const actor = getActor(req);
-      const cancelled = await GabahDomainService.cancelRoomReservation(req.params.id, actor);
-      res.json({ success: true, data: cancelled });
-    } catch (err: any) {
-      res.status(typeof err?.statusCode === 'number' ? err.statusCode : 400).json({ success: false, message: err.message });
-    }
-  });
-
-  // Meeting Types CRUD API (Admin GABAH)
-  app.get('/api/meeting-types', (req, res) => {
-    if (!requireRbacPermission(req, res, 'meeting_types.read')) return;
-    
-    res.json({ success: true, data: GabahDomainService.getMeetingTypes() });
-  });
-
-  app.post('/api/meeting-types', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_types.manage')) return;
-    const actor = getActor(req);
-      const created = await GabahDomainService.createMeetingType(req.body, actor);
-      res.status(201).json({ success: true, data: created });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.patch('/api/meeting-types/:id', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_types.manage')) return;
-    const actor = getActor(req);
-      const updated = await GabahDomainService.updateMeetingType(req.params.id, req.body, actor);
-      res.json({ success: true, data: updated });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.delete('/api/meeting-types/:id', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_types.manage')) return;
-    const actor = getActor(req);
-      const result = await GabahDomainService.deleteMeetingType(req.params.id, actor);
-      res.json({ success: true, data: result });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  });
-
-  // Meeting Facilities CRUD API (Admin GABAH, GA, IT)
-  app.get('/api/meeting-facilities', (req, res) => {
-    if (!requireRbacPermission(req, res, 'meeting_facilities.read')) return;
-    
-    res.json({ success: true, data: GabahDomainService.getMeetingFacilities() });
-  });
-
-  app.post('/api/meeting-facilities', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_facilities.manage')) return;
-    const actor = getActor(req);
-      const created = await GabahDomainService.createMeetingFacility(req.body, actor);
-      res.status(201).json({ success: true, data: created });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.patch('/api/meeting-facilities/:id', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_facilities.manage')) return;
-    const actor = getActor(req);
-      const updated = await GabahDomainService.updateMeetingFacility(req.params.id, req.body, actor);
-      res.json({ success: true, data: updated });
-    } catch (err: any) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  });
-
-  app.delete('/api/meeting-facilities/:id', async (req, res) => {
-    try {
-      
-    if (!requireRbacPermission(req, res, 'meeting_facilities.manage')) return;
-    const actor = getActor(req);
-      const result = await GabahDomainService.deleteMeetingFacility(req.params.id, actor);
-      res.json({ success: true, data: result });
     } catch (err: any) {
       res.status(400).json({ success: false, message: err.message });
     }
