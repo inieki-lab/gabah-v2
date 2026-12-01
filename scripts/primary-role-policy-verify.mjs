@@ -34,12 +34,13 @@ assert.doesNotMatch(applicationRole, /secondaryRoleAliases|admin_tiket_me/);
 
 assert.ok(create.includes("const validPrimaryRoles = ['Admin GABAH', 'Karyawan'];"));
 assert.ok(patch.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];"));
-assert.ok(bulk.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan', 'PIBC', 'Supply Chain', 'SC'];"));
+assert.ok(bulk.includes("const validRoles = ['Admin GABAH', 'Superadmin', 'Karyawan'];"));
 assert.ok(bulk.includes('Role primer "${roleRaw}" adalah role tambahan, bukan profil utama. Gunakan role profil utama yang valid.'));
 assert.ok(bulk.includes("const role = ['Admin GABAH', 'Superadmin'].includes(requestedRole) ? 'Admin GABAH' : 'Karyawan';"));
 assert.ok(bulk.includes('Tetapkan role dan permission melalui Administrasi > Role & Hak Akses setelah impor'));
-assert.ok(bulk.includes("const legacyDivisionLocation = division.toUpperCase() === 'SC' ? 'OFF-RPC' : division.toUpperCase() === 'PIBC' ? 'OFF-PIBC' : '';"));
-assert.ok(bulk.includes("const inferredOfficeLocation = ['Supply Chain', 'SC'].includes(roleRaw) ? 'OFF-RPC' : roleRaw === 'PIBC' ? 'OFF-PIBC' : legacyDivisionLocation;"));
+assert.ok(bulk.includes("const officeLocationId = requestedOfficeLocation;"));
+assert.doesNotMatch(bulk, /inferredOfficeLocation|legacyDivisionLocation|requestedRole.*(?:Supply Chain|PIBC|SC)/);
+assert.ok(bulk.includes("if (LOCATION_ONLY_LEGACY_DIVISION_CODES.has(normalizedDivisionCode))"));
 
 const roleCatalogue = modal.slice(modal.indexOf('export const SYSTEM_ROLES'), modal.indexOf('// T2B-3'));
 assert.ok(roleCatalogue.includes("value: 'Admin GABAH'") && roleCatalogue.includes("value: 'Karyawan'"));
