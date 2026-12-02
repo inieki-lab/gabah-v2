@@ -1,7 +1,7 @@
 # GABAH — User Acceptance Testing (UAT) & Verification Guide
 
 **Dokumen:** `docs/testing/UAT.md`  
-**Sistem:** GABAH (*General Asset, Business & Automated Helpdesk*)  
+**Sistem:** GABAH (*General Asset & Business Administration Hub*)  
 **Organisasi:** PT Food Station Tjipinang Jaya (Perseroda)  
 **Status:** Rencana UAT; skenario harus dijalankan dan ditandatangani pemilik proses sebelum go-live. Dokumen ini bukan bukti seluruh skenario telah lulus. Ikuti [Documentation Authority & AI Handoff Guide](../GABAH-DOCUMENTATION-CONTROL.md) dan [Master Test Strategy](./MASTER-TEST-STRATEGY.md) untuk menjaga istilah, status, dan bukti tetap konsisten.  
 **Terakhir Diperbarui:** 25 November 2026
@@ -32,16 +32,16 @@
 | Persona uji | Konfigurasi yang harus disiapkan | Fokus pengujian |
 |:---|:---|:---|
 | Admin GABAH (Superadmin) | Profil utama Admin GABAH dengan grant administrasi global | Administration, user/role, permission, scope, master, konfigurasi, audit |
-| Karyawan + role tambahan IT Support | Permission modul IT dan owner scope IT | Aset IT lintas lokasi, tiket IT, tugas/support, lifecycle yang diizinkan |
-| Karyawan + role tambahan GA asset operator | Permission operasional GA dan owner scope GA | Aset GA, sarpras, peminjaman/approval sesuai kewenangan |
-| Karyawan + role tambahan GA (read-only workstation) | Grant khusus `assets.read.it_workstations` tanpa permission mutasi IT | Hanya baca Laptop/PC owner IT; direct API mutation harus ditolak |
-| Karyawan HO | Fungsi dasar karyawan dan office location HO | Aset pribadi/pool, tiket sendiri, reservasi dan layanan mandiri |
+| Karyawan + assignment pengelolaan aset IT | Permission aset dan owner scope IT yang diberikan secara eksplisit | Aset owner IT lintas lokasi dan operasi lifecycle sesuai grant |
+| Karyawan + assignment pengelolaan aset GA | Permission operasional GA dan owner scope GA | Aset GA, sarpras, peminjaman/approval sesuai kewenangan |
+| Karyawan + grant read-only workstation IT | Grant khusus `assets.read.it_workstations` tanpa permission mutasi IT | Hanya baca Laptop/PC owner IT; direct API mutation harus ditolak |
+| Karyawan HO | Profil pegawai dan office location HO | Aset pribadi/pool, permohonan pinjaman, dan layanan mandiri yang diaktifkan |
 | Karyawan RPC | Fungsi dasar karyawan dan office location RPC/SC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
 | Karyawan PIBC | Fungsi dasar karyawan dan office location PIBC | Lokasi kerja tidak otomatis memberi role, owner scope, atau akses aset |
-| ME / Perawatan | Permission maintenance/tickets yang disetujui dan scope unit terkait | Routing dan penanganan tiket ME PIBC |
+| ME / Perawatan | Permission maintenance yang disetujui dan scope unit terkait | Register, jadwal, dan riwayat pemeliharaan aset ME PIBC |
 | Humas capability | Akun karyawan dengan capability/permission Humas yang eksplisit | Antrean dokumentasi dan notifikasi yang memang ditugaskan |
 | Sekretariat Direksi capability | Akun karyawan dengan capability/permission sekretariat yang eksplisit | Reservasi VIP dan fungsi sekretariat sesuai grant |
-| Karyawan + role tambahan Auditor | Grant baca audit yang eksplisit; tidak ada grant mutasi | Baca sesuai scope; semua operasi mutasi ditolak |
+| Karyawan + grant audit read-only | Grant baca audit yang eksplisit; tidak ada grant mutasi | Baca sesuai scope; semua operasi mutasi ditolak |
 | Custom role | Role buatan Superadmin dengan permission/scope minimal | Verifikasi granularitas, persistensi, revoke, dan default-deny |
 
 ---
@@ -146,17 +146,7 @@
 
 ---
 
-### Skenario 6: Helpdesk Tiket & Perhitungan SLA Otomatis
-- **Tujuan**: Memastikan SLA dihitung otomatis berdasarkan prioritas kendala.
-- **Langkah Pengujian**:
-  1. Login sebagai `Karyawan` $\to$ buat tiket baru: Kategori `IT`, Prioritas `Urgent`, Judul "Server ERP Tidak Dapat Diakses".
-  2. Verifikasi tiket memiliki `sla_hours: 4` dan deadline 4 jam dari waktu pembuatan.
-  3. Login sebagai `IT` $\to$ terima tiket, perbarui status menjadi `in_progress`, lalu `resolved` dengan catatan solusi.
-- **Kriteria Lulus**: SLA dihitung tepat, notifikasi terkirim ke divisi IT, dan audit log tercatat.
-
----
-
-### Skenario 7: Preventive Maintenance & Uji Tera
+### Skenario 6: Preventive Maintenance & Uji Tera
 - **Tujuan**: Memvalidasi pencatatan pemeliharaan berkala dan tera resmi PIBC.
 - **Langkah Pengujian**:
   1. Login sebagai pegawai Karyawan unit/lokasi PIBC dengan permission dan scope maintenance yang disahkan $\to$ buka tab *Servis & Maintenance*.
@@ -167,7 +157,7 @@
 
 ---
 
-### Skenario 8: Reservasi Ruang Rapat VIP & Notifikasi Multi-Divisi
+### Skenario 7: Reservasi Ruang Rapat VIP & Notifikasi Multi-Divisi
 - **Tujuan**: Memverifikasi alur VIP auto-approval dan notifikasi otomatis lintas divisi.
 - **Langkah Pengujian**:
   1. Login sebagai Karyawan dengan capability tambahan Sekretaris Direksi yang telah disahkan. Buka modul *Ruang Rapat* $\to$ buat reservasi di "Ruang Rapat VIP Direksi".
@@ -186,16 +176,14 @@
 
 ---
 
-### Skenario 10: Contract Management (Domain Tersendiri) & Kategori Tiket
-1. **Kategori tiket**: ajukan tiket software license (Accurate/M365/VPN) → tercatat kategori `IT`; hardware → `IT`; fasilitas → `GA`; SC → `SC`; PIBC → `PIBC`. Tidak ada opsi License/General/Contract di form.
-2. **Create Contract** untuk GA (security), IT (maintenance firewall), SC (supplier beras), PIBC (layanan pasar) — masing-masing tersimpan dengan PIC divisi terkait.
-3. **Dokumen kontrak**: unggah PDF/DOC/JPG yang sah, unduh kembali sebagai PIC/owner yang berwenang, dan pastikan user di luar scope menerima 404. Restart aplikasi; file harus tetap dapat diunduh. Backup database dan volume uploads harus diuji bersama.
+### Skenario 8: Contract Management (Domain Tersendiri)
+1. **Create Contract** untuk owner domain yang sah — masing-masing tersimpan dengan PIC yang ditugaskan.
+2. **Dokumen kontrak**: unggah PDF/DOC/JPG yang sah, unduh kembali sebagai PIC/owner yang berwenang, dan pastikan user di luar scope menerima 404. Restart aplikasi; file harus tetap dapat diunduh. Backup database dan volume uploads harus diuji bersama.
 3. **Reminder 60/35/7 hari**: kontrak dengan end_date mendekati threshold menampilkan status WARNING/URGENT/CRITICAL beserta sisa hari; `POST /api/contracts/reminders/run` mengantre notifikasi sekali per threshold per hari.
 4. **Email & Telegram**: log pengiriman muncul di `GET /api/contracts/:id/notification-logs` dengan status JUJUR per channel: `sent` (terkirim nyata), `skipped` (provider belum dikonfigurasi — memerlukan `GABAH_SMTP_HOST`+`GABAH_SMTP_FROM` untuk email, `TELEGRAM_BOT_TOKEN` untuk Telegram; recipient divisi tanpa email/chat id juga `skipped`), atau `failed` (provider dikonfigurasi tapi gagal — host tak terjangkau, token invalid). **Tidak pernah ada status sukses palsu.** Scheduler otomatis berjalan tiap `GABAH_REMINDER_INTERVAL_MS` (default 1 jam, leader-lock `pg_try_advisory_lock(842201)` untuk multi-instance); status via `GET /api/contracts/reminders/scheduler-status` (Admin-only).
-5. **Linked Ticket**: dari kartu kontrak, buat tiket terkait → tiket tersimpan dengan `contract_id` dan audit log tercatat.
-6. **Renewal outcome & expired**: keputusan renewed/not_renewed tersimpan; kontrak lewat end_date berstatus expired.
-7. **Restricted access**: kontrak restricted tidak terlihat oleh divisi lain; PIC/divisi/Admin tetap dapat mengakses; Auditor membaca.
-8. **Audit trail**: created/updated/document/renewal/reminder tercatat pada audit log.
+5. **Renewal outcome & expired**: keputusan renewed/not_renewed tersimpan; kontrak lewat end_date berstatus expired.
+6. **Restricted access**: kontrak restricted tidak terlihat oleh divisi lain; PIC/divisi/Admin tetap dapat mengakses; Auditor membaca.
+7. **Audit trail**: created/updated/document/renewal/reminder tercatat pada audit log.
 
 ### Skenario 9: Administration Control Panel (Khusus Super Admin)
 - **Tujuan**: Memastikan menu kontrol administrasi hanya dapat diakses oleh Super Admin.
@@ -214,7 +202,7 @@
 - **Langkah Pengujian**:
   1. **Uji ID Spoofing**: Kirim request API menggunakan token user biasa tetapi menambahkan header `x-user-id: USR-01`.
      - *Hasil Diharapkan*: Server merespon HTTP `403 Forbidden` (`Percobaan manipulasi identitas (ID spoofing) terdeteksi`).
-  2. **Uji Auditor Read-Only**: Login sebagai Karyawan dengan role tambahan Auditor. Coba lakukan request `POST /api/assets` atau `PATCH /api/tickets/1/status`.
+  2. **Uji Auditor Read-Only**: Login sebagai Karyawan dengan role tambahan Auditor. Coba lakukan request `POST /api/assets` atau `PATCH /api/assets/{assetId}`.
      - *Hasil Diharapkan*: Server merespon HTTP `403 Forbidden` (`Akses ditolak: Peran Auditor memiliki hak akses Read-Only`).
   3. **Uji Unauthenticated Request**: Kirim request `GET /api/assets` tanpa menyertakan header Bearer token.
      - *Hasil Diharapkan*: Server merespon HTTP `401 Unauthorized` (tidak pernah auto-login sebagai Super Admin).
@@ -235,10 +223,10 @@ Dijalankan fresh terhadap DB PostgreSQL test terisolasi (dibuat & di-drop otomat
 | Health & persistence | `/api/health` melaporkan `persistence: "postgresql"` (tanpa fallback senyap) |
 | Skema legacy terselaras | kolom `contracts.owner_division` varchar ada; UNIQUE index idempotensi `contract_notification_logs` terpasang (2) |
 | CRUD kontrak via API | create 201 → read-back 200 → PATCH notes diterapkan |
-| RBAC | kontrak restricted 404 untuk divisi lain; probe linkage via tiket ditolak; Auditor read-only ditolak; `reminders/run` & `scheduler-status` 403 non-admin |
+| RBAC | kontrak restricted 404 untuk divisi lain; Auditor read-only ditolak; `reminders/run` & `scheduler-status` 403 non-admin |
 | Reminder sweep | EXPIRY_60/35/7 terkirim (kontrak sisa 5 hari); status jujur: 9 sent (in-app), 18 skipped (email/telegram unconfigured), 0 failed; derived status `expiring` |
 | Idempotensi | sweep kedua pada due-day sama: queued=0 |
-| Persisten lintas restart | kontrak (dengan PATCH), tiket+`contract_id`, dan 27 notification log selamat restart proses (PostgreSQL authoritative) |
+| Persisten lintas restart | kontrak (dengan PATCH) dan notification log selamat restart proses (PostgreSQL authoritative) |
 | Fail-fast production | `DATABASE_URL` mati + NODE_ENV=production → proses exit non-zero, tidak pernah melayani request, tanpa fallback file |
 
 ### 4.2 Regresi Keamanan P0 — `node scripts/p0-security-verify.mjs`
@@ -274,7 +262,7 @@ Audit seluruh 10 menu Administration Control Panel menghasilkan perbaikan beriku
  
 ### 4.6 Data Contoh UAT Multi-Modul & Perbaikan Sesi (1 Oktober 2026)
 - **Seed kontrak sampel (5)**: `seedInitialData()` kini mengisi `db.contracts` dengan tanggal relatif terhadap hari seed sehingga threshold reminder selalu bermakna — CTR-2026-0001 (sisa ±5 hari → EXPIRY_7), CTR-2026-0002 (±28 hari → EXPIRY_35 + NOTICE_DATE lewat), CTR-2026-0003 (±75 hari → EXPIRY_60), CTR-2026-0004 (auto-renewal jangka panjang), CTR-2026-0005 (restricted — terverifikasi tersembunyi dari peran non-PIBC/non-owner, terlihat bagi Admin & Auditor). Live-tested di DB fresh: `GET /api/contracts` = 5 (admin), sweep boot mengantre 51 log `EXPIRY_60/35/7` dengan status jujur.
-- **Seed peminjaman & tiket ke-3**: LOAN-003 (pending_approval, peminjam USR-04) dan TKT-003 (kategory GA, medium) melengkapi target ≥3 data per modul (aset 17, vendor, ruang 7, reservasi 4, maintenance 3, kontrak 5, pinjaman 3, tiket 3).
+- **Seed peminjaman ke-3**: LOAN-003 (pending_approval, peminjam USR-04) melengkapi target data historis peminjaman. Ticket records pada seed lama adalah data legacy di luar ruang lingkup GABAH V2 dan bukan skenario UAT.
 - **Nomor kontrak PostgreSQL**: alokasi `CTR-YYYY-NNNN` menggunakan counter database atomik bersama semua instance; startup merekonsiliasi nomor historis tanpa menurunkan reservasi. PR #261 menambahkan CI dua-instance dan restart continuation; lakukan UAT operasional pada lingkungan HTTPS/production sebelum horizontal scaling.
 - **Password uji seragam (dev/UAT saja)**: env `GABAH_TEST_PASSWORD` (diabaikan di production) me-reprovision SEMUA akun kanonikal saat boot. Live-tested: login 6 peran (admin/IT/GA/SC/PIBC/auditor) dengan password uji seragam → semua HTTP 200.
 - **Fix logout**: `onLogout` kini selalu membersihkan token/user/viewMode meski panggilan server gagal (best-effort), `initAuth` menangani token stale (401 → clear + kembali ke login), dan sesi di-restore menampilkan loading alih-alih crash. Logout endpoint `POST /api/auth/logout` tetap terverifikasi P0 (CR-03).

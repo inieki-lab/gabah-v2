@@ -9,22 +9,12 @@ interface ScopedLoan {
   owner_division: string;
 }
 
-interface ScopedTicket {
-  id: string;
-  reporter_id?: string;
-  assigned_agent_id?: string;
-  category: string;
-  assigned_unit_id?: string;
-}
-
 export interface DashboardAttentionScope {
   actorId: string;
   isGlobalReader: boolean;
   visibleAssetIds: ReadonlySet<string>;
   loans: readonly ScopedLoan[];
-  tickets: readonly ScopedTicket[];
-  canReadOwnerScope: (module: 'loans' | 'tickets', owner: string) => boolean;
-  canReadTicketUnit: (unitId: string) => boolean;
+  canReadOwnerScope: (module: 'loans', owner: string) => boolean;
 }
 
 /**
@@ -39,7 +29,6 @@ export function filterDashboardAttentionItems<T extends DashboardAttentionItem>(
   if (scope.isGlobalReader) return [...items];
 
   const loansById = new Map(scope.loans.map(item => [item.id, item]));
-  const ticketsById = new Map(scope.tickets.map(item => [item.id, item]));
 
   return items.filter(item => {
     switch (item.link_type) {
@@ -50,15 +39,6 @@ export function filterDashboardAttentionItems<T extends DashboardAttentionItem>(
         return Boolean(loan && (
           loan.borrower_id === scope.actorId
           || scope.canReadOwnerScope('loans', loan.owner_division)
-        ));
-      }
-      case 'ticket': {
-        const ticket = ticketsById.get(item.link_id);
-        return Boolean(ticket && (
-          ticket.reporter_id === scope.actorId
-          || ticket.assigned_agent_id === scope.actorId
-          || scope.canReadOwnerScope('tickets', ticket.category)
-          || Boolean(ticket.assigned_unit_id && scope.canReadTicketUnit(ticket.assigned_unit_id))
         ));
       }
       default:

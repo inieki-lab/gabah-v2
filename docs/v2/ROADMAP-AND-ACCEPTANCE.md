@@ -4,16 +4,18 @@
 **Date:** 30 November 2026
 
 ## Phase 0 — Establish successor safely
-- [ ] Create successor repository inieki-lab/gabah-v2 from a reviewed copy of the legacy source.
-- [ ] Keep legacy repository unchanged and available for reference.
+- [x] Create successor repository inieki-lab/gabah-v2 from a reviewed copy of the legacy source.
+- [x] Keep legacy repository unchanged and available for reference.
 - [ ] Review source for secrets, personal data, local artifacts, test credentials and generated files before publishing/copying.
-- [ ] Copy this V2 documentation set and make it the successor's documentation authority.
-- [ ] Set up separate database, secrets, volumes, CI and Docker Compose project name.
+- [x] Copy this V2 documentation set and make it the successor's documentation authority.
+- [ ] Complete isolated database/secrets setup and verify the separate V2 Compose project, volumes, ports and CI on the exact release candidate.
 
 ## Phase 1 — Source and product inventory
 - [ ] Inventory all routes, pages, forms, APIs, services, migrations, tables and background jobs.
 - [ ] Classify each feature as retain, refactor, disable, external integration candidate or archive.
-- [ ] Remove ticket, meeting and vehicle workflows from the V2 product surface only after dependencies and retention requirements are mapped.
+- [x] IT Helpdesk/ticketing is excluded from GABAH V2; active navigation/dashboard/API references are removed, ticket permissions/module are deactivated by migration 106, and legacy records are preserved. Migration 107 retires SC/PIBC division rows and location-placeholder org units while keeping office locations active and preserving historical references.
+- [x] Exclude meeting-room reservation/documentation from GABAH V2 menus, modules, APIs, permissions, notifications, dashboards and workflows. Keep the existing meeting-room application as a separate system; do not migrate its reservation records into GABAH. Vehicle booking remains a separately approved future scope.
+- [ ] Complete clean/upgrade PostgreSQL migration verification, exact-head CI and source-wide API/security scan.
 - [ ] Preserve legacy records; no destructive data cleanup in this phase.
 - [ ] Verify all docs against source and label obsolete documents rather than blindly copying them.
 
@@ -28,7 +30,7 @@
 - [ ] Asset register and taxonomy.
 - [ ] Asset assignment, transfer, status and lifecycle history.
 - [ ] Asset loan request, approval, conflict prevention, handover/BAST and return.
-- [ ] Maintenance register and scheduling if confirmed in product scope.
+- [ ] Optional GA/PIBC ME maintenance register and scheduling, enabled by module/assignment and location.
 - [ ] Software licence, vendor and contract registers.
 
 ## Phase 4 — Reporting and operational readiness
@@ -38,7 +40,7 @@
 - [ ] Backup/restore rehearsal and migration rehearsal.
 
 ## Phase 5 — UAT and production
-- [ ] UAT with employee, IT, GA, Finance, ME (if assigned), Auditor, Admin and Superadmin test personas.
+- [ ] UAT with configurable employee assignments and permission/data-scope scenarios; include Superadmin and ordinary employee baselines without treating job titles or example functions as fixed roles.
 - [ ] All critical CI checks pass on exact commit.
 - [ ] No unresolved critical/high security findings.
 - [ ] Data migration reconciliation signed off.

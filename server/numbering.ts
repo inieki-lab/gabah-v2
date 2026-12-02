@@ -16,7 +16,6 @@ export interface AssetNumberingRuleConfig {
 export class AssetNumberingEngine {
   private static rules = new Map<string, AssetNumberingRuleConfig>();
   private static sequenceStore = new Map<string, number>();
-  private static ticketSeq = new Map<number, number>();
   private static loanSeq = new Map<number, number>();
 
   static syncFromExistingAssets(assets: Array<{ asset_number: string }>) {
@@ -62,11 +61,7 @@ export class AssetNumberingEngine {
     }
   }
 
-  static syncFromExistingRecords(records: { tickets?: Array<{ ticket_number: string }>; loans?: Array<{ loan_number: string }>; contracts?: Array<{ contract_number: string }> }) {
-    for (const t of records.tickets || []) {
-      const m = /^TKT-(\d{4})-(\d+)$/.exec(t.ticket_number || '');
-      if (m) this.ticketSeq.set(Number(m[1]), Math.max(this.ticketSeq.get(Number(m[1])) || 0, Number(m[2])));
-    }
+  static syncFromExistingRecords(records: { loans?: Array<{ loan_number: string }>; contracts?: Array<{ contract_number: string }> }) {
     for (const l of records.loans || []) {
       const m = /^LOAN-(\d{4})-(\d+)$/.exec(l.loan_number || '');
       if (m) this.loanSeq.set(Number(m[1]), Math.max(this.loanSeq.get(Number(m[1])) || 0, Number(m[2])));
@@ -162,13 +157,6 @@ export class AssetNumberingEngine {
     return this.formatReservedAssetNumber(div, code, year, nextSeq);
   }
 
-  static generateTicketNumber(targetYear?: number): string {
-    const year = targetYear || new Date().getFullYear();
-    const next = (this.ticketSeq.get(year) || 0) + 1;
-    this.ticketSeq.set(year, next);
-    return `TKT-${year}-${String(next).padStart(4, '0')}`;
-  }
-
   static generateLoanNumber(targetYear?: number): string {
     const year = targetYear || new Date().getFullYear();
     const next = (this.loanSeq.get(year) || 0) + 1;
@@ -211,7 +199,6 @@ export class AssetNumberingEngine {
   static _resetForTesting() {
     this.rules.clear();
     this.sequenceStore.clear();
-    this.ticketSeq.clear();
     this.loanSeq.clear();
   }
 }
