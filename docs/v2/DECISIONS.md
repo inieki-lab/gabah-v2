@@ -6,7 +6,7 @@ Record date, decision, rationale, impact and superseding decision. New decisions
 |---|---|---|---|
 | V2-001 | 2026-11-30 | GABAH-V2 is the successor product based on reviewed GABAH-GAS source, not a greenfield rewrite. | Proposed |
 | V2-002 | 2026-11-30 | Keep React/TypeScript + Node.js/Express + PostgreSQL + Docker Compose for first V2 release; no full Rust rewrite. | Proposed |
-| V2-003 | 2026-11-30 | IT Helpdesk/ticketing is excluded from GABAH V2. Meeting-room reservation/documentation and vehicle borrowing may exist as optional lifecycle-controlled modules; existing applications may coexist and integrations require explicit approval. | Approved by product owner |
+| V2-003 | 2026-11-30 | GABAH V2 is an asset and business administration application. IT Helpdesk/ticketing, meeting-room booking/documentation, and vehicle booking are strictly excluded from V2 native scope. Meeting-room booking and vehicle booking may exist only as separate, externally-owned applications that coexist with GABAH V2 without being integrated into it. | Approved by product owner |
 | V2-004 | 2026-11-30 | All employees remain users; account profile, organization, role, permission and data scope are separate concepts. | Approved by product owner |
 | V2-005 | 2026-11-30 | Roles and menu/module access are dynamic and administrator-configurable; role names are not authorization logic. | Approved by product owner |
 | V2-006 | 2026-11-30 | Asset-category access for GA to IT assets is configurable. Initial default recommendation is read-only for IT laptops/desktops and no access to other categories until granted. | Proposed |
