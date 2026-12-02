@@ -18,7 +18,10 @@ assert.equal((persistence.match(/seedInitialData\(\);/g) || []).length, 2,
   'both standalone and PostgreSQL seed calls must be guarded by isDemoSeedMode');
 assert.doesNotMatch(server, /seedInitialData\(\)/,
   'server entrypoint must not seed synthetic fixtures before persistence mode is known');
-assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*if \(isDemoSeedMode\(\)\) return CANONICAL_USERS;[\s\S]*filter\(user => user\.role === 'Admin GABAH'\)/);
+assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*return getCanonicalUsersForCurrentMode\(\)/);
+assert.match(db, /CORE_UAT_USER_IDS = new Set\(\['USR-01', 'USR-02', 'USR-03', 'USR-SC'\]\)/);
+assert.match(db, /if \(appMode === 'test'\) return CANONICAL_USERS/);
+assert.match(db, /if \(appMode === 'production'\) return CANONICAL_USERS\.filter\(user => user\.role === 'Admin GABAH'\)/);
 assert.equal((persistence.match(/for \(const cu of canonicalUsersForCurrentMode\(\)\)/g) || []).length, 2,
   'both password provisioning and persisted-state hydration must use the mode-filtered canonical account list');
 assert.match(persistence, /function hydrateDbFromState\(state: any\): void[\s\S]*for \(const cu of canonicalUsersForCurrentMode\(\)\)/,
@@ -30,7 +33,7 @@ assert.match(persistence, /const devFallback = !adminPass && !userPass && isDemo
   'generated bootstrap passwords must be restricted by app mode, not only NODE_ENV');
 assert.ok(persistence.includes("cu.role === 'Admin GABAH' ? db.users.find(u => u.role === 'Admin GABAH')"),
   'password provisioning can reuse an existing administrator identity');
-assert.ok(integration.includes("appMode = 'uat'"), 'PostgreSQL persona integration defaults to explicit UAT mode');
+assert.ok(integration.includes("appMode = 'test'"), 'full PostgreSQL persona integration opts into isolated test mode');
 assert.ok(integration.includes('GABAH_APP_MODE: appMode'), 'integration server receives its explicit application mode');
 assert.ok(integration.includes("appMode: 'production'"), 'production fail-fast test explicitly remains in production mode');
 assert.ok(db.includes("email: 'admin@foodstation.co.id'"), 'Admin GABAH bootstrap identity remains defined');
@@ -40,7 +43,7 @@ for (const table of ['users', 'assets', 'loans', 'contracts', 'notifications', '
   assert.ok(smoke.includes(`FROM ${table}`), `production smoke must verify ${table} is not demo-seeded`);
 }
 
-console.log('PASS | Synthetic user and operational fixture seeding is restricted to development/test/UAT');
+console.log('PASS | Development/UAT seed only four approved accounts; full personas are test-only');
 console.log('PASS | Production password provisioning retains only the Admin GABAH bootstrap profile');
 console.log('PASS | Fresh production bootstrap creates Admin GABAH and preserves an existing administrator identity');
 console.log('PASS | UAT fixture seeding remains available for persona and workflow verification');

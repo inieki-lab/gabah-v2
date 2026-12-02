@@ -134,7 +134,7 @@ async function getAvailablePort() {
   });
 }
 
-function spawnServer({ port, databaseUrl, nodeEnv, appMode = 'uat' }) {
+function spawnServer({ port, databaseUrl, nodeEnv, appMode = 'test' }) {
   const child = spawn(process.execPath, [path.resolve(process.cwd(), 'dist/server.cjs')], {
     env: {
       ...process.env,
@@ -165,9 +165,8 @@ const USER_PASS = `Vfy-Usr-${crypto.randomBytes(9).toString('base64url')}`;
 const ADMIN_EMAIL = 'admin@foodstation.co.id';
 const IT_EMAIL = 'it.support@foodstation.co.id';
 const GA_EMAIL = 'ga@foodstation.co.id';
-const KARYAWAN_EMAIL = 'hendra.w@foodstation.co.id';
 const AUDITOR_EMAIL = 'auditor@foodstation.co.id';
-const SC_EMAIL = 'sc.warehouse@foodstation.co.id';
+const KARYAWAN_EMAIL = 'karyawan@foodstation.co.id';
 const PIBC_EMAIL = 'pibc.admin@foodstation.co.id';
 
 async function main() {
@@ -914,7 +913,7 @@ async function main() {
        LEFT JOIN gabah_roles r ON r.id = ur.role_id
        WHERE u.email = ANY($1::text[])
        ORDER BY u.email, r.role_key`,
-      [[ADMIN_EMAIL, IT_EMAIL, GA_EMAIL, AUDITOR_EMAIL, KARYAWAN_EMAIL, SC_EMAIL, PIBC_EMAIL]],
+      [[ADMIN_EMAIL, IT_EMAIL, GA_EMAIL, AUDITOR_EMAIL, KARYAWAN_EMAIL, PIBC_EMAIL]],
     );
     const rowsFor = email => profileRows.rows.filter(row => row.email === email);
     const hasRole = (email, roleKey, primary) => rowsFor(email).some(row =>
@@ -928,9 +927,9 @@ async function main() {
       && hasRole(AUDITOR_EMAIL, 'auditor', false) && hasRole(AUDITOR_EMAIL, 'karyawan', true);
     const adminProfile = rowsFor(ADMIN_EMAIL).every(row => row.role === 'Admin GABAH')
       && hasRole(ADMIN_EMAIL, 'superadmin', true);
-    const scLocationProfile = rowsFor(SC_EMAIL).every(row => row.role === 'Karyawan' && row.job_level_code === 'STAF' && row.unit_id === null && row.office_location_id === 'OFF-RPC')
-      && hasRole(SC_EMAIL, 'karyawan', true)
-      && !rowsFor(SC_EMAIL).some(row => ['supply_chain', 'pibc'].includes(row.role_key));
+    const karyawanLocationProfile = rowsFor(KARYAWAN_EMAIL).every(row => row.role === 'Karyawan' && row.job_level_code === 'STAF' && row.unit_id === null && row.office_location_id === 'OFF-RPC')
+      && hasRole(KARYAWAN_EMAIL, 'karyawan', true)
+      && !rowsFor(KARYAWAN_EMAIL).some(row => ['supply_chain', 'pibc'].includes(row.role_key));
     const pibcLocationProfile = rowsFor(PIBC_EMAIL).every(row => row.role === 'Karyawan' && row.job_level_code === 'STAF' && row.unit_id === null && row.office_location_id === 'OFF-PIBC')
       && hasRole(PIBC_EMAIL, 'karyawan', true)
       && !rowsFor(PIBC_EMAIL).some(row => ['supply_chain', 'pibc'].includes(row.role_key));
@@ -939,16 +938,16 @@ async function main() {
       `IT=${itProfile}; GA=${gaProfile}; Auditor=${auditorProfile}; Admin=${adminProfile}`,
       itProfile && gaProfile && auditorProfile && adminProfile);
     record('RPC/PIBC accounts remain Karyawan at their respective office locations, not role templates',
-      'SC user → OFF-RPC; PIBC user → OFF-PIBC; both primary Karyawan',
-      `SC=${scLocationProfile}; PIBC=${pibcLocationProfile}`,
-      scLocationProfile && pibcLocationProfile);
+      'Karyawan RPC → OFF-RPC; Karyawan PIBC → OFF-PIBC; both primary Karyawan',
+      `Karyawan RPC=${karyawanLocationProfile}; Karyawan PIBC=${pibcLocationProfile}`,
+      karyawanLocationProfile && pibcLocationProfile);
     const legacyLocationCreateGrants = await profileClient.query(
       `SELECT COUNT(DISTINCT u.id)::int AS count
        FROM users u
        JOIN gabah_user_roles ur ON ur.user_id = u.id::text
        JOIN gabah_role_permissions rp ON rp.role_id = ur.role_id
        WHERE u.email = ANY($1::text[]) AND rp.permission_key = 'assets.create'`,
-      [[SC_EMAIL, PIBC_EMAIL]],
+      [[KARYAWAN_EMAIL, PIBC_EMAIL]],
     );
     record('RPC/SC and PIBC Karyawan profiles have no implicit asset-create grant',
       '0 users with assets.create from any assigned role',
@@ -2126,7 +2125,59 @@ async function main() {
     child2.kill('SIGKILL');
     await new Promise(r => setTimeout(r, 500));
 
-    // ---------- 7. Production fail-fast with dead DATABASE_URL ----------
+    // ---------- 7. Existing PostgreSQL UAT database is reduced to approved seed accounts ----------
+    const PORT_UAT = await getAvailablePort();
+    const baseUat = `http://127.0.0.1:${PORT_UAT}`;
+    const childUat = spawnServer({ port: PORT_UAT, databaseUrl: TEST_DB_URL, nodeEnv: 'production', appMode: 'uat' });
+    const uatUp = await waitForServer(baseUat, 60);
+    record('UAT mode starts against existing PostgreSQL state', 'health available', uatUp ? 'healthy' : 'no health', uatUp);
+    if (uatUp) {
+      const uatClient = new pg.Client({ connectionString: TEST_DB_URL });
+      await uatClient.connect();
+      const coreIds = ['USR-01', 'USR-02', 'USR-03', 'USR-SC'];
+      const retiredIds = ['USR-04', 'USR-PIBC', 'USR-AUDITOR', 'USR-05', 'USR-RPC-READONLY'];
+      const coreUsers = await uatClient.query('SELECT id, is_active FROM users WHERE id = ANY($1::text[])', [coreIds]);
+      record('UAT keeps exactly the four approved canonical users active', '4 active core accounts',
+        `active=${coreUsers.rows.filter(row => row.is_active).length}/4`,
+        coreUsers.rows.length === 4 && coreUsers.rows.every(row => row.is_active === true));
+      const retiredUsers = await uatClient.query('SELECT id, is_active FROM users WHERE id = ANY($1::text[])', [retiredIds]);
+      record('UAT deactivates legacy demo personas without deleting identity history', '5 inactive test-only personas',
+        `inactive=${retiredUsers.rows.filter(row => row.is_active === false).length}/5`,
+        retiredUsers.rows.length === 5 && retiredUsers.rows.every(row => row.is_active === false));
+      const karyawan = await uatClient.query(
+        `SELECT u.email, u.role, u.office_location_id, d.code AS division
+         FROM users u LEFT JOIN divisions d ON d.id = u.division_id WHERE u.id = 'USR-SC'`,
+      );
+      record('Retained Karyawan account uses RPC as office location, not role/division', 'Karyawan / Umum / OFF-RPC',
+        `${karyawan.rows[0]?.role} / ${karyawan.rows[0]?.division} / ${karyawan.rows[0]?.office_location_id}`,
+        karyawan.rows.length === 1 && karyawan.rows[0].email === 'karyawan@foodstation.co.id'
+          && karyawan.rows[0].role === 'Karyawan' && karyawan.rows[0].division === 'Umum'
+          && karyawan.rows[0].office_location_id === 'OFF-RPC');
+      const pcAssignment = await uatClient.query(
+        `SELECT aa.asset_id, a.name FROM asset_assignments aa
+         JOIN assets a ON a.id = aa.asset_id
+         WHERE aa.user_id = 'USR-SC' AND aa.asset_id = 'AST-HPC-002' AND aa.returned_date IS NULL`,
+      );
+      record('Karyawan retains the assigned OptiPlex PC', 'AST-HPC-002 active assignment',
+        `rows=${pcAssignment.rowCount}; asset=${pcAssignment.rows[0]?.name}`,
+        pcAssignment.rowCount === 1 && /OptiPlex/i.test(pcAssignment.rows[0].name));
+      const retiredAssignments = await uatClient.query(
+        "SELECT COUNT(*)::int AS count FROM asset_assignments WHERE user_id = 'USR-04' AND returned_date IS NULL",
+      );
+      record('Assignments of retired demo employees are closed, not deleted', '0 active assignments for USR-04',
+        `active=${retiredAssignments.rows[0].count}`, retiredAssignments.rows[0].count === 0);
+      const retiredLoan = await uatClient.query("SELECT status FROM loans WHERE id = 'LOAN-003'");
+      record('Pending demo loan for retired employee is rejected', 'rejected',
+        `status=${retiredLoan.rows[0]?.status}`, retiredLoan.rows[0]?.status === 'rejected');
+      const retiredContract = await uatClient.query("SELECT pic_user_id FROM contracts WHERE id = 'CTR-SEED-003'");
+      record('Seed contract PIC is reconciled to an active administrator', 'USR-01',
+        `pic=${retiredContract.rows[0]?.pic_user_id}`, retiredContract.rows[0]?.pic_user_id === 'USR-01');
+      await uatClient.end();
+    }
+    try { childUat.kill('SIGKILL'); } catch { /* done */ }
+    await new Promise(r => setTimeout(r, 500));
+
+    // ---------- 8. Production fail-fast with dead DATABASE_URL ----------
     const PORT3 = await getAvailablePort();
     const base3 = `http://127.0.0.1:${PORT3}`;
     const child3 = spawnServer({ port: PORT3, databaseUrl: `postgresql://postgres:wrongpw@127.0.0.1:5432/${TEST_DB}`, nodeEnv: 'production', appMode: 'production' });

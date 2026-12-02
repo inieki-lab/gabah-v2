@@ -40,7 +40,7 @@ async function main() {
   const sf = path.resolve('server/data/gabah_state.json'); let old = null;
   if (fs.existsSync(sf)) { old = fs.readFileSync(sf, 'utf8'); fs.rmSync(sf) }
   const port = await getAvailablePort(), b = `http://127.0.0.1:${port}`, ap = crypto.randomBytes(12).toString('base64url'), up = crypto.randomBytes(12).toString('base64url');
-  const c = spawn(process.execPath, [sp], { env: { ...process.env, PORT: String(port), NODE_ENV: 'development', GABAH_INITIAL_ADMIN_PASSWORD: ap, GABAH_INITIAL_USER_PASSWORD: up, GABAH_TEST_PASSWORD: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const c = spawn(process.execPath, [sp], { env: { ...process.env, PORT: String(port), NODE_ENV: 'development', GABAH_APP_MODE: 'test', GABAH_INITIAL_ADMIN_PASSWORD: ap, GABAH_INITIAL_USER_PASSWORD: up, GABAH_TEST_PASSWORD: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; c.stdout.on('data', x => log += x); c.stderr.on('data', x => log += x);
   const clean = () => { try { c.kill('SIGKILL') } catch { } if (old !== null) fs.writeFileSync(sf, old) }; process.on('exit', clean);
   try {
@@ -55,12 +55,12 @@ async function main() {
     const users = (await req(b, 'GET', '/api/users', { token: admin })).json?.data || [];
     const expectedSeedRoles = ['Admin GABAH', 'Karyawan'];
     const presentRoles = expectedSeedRoles.filter(r => users.some(u => u.role === r));
-    const scUser = users.find(u => u.email === 'sc.warehouse@foodstation.co.id');
+    const scUser = users.find(u => u.email === 'karyawan@foodstation.co.id');
     const pibcUser = users.find(u => u.email === 'pibc.admin@foodstation.co.id');
     const noBranchRole = !users.some(u => ['Supply Chain', 'PIBC'].includes(u.role));
     const branchProfilesValid = scUser?.role === 'Karyawan' && scUser?.office_location_id === 'OFF-RPC'
       && pibcUser?.role === 'Karyawan' && pibcUser?.office_location_id === 'OFF-PIBC';
-    rec('12: employee identity uses two primary profiles; functions are Dynamic RBAC and SC/PIBC are locations', '2 primary profiles; SC/RPC + PIBC users are Karyawan with independent locations',
+    rec('12: employee identity uses two primary profiles; functions are Dynamic RBAC and SC/PIBC are locations', '2 primary profiles; Karyawan RPC + Karyawan PIBC are Karyawan with independent locations',
       `${presentRoles.length}/2; branchProfiles=${branchProfilesValid}; legacyBranchRoles=${noBranchRole}`,
       presentRoles.length === 2 && noBranchRole && branchProfilesValid);
 

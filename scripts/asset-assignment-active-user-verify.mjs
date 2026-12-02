@@ -5,10 +5,11 @@ import { GabahDomainService } from '../server/services.ts';
 // In-memory fixtures only. No production DB, credentials, or user-supplied input.
 seedInitialData();
 const admin = db.users.find(user => user.id === 'USR-01');
-const inactiveUser = db.users.find(user => user.id === 'USR-04');
 const activeUser = db.users.find(user => user.id === 'USR-03');
 const asset = db.assets.find(item => item.id === 'AST-HLT-006');
-assert.ok(admin && inactiveUser && activeUser && asset);
+assert.ok(admin && activeUser && asset);
+const inactiveUser = { ...activeUser, id: 'USR-INACTIVE-TEST', email: 'inactive.fixture@example.test', is_active: false };
+db.users.push(inactiveUser);
 
 inactiveUser.is_active = false;
 assert.throws(

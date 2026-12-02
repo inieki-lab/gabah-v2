@@ -3,7 +3,7 @@ import { Pool, PoolClient } from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { db, seedInitialData, CANONICAL_USERS, DEFAULT_ASSET_LOCATIONS } from './db';
+import { db, seedInitialData, CANONICAL_USERS, DEFAULT_ASSET_LOCATIONS, getCanonicalUsersForCurrentMode, reconcileSeedReferencesWithCurrentUsers } from './db';
 import { hashPassword } from './crypto';
 import { AssetNumberingEngine } from './numbering';
 import { normalizeAssetManagingUnits } from './managing-unit';
@@ -17,9 +17,14 @@ export function isDemoSeedMode(): boolean {
   return ['development', 'test', 'uat'].includes(appMode);
 }
 
+function isMinimalDemoSeedMode(): boolean {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  return ['development', 'uat'].includes(appMode);
+}
+
 function canonicalUsersForCurrentMode() {
-  if (isDemoSeedMode()) return CANONICAL_USERS;
-  return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+  return getCanonicalUsersForCurrentMode();
 }
 
 /**
@@ -195,7 +200,16 @@ function saveStateToFile(payload: any): void {
 }
 
 function hydrateDbFromState(state: any): void {
-  const existingUsers: any[] = Array.isArray(state.users) ? state.users : [];
+  const storedUsers: any[] = Array.isArray(state.users) ? state.users : [];
+  const allowedCanonicalIds = new Set(canonicalUsersForCurrentMode().map(user => user.id));
+  const existingUsers = isMinimalDemoSeedMode()
+    ? storedUsers.filter(user => {
+      const canonical = CANONICAL_USERS.find(seed =>
+        seed.id === user.id || (user.email && seed.email.toLowerCase() === String(user.email).toLowerCase()),
+      );
+      return !canonical || allowedCanonicalIds.has(canonical.id);
+    })
+    : storedUsers;
   const mergedUsers: any[] = [...existingUsers];
 
   // Canonical synthetic personas are materialized only in development/test/UAT.
@@ -209,8 +223,18 @@ function hydrateDbFromState(state: any): void {
         authVersion: 1,
       });
     } else {
-      // Sync canonical role and label if needed
+      // Keep only approved seed profile fields in development/UAT. In test
+      // mode, the full persona matrix remains available to isolated CI.
       const existingUser = mergedUsers[foundIndex];
+      if (isMinimalDemoSeedMode()) {
+        existingUser.name = cu.name;
+        existingUser.email = cu.email;
+        existingUser.division = cu.division;
+        existingUser.department = cu.department;
+        existingUser.office_location_id = cu.office_location_id ?? null;
+        existingUser.job_level_code = cu.job_level_code ?? null;
+        existingUser.unit_id = cu.unit_id ?? null;
+      }
       existingUser.role = cu.role;
       existingUser.role_label = cu.role_label || existingUser.role_label;
       // Older persisted snapshots predate the role_keys mirror. Restore only
@@ -359,6 +383,7 @@ function hydrateDbFromState(state: any): void {
   if (Array.isArray(state.meetingTypes) && state.meetingTypes.length > 0) db.meetingTypes = state.meetingTypes;
   if (Array.isArray(state.meetingFacilities) && state.meetingFacilities.length > 0) db.meetingFacilities = state.meetingFacilities;
   if (Array.isArray(state.contracts) && state.contracts.length > 0) db.contracts = state.contracts;
+  if (isMinimalDemoSeedMode()) reconcileSeedReferencesWithCurrentUsers();
   if (Array.isArray(state.contractNotificationLogs) && state.contractNotificationLogs.length > 0) db.contractNotificationLogs = state.contractNotificationLogs;
   // Maintenance schedules, vendor directory, and knowledge base are
   // server-authoritative collections — never silently reset on boot.
@@ -536,6 +561,41 @@ async function backfillNormalizedTables(existingClient?: PoolClient): Promise<vo
         ],
       );
     }
+    if (isMinimalDemoSeedMode()) {
+      const activeSeedIds = new Set(canonicalUsersForCurrentMode().map(user => user.id));
+      const retiredSeedUsers = CANONICAL_USERS.filter(user => !activeSeedIds.has(user.id));
+      for (const retiredUser of retiredSeedUsers) {
+        // Keep historical identities for referential integrity, but remove
+        // retired synthetic personas from the active UAT/development directory.
+        await client.query(
+          'UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1 AND email = $2',
+          [retiredUser.id, retiredUser.email],
+        );
+        const closedAssignments = await client.query(
+          `UPDATE asset_assignments
+           SET returned_date = CURRENT_DATE,
+               notes = CONCAT_WS(E'\\n', NULLIF(notes, ''), 'Seed account retired in minimal UAT mode')
+           WHERE user_id = $1 AND returned_date IS NULL
+           RETURNING asset_id`,
+          [retiredUser.id],
+        );
+        for (const assignment of closedAssignments.rows) {
+          await client.query(
+            "UPDATE assets SET status = 'available', updated_at = NOW() WHERE id = $1 AND status = 'assigned'",
+            [assignment.asset_id],
+          );
+        }
+        await client.query(
+          "UPDATE loans SET status = 'rejected', rejection_reason = COALESCE(rejection_reason, 'Pemohon fixture dinonaktifkan pada seed UAT minimal.'), updated_at = NOW() WHERE borrower_id = $1 AND status = 'pending_approval'",
+          [retiredUser.id],
+        );
+        await client.query(
+          "UPDATE contracts SET pic_user_id = $1, updated_at = NOW() WHERE id LIKE 'CTR-SEED-%' AND pic_user_id = $2",
+          ['USR-01', retiredUser.id],
+        );
+      }
+    }
+
     // SECURITY (CR-03): db.sessions are deliberately NOT backfilled into
     // user_sessions — bearer tokens must never be restored to a durable store
     // from the application runtime (they were previously committed to Git).
