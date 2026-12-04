@@ -253,7 +253,13 @@ file-store guard is a third legitimate `seedInitialData()` entry point
 (standalone file-store, PostgreSQL empty, resilient fallback), each guarded by
 `isDemoSeedMode()`. `scripts/production-seed-boundary-verify.mjs` now expects
 3 and its message names all three paths; the local test passes 5/5. The CI
-re-run is pending on the new HEAD.
+re-run was executed on the next commit.
 
-**Gate:** do not merge PR #43 until the exact new HEAD CI is green and this
-status log/verification baseline is updated.
+**Third CI run (47252203972, head `6e5168c`):** **SUCCESS** at
+`2026-12-04T02:33:49Z`; all steps passed, including t2b1 19/19, t2b2 22/22,
+t2b3 30/30, p0 47/47, cr04 202/202, the new persona-roster suite, and the
+full CI job. PR #43 is ready for the owner's merge decision. It has **not**
+been merged.
+
+**Gate:** the exact green HEAD is `6e5168c` (run 47252203972). Any further
+commit requires a new exact-HEAD CI run before merge.
