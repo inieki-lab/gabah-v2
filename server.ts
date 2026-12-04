@@ -3623,6 +3623,12 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
   app.post('/api/maintenances', async (req, res) => {
     const actor = getActor(req);
     if (!requireRbacPermission(req, res, 'maintenances.create')) return;
+    // File-store has no authoritative owner-scope catalogue. Fail closed for
+    // operational writes: only Super Admin may create schedules there, matching
+    // the read path and the dynamic RBAC fail-closed contract.
+    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor)) {
+      return res.status(403).json({ success: false, message: 'Akses ditolak: mutasi maintenance butuh scope owner PostgreSQL yang dapat diverifikasi.' });
+    }
     const validationError = validateMaintenanceInput(req.body);
     if (validationError) return res.status(400).json({ success: false, message: validationError });
     if (req.body?.status !== undefined && req.body.status !== 'scheduled') {
@@ -3681,6 +3687,12 @@ const MAINTENANCE_STATUS_TRANSITIONS: Record<string, string[]> = {
     if (!requireRbacPermission(req, res, 'maintenances.update')) return;
     const schedule = db.maintenances.find(m => m.id === req.params.id);
     if (!schedule) return res.status(404).json({ success: false, message: 'Jadwal servis tidak ditemukan' });
+
+    // File-store has no authoritative owner-scope catalogue. Fail closed for
+    // operational writes: only Super Admin may update schedules there.
+    if (!isPostgresPersistenceActive() && !isSuperadminActor(actor)) {
+      return res.status(403).json({ success: false, message: 'Akses ditolak: mutasi maintenance butuh scope owner PostgreSQL yang dapat diverifikasi.' });
+    }
 
     // Schedule authorization inherits the asset owner and is checked
     // through the same dynamic owner policy as asset/loan operations.

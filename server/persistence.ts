@@ -1009,6 +1009,9 @@ export async function initializePersistence(): Promise<void> {
 
   // Hydrate from persistent file store if it exists
   const loaded = loadStateFromFile();
+  if (!loaded && isDemoSeedMode()) {
+    seedInitialData();
+  }
   // T2B-1: backfill managing_unit_id (idempoten) — jalur fallback file store.
   backfillManagingUnits('file fallback');
   // T2B-2: backfill asset_location_id — jalur fallback file store.
@@ -1016,12 +1019,15 @@ export async function initializePersistence(): Promise<void> {
   if (loaded) {
     console.log('[GABAH Persistence] Successfully hydrated state from local storage file.');
   } else {
-    saveStateToFile(createPayload());
     console.log('[GABAH Persistence] Initialized new persistent local storage file.');
   }
 
   ensureCanonicalAdministrator();
   provisionCanonicalUserPasswords();
+  // SECURITY/RELIABILITY: only persist AFTER the canonical administrator and
+  // provisioned passwords exist, otherwise a first boot can overwrite a fresh
+  // seeded state with an empty snapshot before it is ever served.
+  saveStateToFile(createPayload());
   AssetNumberingEngine.syncFromExistingAssets(db.assets);
 }
 
