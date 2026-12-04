@@ -247,5 +247,13 @@ equivalent master CRUD and authorization paths are covered by T2B-1/T2B-2/T2B-3
 and `cr04`, which pass. If the owner wants it in CI, isolate its database or
 rate-limit bucket first.
 
+**Second CI run (47251501632):** the job failed only at the pre-existing
+"Production seed data boundary regression" step with `3 !== 2`. The new cold
+file-store guard is a third legitimate `seedInitialData()` entry point
+(standalone file-store, PostgreSQL empty, resilient fallback), each guarded by
+`isDemoSeedMode()`. `scripts/production-seed-boundary-verify.mjs` now expects
+3 and its message names all three paths; the local test passes 5/5. The CI
+re-run is pending on the new HEAD.
+
 **Gate:** do not merge PR #43 until the exact new HEAD CI is green and this
 status log/verification baseline is updated.

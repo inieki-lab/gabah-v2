@@ -14,8 +14,8 @@ assert.match(persistence, /if \(!loaded && isDemoSeedMode\(\)\) \{\s*seedInitial
   'standalone file-store mode may seed only when explicitly in development/test/UAT');
 assert.match(persistence, /if \(!db\.assets \|\| db\.assets\.length === 0\) \{\s*if \(isDemoSeedMode\(\)\) \{\s*seedInitialData\(\);/,
   'PostgreSQL mode may seed operational fixtures only in development/test/UAT');
-assert.equal((persistence.match(/seedInitialData\(\);/g) || []).length, 2,
-  'both standalone and PostgreSQL seed calls must be guarded by isDemoSeedMode');
+assert.equal((persistence.match(/seedInitialData\(\);/g) || []).length, 3,
+  'standalone file-store, PostgreSQL empty, and resilient file-store fallback must each be guarded by isDemoSeedMode');
 assert.doesNotMatch(server, /seedInitialData\(\)/,
   'server entrypoint must not seed synthetic fixtures before persistence mode is known');
 assert.match(persistence, /function canonicalUsersForCurrentMode\(\)[\s\S]*return getCanonicalUsersForCurrentMode\(\)/);
