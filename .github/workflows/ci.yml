@@ -296,6 +296,9 @@ jobs:
       - name: GABAH V2 meeting-room exclusion boundary
         run: npm run test:no-meeting-room-scope
 
+      - name: Persona roster and product boundary regression
+        run: npm run test:persona-roster
+
       - name: Report KPI data-integrity regression
         run: npm run test:report-kpi-integrity
 

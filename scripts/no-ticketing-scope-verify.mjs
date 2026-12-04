@@ -15,6 +15,7 @@ const activeUi = [
   'src/components/modals/AssetDetailModal.tsx',
   'src/components/modals/GlobalSearchModal.tsx',
   'src/components/modals/AdministrationModal.tsx',
+  'src/components/landing/LandingPage.tsx',
 ];
 for (const file of activeUi) {
   assert.doesNotMatch(read(file), /ticket|tiket|helpdesk/i, `Out-of-scope ticketing reference remains in active UI: ${file}`);

@@ -49,7 +49,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500 hidden sm:block">
-                General Asset, Business &amp; Automated Helpdesk — BUMD Pangan DKI Jakarta
+                General Asset &amp; Business Administration — BUMD Pangan DKI Jakarta
               </p>
             </div>
           </div>
@@ -94,7 +94,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.16] drop-shadow-xs">
-                Sistem Terpadu Pengelolaan <span className="text-[#F7B733]">Aset, Fasilitas</span> &amp; <span className="text-[#DFDCE3]">Helpdesk</span>
+                Sistem Terpadu Pengelolaan <span className="text-[#F7B733]">Aset, Fasilitas</span> &amp; <span className="text-[#DFDCE3]">Layanan</span>
               </h1>
 
               <p className="text-base sm:text-lg text-white/90 leading-relaxed font-normal max-w-2xl">
@@ -134,7 +134,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                 </div>
                 <div className="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-lg backdrop-blur-xs border border-white/20">
                   <CheckCircle2 className="w-4 h-4 text-[#F7B733] shrink-0" />
-                  <span>Helpdesk Layanan Terpadu</span>
+                  <span>Layanan Terpadu</span>
                 </div>
               </div>
 
@@ -169,7 +169,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#f8f7fa] border border-[#DFDCE3] text-center">
                     <div className="text-base font-black text-[#FC4A1A]">Layanan</div>
-                    <div className="text-[10px] text-slate-500 font-medium">Peminjaman &amp; helpdesk</div>
+                    <div className="text-[10px] text-slate-500 font-medium">Peminjaman &amp; lifecycle</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#f8f7fa] border border-[#DFDCE3] text-center">
                     <div className="text-base font-black text-[#F7B733]">Audit</div>
@@ -214,7 +214,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               Dirancang Khusus untuk Kebutuhan BUMD Pangan DKI Jakarta
             </h2>
             <p className="text-slate-600 text-sm mt-2">
-              Mengintegrasikan fungsi aset logistik beras, teknologi informasi, general affairs, dan helpdesk dalam satu platform transparan.
+              Mengintegrasikan fungsi aset logistik beras, teknologi informasi, general affairs, dan layanan operasional dalam satu platform transparan.
             </p>
           </div>
 
@@ -253,14 +253,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               </p>
             </div>
 
-            {/* Card 4: Helpdesk & Tiket Layanan */}
+            {/* Card 4: Audit & Laporan */}
             <div className="p-6 rounded-2xl bg-[#f8f7fa] border border-[#DFDCE3] hover:border-[#4ABDAC] hover:shadow-lg transition-all group">
               <div className="w-12 h-12 rounded-xl bg-[#4ABDAC]/15 text-[#4ABDAC] flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-[#4ABDAC] group-hover:text-white transition-all">
                 <FileCheck className="w-6 h-6" />
               </div>
-              <h3 className="font-bold text-base text-slate-900 mb-1">Helpdesk &amp; Layanan Cepat</h3>
+              <h3 className="font-bold text-base text-slate-900 mb-1">Audit &amp; Laporan</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Pusat pelaporan gangguan teknis IT dan perbaikan sarana kantor dengan pemantauan status SLA pengerjaan yang terorganisir.
+                Riwayat aktivitas, keputusan, dan laporan terpusat untuk transparansi serta penyelidikan audit.
               </p>
             </div>
 
@@ -300,12 +300,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
               </p>
             </div>
 
-            {/* Col 3: Layanan Helpdesk IT & GA */}
+            {/* Col 3: Layanan IT & GA */}
             <div className="space-y-2">
-              <div className="font-bold text-slate-900">Kontak Service Desk</div>
+              <div className="font-bold text-slate-900">Kontak Operasional</div>
               <p className="text-slate-500 leading-relaxed text-xs">
                 Telepon: (021) 4786-8888<br />
-                Email: helpdesk@foodstation.co.id<br />
                 Jam Kerja: Senin – Jumat 08.00 – 17.00 WIB
               </p>
             </div>

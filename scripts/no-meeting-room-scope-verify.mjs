@@ -6,6 +6,7 @@ const app = read('src/App.tsx');
 const dashboard = read('src/components/views/DashboardView.tsx');
 const header = read('src/components/HeaderNavbar.tsx');
 const sidebar = read('src/components/Sidebar.tsx');
+const administration = read('src/components/modals/AdministrationModal.tsx');
 const api = read('src/services/gabahApi.ts');
 const navigation = read('src/navigation/roleNavigation.ts');
 const server = read('server.ts');
@@ -28,7 +29,7 @@ const retiredFiles = [
 ];
 for (const path of retiredFiles) assert.equal(fs.existsSync(path), false, path + ' must be removed from active source tree');
 
-for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, api })) {
+for (const [name, source] of Object.entries({ app, dashboard, header, sidebar, administration, api })) {
   assert.doesNotMatch(source, /RoomReservation|roomReservations|room_reservations|meeting_rooms|meeting-rooms|room-reservations|meeting-types|meeting-facilities|Request Foto Rapat|Agenda Ruang Rapat/i, name + ' must not expose meeting-room booking');
 }
 assert.doesNotMatch(server, /app\.(?:get|post|patch|put|delete)\(['"]\/api\/(?:meeting-rooms|room-reservations|meeting-types|meeting-facilities)/, 'backend room routes must be absent');

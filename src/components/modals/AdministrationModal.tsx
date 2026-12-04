@@ -557,7 +557,6 @@ export const AdministrationModal: React.FC<AdministrationModalProps> = ({
   const sidebarMenuControls: Array<{ tab: string; label: string; description: string; required: string[]; alternative?: string[] }> = [
     { tab: 'dashboard', label: 'Dashboard', description: 'Ringkasan dan KPI', required: ['dashboard.read'] },
     { tab: 'my_assets', label: 'Aset Saya', description: 'Aset yang ditugaskan kepada pegawai', required: ['assets.read'] },
-    { tab: 'meeting_rooms', label: 'Ruang Rapat / Reservasi', description: 'Katalog ruang dan antrean reservasi', required: ['meeting_rooms.read', 'room_reservations.read'] },
     { tab: 'assets', label: 'Aset', description: 'Katalog dan pengelolaan aset; tetap memerlukan assets.read', required: ['assets.read', 'assets.catalog.read'], alternative: ['assets.audit.read'] },
     { tab: 'maintenance', label: 'Maintenance', description: 'Pemeliharaan dan servis', required: ['maintenances.read'] },
     { tab: 'loans', label: 'Peminjaman Barang', description: 'Pengajuan dan pengelolaan peminjaman', required: ['loans.read'] },
