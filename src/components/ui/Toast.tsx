@@ -101,7 +101,7 @@ const iconMap = {
   ),
 };
 
-export function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: string) => void }) {
+export function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: string) => void; key?: string }) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onDismiss(toast.id);

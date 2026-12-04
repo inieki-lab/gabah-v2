@@ -3,7 +3,6 @@ import {
   LayoutDashboard, 
   Package, 
   CalendarClock, 
-  LifeBuoy, 
   KeyRound, 
   Briefcase, 
   BookOpen, 
@@ -24,7 +23,6 @@ import {
   ChevronRight,
   Layers,
   Wrench,
-  Camera,
   X
 } from 'lucide-react';
 import { UserRole } from '../types';
@@ -44,11 +42,6 @@ interface SidebarProps {
   activeModuleKeys?: string[] | null;
   onModulesChanged?: () => Promise<void> | void;
   pendingLoansCount?: number;
-  openTicketsCount?: number;
-  pendingReservationsCount?: number;
-  documentationRequestsCount?: number;
-  itFacilitiesCount?: number;
-  gaRequestsCount?: number;
   onOpenAdministration?: () => void;
 }
 
@@ -71,36 +64,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onTabChange,
   userRole,
   currentUserRole,
-  currentUserRoleKeys,
   currentUserPermissions,
   currentUserIsSuperAdmin = false,
   activeModuleKeys,
   onModulesChanged,
   pendingLoansCount = 0,
-  openTicketsCount = 0,
-  pendingReservationsCount = 0,
-  documentationRequestsCount = 0,
-  itFacilitiesCount = 0,
-  gaRequestsCount = 0,
   onOpenAdministration,
 }) => {
   const activeRole = currentUserRole || userRole;
   const hasPermissionMetadata = Array.isArray(currentUserPermissions);
   const isSuperAdmin = isSuperadminNavigationAllowed(activeRole, currentUserIsSuperAdmin, currentUserPermissions);
-  const hasPermission = (permission: string, legacyRoles: string[] = []) => isSuperAdmin
-    || (hasPermissionMetadata
-      ? currentUserPermissions!.includes('*') || currentUserPermissions!.includes(permission)
-      : (!!activeRole && legacyRoles.includes(activeRole)) || legacyRoles.some(role => currentUserRoleKeys?.includes(role.toLowerCase().replace(/[^a-z0-9]+/g, '_')) === true));
-  // Queue badges and labels follow effective capabilities in PostgreSQL mode.
-  // Legacy role keys are only a file-store compatibility fallback.
-  // Superadmin is a global system persona, not a Humas/Sekdir persona just because its wildcard grants every permission.
-  const isHumas = !isSuperAdmin && hasPermission('room_reservations.documentation.read', ['Humas']);
-  const isSekdir = !isSuperAdmin && hasPermission('room_reservations.override_priority', ['Sekretaris Direksi']);
-  const isIT = hasPermission('room_reservations.it_facilities.read', ['IT', 'Admin GABAH']);
-  const isGA = hasPermission('room_reservations.approve', ['GA', 'Admin GABAH'])
-    || hasPermission('room_reservations.reject', ['GA', 'Admin GABAH'])
-    || hasPermission('meeting_facilities.manage', ['GA', 'Admin GABAH']);
-  const isStaff = isStaffNavigationPersona(activeRole, currentUserPermissions) || isSekdir || isHumas;
+  const isStaff = isStaffNavigationPersona(activeRole, currentUserPermissions);
   const [showAdministration, setShowAdministration] = useState(false);
 
   const sections: NavSectionConfig[] = [
@@ -109,8 +83,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         {
           id: 'dashboard',
-          label: isHumas ? 'Dashboard Humas' : isStaff ? 'Dashboard Staf' : 'Dashboard KPI',
-          description: isHumas ? 'Ringkasan & Request Foto' : isStaff ? 'Ringkasan & Status' : 'Overview SLA & Aset',
+          label: isStaff ? 'Dashboard Staf' : 'Dashboard KPI',
+          description: isStaff ? 'Ringkasan & Status' : 'Ringkasan Aset & Operasional',
           icon: LayoutDashboard,
           badge: null,
         },
@@ -122,36 +96,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           badge: null,
         },
         {
-          id: 'meeting_rooms',
-          label: isHumas ? 'Ruang Rapat & Liputan' : isStaff ? 'Ruang Rapat' : 'Reservasi Ruangan',
-          description: isHumas ? 'Jadwal & Request Liputan' : isStaff ? 'Jadwal & Booking Ruang' : 'Jadwal & Fasilitas GA/IT',
-          icon: isHumas ? Camera : Building2,
-          badge: isHumas
-            ? (documentationRequestsCount > 0 ? `${documentationRequestsCount} Foto` : null)
-            : isIT && itFacilitiesCount > 0
-            ? `${itFacilitiesCount} IT`
-            : isGA && (gaRequestsCount > 0 || pendingReservationsCount > 0)
-            ? (gaRequestsCount || pendingReservationsCount)
-            : null,
-          badgeColor: isHumas || isIT
-            ? 'bg-sky-600 text-white'
-            : 'bg-emerald-600 text-white',
-        },
-        {
           id: 'loans',
           label: isStaff ? 'Pinjam Barang' : 'Peminjaman Barang',
           description: 'Sirkulasi & BAST',
           icon: CalendarClock,
           badge: pendingLoansCount > 0 && !isStaff ? pendingLoansCount : null,
           badgeColor: 'bg-[#F7B733] text-slate-900',
-        },
-        {
-          id: 'tickets',
-          label: isStaff ? 'Tiket Helpdesk' : 'Helpdesk & Tiket',
-          description: isStaff ? 'Bantuan Kendala' : 'Insiden & SLA',
-          icon: LifeBuoy,
-          badge: openTicketsCount > 0 && !isStaff ? openTicketsCount : null,
-          badgeColor: 'bg-[#FC4A1A] text-white',
         },
       ],
     },
@@ -338,7 +288,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           auditLogs={[]}
           assets={[]}
           loans={[]}
-          tickets={[]}
           showToast={(msg) => console.log(msg)}
           onModulesChanged={onModulesChanged}
         />

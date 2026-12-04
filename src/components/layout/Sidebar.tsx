@@ -60,7 +60,7 @@ export function Sidebar({ collapsed = false, navItems = [], activeKey }: Sidebar
   );
 }
 
-function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+function NavLink({ item, active }: { item: NavItem; active: boolean; key?: string }) {
   const [expanded, setExpanded] = React.useState(false);
 
   if (item.children && item.children.length > 0) {

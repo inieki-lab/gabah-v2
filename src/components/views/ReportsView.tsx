@@ -2,10 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { 
   BarChart3, 
   TrendingUp, 
-  AlertTriangle, 
   DollarSign, 
   PieChart, 
-  Clock, 
   ShieldCheck,
   PackageCheck,
   Download,
@@ -15,36 +13,31 @@ import {
   FileSpreadsheet,
   Wrench
 } from 'lucide-react';
-import { Asset, Ticket, Loan, MaintenanceSchedule } from '../../types';
+import { Asset, Loan, MaintenanceSchedule } from '../../types';
 import { 
   formatRupiah, 
   calculateDepreciation, 
   exportAssetsToCsv, 
   exportLoansToCsv, 
-  exportTicketsToCsv,
   exportMaintenanceToCsv,
   exportDivisionSummaryToCsv
 } from '../../services/gabahService';
 
 interface ReportsViewProps {
   assets: Asset[];
-  tickets: Ticket[];
   loans: Loan[];
   maintenanceSchedules?: MaintenanceSchedule[];
   auditLogs?: any[];
 }
 
-export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans, maintenanceSchedules = [] }) => {
+export const ReportsView: React.FC<ReportsViewProps> = ({ assets, loans, maintenanceSchedules = [] }) => {
   const safeAssets = Array.isArray(assets) ? assets : [];
   const safeLoans = Array.isArray(loans) ? loans : [];
-  const safeTickets = Array.isArray(tickets) ? tickets : [];
   const safeMaintenances = Array.isArray(maintenanceSchedules) ? maintenanceSchedules : [];
   const locationOnlyOwnerValues = new Set(['SC', 'SUPPLY CHAIN', 'RPC', 'PIBC']);
   const normalizeOwnerCode = (value: unknown) => String(value || '').trim().toUpperCase();
-  const assetsById = useMemo(() => new Map(safeAssets.map(asset => [asset.id, asset] as const)), [safeAssets]);
 
-  // Owner division is an ownership domain; ticket category and office location
-  // are separate concepts and must never be used as substitutes for it.
+  // Owner division is an ownership domain and is independent from physical location.
   const [divisionFilter, setDivisionFilter] = useState<string>('all');
   const [departmentFilter, setDepartmentFilter] = useState<string>('all');
 
@@ -71,69 +64,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
     (departmentFilter === 'all' || (l.borrower_department || '') === departmentFilter)
   ), [safeLoans, divisionFilter, departmentFilter]);
 
-  const filteredTickets = useMemo(() => safeTickets.filter(ticket => {
-    const relatedAsset = ticket.related_asset_id ? assetsById.get(ticket.related_asset_id) : undefined;
-    // Ticket category (IT/GA/ME) is a service queue, not an asset owner.
-    // Unlinked tickets have no owner-division attribution and are excluded
-    // only while a specific owner filter is active.
-    const ownerMatches = divisionFilter === 'all'
-      || (relatedAsset != null && normalizeOwnerCode(relatedAsset.owner_division) === divisionFilter);
-    return ownerMatches &&
-      (departmentFilter === 'all' || (ticket.reporter_department || '') === departmentFilter);
-  }), [safeTickets, assetsById, divisionFilter, departmentFilter]);
-
   const filteredMaintenances = useMemo(() => safeMaintenances.filter(m =>
     divisionFilter === 'all' || normalizeOwnerCode(m.owner_division || 'Umum') === divisionFilter
   ), [safeMaintenances, divisionFilter]);
 
   const isFilterActive = divisionFilter !== 'all' || departmentFilter !== 'all';
-
-  const resolvedTickets = filteredTickets.filter(t => t.status === 'resolved' || t.status === 'closed');
-  // SLA is measurable only when both authoritative timestamps exist. Missing
-  // timestamps are excluded rather than silently counted as on-time.
-  const slaMeasuredTickets = resolvedTickets.filter(ticket => {
-    const deadline = Date.parse(ticket.sla_resolution_deadline || '');
-    const resolvedAt = Date.parse(ticket.resolved_at || '');
-    return Number.isFinite(deadline) && Number.isFinite(resolvedAt);
-  });
-  const slaOnTimeCount = slaMeasuredTickets.filter(ticket =>
-    Date.parse(ticket.resolved_at as string) <= Date.parse(ticket.sla_resolution_deadline as string)
-  ).length;
-  const slaOnTimePct = slaMeasuredTickets.length
-    ? Math.round((slaOnTimeCount / slaMeasuredTickets.length) * 100)
-    : null;
-
-  const getPrioritySlaStats = (priorities: Ticket['priority'][]) => {
-    const completed = resolvedTickets.filter(ticket => priorities.includes(ticket.priority));
-    const measured = completed.filter(ticket => {
-      const deadline = Date.parse(ticket.sla_resolution_deadline || '');
-      const resolvedAt = Date.parse(ticket.resolved_at || '');
-      return Number.isFinite(deadline) && Number.isFinite(resolvedAt);
-    });
-    const onTime = measured.filter(ticket =>
-      Date.parse(ticket.resolved_at as string) <= Date.parse(ticket.sla_resolution_deadline as string)
-    ).length;
-    const durations = completed.map(ticket => {
-      const createdAt = Date.parse(ticket.created_at || '');
-      const resolvedAt = Date.parse(ticket.resolved_at || '');
-      return Number.isFinite(createdAt) && Number.isFinite(resolvedAt) && resolvedAt >= createdAt
-        ? (resolvedAt - createdAt) / (1000 * 60 * 60)
-        : null;
-    }).filter((hours): hours is number => hours !== null);
-    return {
-      completedCount: completed.length,
-      measuredCount: measured.length,
-      onTimePct: measured.length ? Math.round((onTime / measured.length) * 100) : null,
-      averageResolutionHours: durations.length
-        ? durations.reduce((sum, hours) => sum + hours, 0) / durations.length
-        : null,
-    };
-  };
-  const prioritySlaGroups = [
-    { label: 'URGENT', description: 'Prioritas tertinggi', stats: getPrioritySlaStats(['urgent']), textColor: 'text-rose-700' },
-    { label: 'HIGH', description: 'Prioritas tinggi', stats: getPrioritySlaStats(['high']), textColor: 'text-amber-700' },
-    { label: 'MEDIUM & LOW', description: 'Prioritas sedang dan rendah', stats: getPrioritySlaStats(['medium', 'low']), textColor: 'text-blue-700' },
-  ];
 
   const totalAssetValue = filteredAssets.reduce((sum, a) => sum + (a.purchase_price || a.price || 0), 0);
 
@@ -197,10 +132,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
         <div>
           <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-emerald-600" />
-            Laporan Eksekutif, SLA & KPI Portal GABAH
+            Laporan Aset & Operasional GABAH
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            Ringkasan analitik kepatuhan SLA Helpdesk, utilisasi peminjaman barang, dan valuasi aset korporat.
+            Ringkasan nilai aset, peminjaman, pemeliharaan, dan distribusi owner sesuai cakupan akses.
           </p>
         </div>
 
@@ -234,15 +169,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
           </button>
 
           <button
-            onClick={() => exportTicketsToCsv(filteredTickets)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-all shadow-xs"
-            title="Download CSV Rekapitulasi Tiket Helpdesk & SLA — mengikuti filter aktif"
-          >
-            <Download className="w-3.5 h-3.5 text-purple-600" />
-            <span>Rekap Tiket</span>
-          </button>
-
-          <button
             onClick={() => exportMaintenanceToCsv(filteredMaintenances)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-all shadow-xs"
             title="Download CSV Rekapitulasi Pemeliharaan & Kalibrasi — mengikuti filter aktif"
@@ -273,7 +199,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
             value={divisionFilter}
             onChange={e => setDivisionFilter(e.target.value)}
             className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-emerald-500"
-            title="Filter berdasarkan divisi pemilik aset; tiket hanya teratribusi melalui aset terkait"
+            title="Filter berdasarkan divisi pemilik aset"
           >
             <option value="all">Semua Divisi ({divisionOptions.length})</option>
             {divisionOptions.map(d => (
@@ -305,30 +231,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
           <span>·</span>
           <span>{filteredLoans.length} peminjaman</span>
           <span>·</span>
-          <span>{filteredTickets.length} tiket</span>
-          <span>·</span>
           <span>{filteredMaintenances.length} jadwal servis</span>
         </div>
       </div>
 
       {/* Top Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
-          <div className="text-xs font-bold uppercase text-slate-500">Tingkat Kepatuhan SLA</div>
-          <div className="text-3xl font-black text-emerald-700 mt-2">{slaOnTimePct === null ? '—' : `${slaOnTimePct}%`}</div>
-          <div className="text-xs text-slate-600 mt-1 font-medium">
-            {slaOnTimePct === null
-              ? 'Belum ada data penyelesaian dan deadline SLA yang lengkap'
-              : `${slaOnTimeCount} dari ${slaMeasuredTickets.length} tiket selesai tepat waktu · ${slaOnTimePct >= 95 ? 'Target ≥95% tercapai' : 'Di bawah target ≥95%'}`}
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
-          <div className="text-xs font-bold uppercase text-slate-500">Rata-Rata Respon Helpdesk</div>
-          <div className="text-3xl font-black text-slate-900 mt-2">—</div>
-          <div className="text-xs text-slate-600 font-medium mt-1">Belum tersedia · timestamp respons pertama belum dicatat</div>
-        </div>
-
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
           <div className="text-xs font-bold uppercase text-slate-500">Total Reservasi Pinjam</div>
           <div className="text-3xl font-black text-amber-600 mt-2">{filteredLoans.length} Sesi</div>
@@ -437,7 +345,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
       </div>
 
       {/* Visual chart breakdown from current records */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         
         {/* Division Distribution */}
         <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 shadow-xs">
@@ -475,35 +383,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ assets, tickets, loans
                 <div className="text-[11px] text-amber-800 mt-1">Perlu pemetaan owner divisi yang benar; kode lokasi tidak otomatis dianggap sebagai divisi.</div>
               </div>
             )}
-          </div>
-        </div>
-
-        {/* SLA Breakdown by Priority */}
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 shadow-xs">
-          <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-emerald-600" />
-            Kinerja Penyelesaian SLA Helpdesk
-          </h3>
-          <div className="space-y-3 text-xs">
-            {prioritySlaGroups.map(group => (
-              <div key={group.label} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-                <div>
-                  <div className={`font-bold ${group.textColor}`}>{group.label}</div>
-                  <div className="text-[11px] text-slate-500">{group.description} · {group.stats.completedCount} tiket selesai</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-base font-extrabold text-slate-900">
-                    {group.stats.onTimePct === null ? '—' : `${group.stats.onTimePct}%`}
-                  </div>
-                  <div className="text-[10px] text-slate-600 font-medium">
-                    {group.stats.averageResolutionHours === null
-                      ? 'Durasi penyelesaian belum tersedia'
-                      : `Rata-rata ${group.stats.averageResolutionHours.toFixed(1)} jam`}
-                  </div>
-                  <div className="text-[10px] text-slate-500">{group.stats.measuredCount} tiket memiliki data SLA lengkap</div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
 

@@ -1,4 +1,4 @@
-import { Asset, Loan, Ticket, Vendor, KnowledgeArticle, UserProfile, AuditLog, MaintenanceSchedule } from '../types';
+import { Asset, Loan, Vendor, KnowledgeArticle, UserProfile, AuditLog, MaintenanceSchedule } from '../types';
 
 export const INITIAL_USERS: UserProfile[] = [
   {
@@ -11,32 +11,6 @@ export const INITIAL_USERS: UserProfile[] = [
     department: 'Management Information System & TI',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     phone: '081234567890',
-    is_active: true,
-  },
-  {
-    id: 'USR-SEKDIR',
-    name: 'Dewi Anggraini, S.Sos',
-    email: 'sekretariat.direksi@foodstation.co.id',
-    role: 'Karyawan',
-    role_keys: ['sekretaris_direksi'],
-    role_label: 'Staf Sekretaris Direksi',
-    division: 'GA',
-    department: 'Sekretariat Direksi & Dewan Komisaris',
-    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-    phone: '081288997766',
-    is_active: true,
-  },
-  {
-    id: 'USR-HUMAS',
-    name: 'Rina Kartika, M.I.Kom',
-    email: 'humas@foodstation.co.id',
-    role: 'Karyawan',
-    role_keys: ['humas'],
-    role_label: 'Staf Humas & Protokoler',
-    division: 'GA',
-    department: 'Humas & Protokoler Perusahaan',
-    avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=150&auto=format&fit=crop&q=80',
-    phone: '081377889900',
     is_active: true,
   },
   {
@@ -614,51 +588,6 @@ export const INITIAL_LOANS: Loan[] = [
   }
 ];
 
-export const INITIAL_TICKETS: Ticket[] = [
-  {
-    id: 'tkt-001',
-    ticket_number: 'TKT-2026-0001',
-    title: 'Monitor Eksternal ThinkPad Berkedip (Flickering)',
-    category: 'IT',
-    priority: 'medium',
-    status: 'in_progress',
-    description: 'Saat terhubung via USB-C dock ke monitor eksternal, tampilan berkedip setiap 10 menit.',
-    reporter_id: 'USR-01',
-    reporter_name: 'Budi Santoso',
-    reporter_department: 'Management Information System & TI',
-    related_asset_id: 'asset-001',
-    related_asset_name: 'ThinkPad T14 Gen 4 Core i7 32GB',
-    related_asset_number: 'IT-HLT-2026-0001',
-    assigned_agent_id: 'USR-01',
-    assigned_agent_name: 'Budi Santoso',
-    sla_hours: 24,
-    sla_resolution_deadline: '2026-09-10T14:30:00Z',
-    created_at: '2026-09-09T14:30:00Z',
-    updated_at: '2026-09-09T15:00:00Z',
-  },
-  {
-    id: 'tkt-002',
-    ticket_number: 'TKT-2026-0002',
-    title: 'AC Ruang Server Lt. 2 Mengalami Penurunan Suhu',
-    category: 'GA',
-    priority: 'high',
-    status: 'open',
-    description: 'Suhu ruang server naik menjadi 26°C, warning sensor IoT terpicu.',
-    reporter_id: 'USR-01',
-    reporter_name: 'Budi Santoso',
-    reporter_department: 'Management Information System & TI',
-    related_asset_id: 'asset-005',
-    related_asset_name: 'Dell PowerEdge R750 Enterprise Rack Server',
-    related_asset_number: 'IT-HSV-2026-0001',
-    assigned_agent_id: 'USR-01',
-    assigned_agent_name: 'Budi Santoso',
-    sla_hours: 8,
-    sla_resolution_deadline: '2026-09-10T02:00:00Z',
-    created_at: '2026-09-09T18:00:00Z',
-    updated_at: '2026-09-09T18:00:00Z',
-  }
-];
-
 export const INITIAL_ARTICLES: KnowledgeArticle[] = [
   {
     id: 'kb-001',
@@ -683,7 +612,7 @@ export const INITIAL_ARTICLES: KnowledgeArticle[] = [
     category: 'IT',
     content: `## Konfigurasi Jaringan Kantor Food Station
 - **SSID Kantor Pusat**: \`FST-Corp-Secure\` (WPA3 Enterprise)
-- **SSID Tamu / Eksternal**: \`FST-Guest\` (Voucher Helpdesk)
+- **SSID Tamu / Eksternal**: \`FST-Guest\` (voucher akses tamu dari pengelola jaringan)
 - **VPN Remote Work**: Gunakan FortiClient VPN dengan alamat gateway \`vpn.foodstation.co.id\`.`,
     tags: ['Jaringan', 'Wi-Fi', 'VPN', 'Panduan'],
     view_count: 512,

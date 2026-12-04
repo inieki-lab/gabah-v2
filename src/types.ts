@@ -52,11 +52,11 @@ export interface AssetMovement {
 
 export interface AttentionItem {
   id: string;
-  type: 'sla_breach' | 'sla_warning' | 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
+  type: 'loan_pending' | 'loan_overdue' | 'warranty_expiring' | 'unmatched_reconciliation';
   title: string;
   description: string;
   severity: 'critical' | 'action_required' | 'warning';
-  link_type: 'ticket' | 'loan' | 'asset' | 'reconciliation';
+  link_type: 'loan' | 'asset' | 'reconciliation';
   link_id: string;
 }
 
@@ -148,68 +148,6 @@ export interface Loan {
   return_notes?: string;
   notes?: string;
   created_at: string;
-}
-
-export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
-export type TicketStatus = 'open' | 'assigned' | 'in_progress' | 'pending_vendor' | 'resolved' | 'closed';
-/**
- * Helpdesk Ticket Category — strictly divisional.
- * Contract Management is a separate domain and is NOT a ticket category.
- * Software/License/SaaS tickets belong to 'IT' (License is an asset domain, not a helpdesk category).
- */
-// SC/PIBC remain readable for legacy ticket history; new requests use IT/GA/ME.
-export type TicketCategory = 'IT' | 'GA' | 'ME' | 'SC' | 'PIBC';
-
-export interface TicketComment {
-  id: number;
-  ticket_id: string;
-  user_id: string;
-  user_name: string;
-  body: string;
-  created_at: string;
-}
-
-export interface Ticket {
-  id: string;
-  ticket_number: string; // e.g. TKT-2026-0001
-  ticket_code?: string; // Compatibility alias
-  title: string;
-  subject?: string;
-  type?: string; // incident, request, maintenance
-  description: string;
-  category: TicketCategory;
-  priority: TicketPriority;
-  status: TicketStatus;
-  reporter_id: string;
-  reporter_name: string;
-  reporter_department: string;
-  related_asset_id?: string;
-  related_asset_name?: string;
-  related_asset_number?: string;
-  assigned_agent_id?: string;
-  assigned_agent_name?: string;
-  assigned_unit_id?: string;
-  sla_hours: number; // e.g. Urgent: 4h, High: 8h, Medium: 24h, Low: 48h
-  sla_response_deadline?: string;
-  sla_resolution_deadline?: string;
-  due_date?: string;
-  is_over_sla?: boolean;
-  approval_status?: string;
-  approved_by?: string;
-  approved_at?: string;
-  resolved_at?: string;
-  resolution_notes?: string;
-  /** Server-authoritative object-level actions for the current actor. */
-  allowed_actions?: {
-    start?: boolean;
-    wait_vendor?: boolean;
-    resolve?: boolean;
-    close?: boolean;
-    reopen?: boolean;
-  };
-  rating?: number; // 1-5
-  created_at: string;
-  updated_at: string;
 }
 
 export type MaintenanceFrequency = 'weekly' | 'monthly' | 'quarterly' | 'biannual' | 'annual' | 'one_time';
@@ -320,16 +258,13 @@ export interface AuditLog {
   user_agent?: string;
   user_name: string;
   role: UserRole;
-  module: 'Assets' | 'Loans' | 'Tickets' | 'Licenses' | 'Vendors' | 'Auth' | 'MeetingRooms';
+  module: 'Assets' | 'Loans' | 'Licenses' | 'Vendors' | 'Auth';
   details: string;
   timestamp: string;
 }
 
-export type RoomStatus = 'available' | 'in_use' | 'maintenance';
-
 /**
- * CONTRACT MANAGEMENT — separate business domain (NOT a helpdesk category).
- * Contract = business record; Notification = reminder; Ticket = linked work/action.
+ * CONTRACT MANAGEMENT — separate business domain for vendor obligations and renewals.
  */
 export type ContractStatus = 'draft' | 'active' | 'expiring' | 'renewal_in_progress' | 'renewed' | 'terminated' | 'expired';
 export type RenewalOutcome = 'pending_decision' | 'renewed' | 'not_renewed' | 'terminated' | 'replaced_by_new_contract';
@@ -403,92 +338,6 @@ export interface Contract {
   notes?: string | null;
   created_by: string;
   created_by_name: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface MeetingRoom {
-  id: string;
-  name: string;
-  code: string;
-  building: string;
-  floor: string;
-  capacity: number;
-  facilities: string[];
-  status: RoomStatus;
-  color: string;
-  description: string;
-  pic_ga: string;
-  image_url?: string;
-}
-
-export type ReservationStatus = 'pending_approval' | 'approved' | 'rejected' | 'in_use' | 'completed' | 'cancelled';
-export type MeetingType = string;
-export type MeetingPriority = 'high' | 'medium' | 'low';
-
-export interface MeetingTypeItem {
-  id: string;
-  name: string;
-  code: string;
-  description: string;
-  priority_level: MeetingPriority;
-  color: string;
-  is_system?: boolean;
-}
-
-export interface MeetingFacilityItem {
-  id: string;
-  name: string;
-  category: 'GA' | 'IT';
-  description?: string;
-  is_active: boolean;
-  is_system?: boolean;
-}
-
-export interface RoomReservation {
-  id: string;
-  reservation_number: string; // e.g. RSV-2026-0001
-  room_id: string;
-  room_name: string;
-  room_code?: string;
-  room_location: string;
-  title: string; // Agenda / Subject
-  description?: string;
-  organizer_id: string;
-  organizer_name: string;
-  organizer_department: string;
-  organizer_phone: string;
-  organizer_role?: string;
-  attendees_count: number;
-  attendees_list?: string; // Multiline or comma-separated list of attendees
-  meeting_type: string;
-  priority: MeetingPriority;
-  date: string; // YYYY-MM-DD
-  start_time: string; // HH:mm
-  end_time: string; // HH:mm
-  start_datetime: string; // ISO string
-  end_datetime: string; // ISO string
-  facilities_requested: string[];
-  consumption_requested: boolean;
-  consumption_type?: 'snack_box' | 'lunch_box' | 'coffee_tea' | 'vip_buffet' | 'custom';
-  consumption_pax?: number;
-  consumption_serving_time?: string;
-  consumption_notes?: string;
-  documentation_requested?: boolean;
-  documentation_type?: 'foto' | 'video' | 'press_release' | 'notulensi' | 'lengkap';
-  documentation_notes?: string;
-  status: ReservationStatus;
-  approver_id?: string | null;
-  approver_name?: string | null;
-  approved_at?: string | null;
-  rejection_reason?: string | null;
-  is_interrupted?: boolean;
-  interrupted_by_name?: string;
-  interruption_reason?: string;
-  original_room_name?: string;
-  checkin_at?: string | null;
-  checkout_at?: string | null;
-  notes?: string;
   created_at: string;
   updated_at: string;
 }

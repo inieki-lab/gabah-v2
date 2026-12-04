@@ -3,7 +3,6 @@ import {
   Search,
   Package,
   CalendarClock,
-  LifeBuoy,
   Laptop,
   Car,
   ChevronRight,
@@ -12,17 +11,15 @@ import {
   Building2,
   Tag
 } from 'lucide-react';
-import { Asset, Loan, Ticket } from '../../types';
+import { Asset, Loan } from '../../types';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   assets: Asset[];
   loans: Loan[];
-  tickets: Ticket[];
   onSelectAsset: (asset: Asset) => void;
   onSelectLoan: (loan: Loan) => void;
-  onSelectTicket: (ticket: Ticket) => void;
 }
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
@@ -30,10 +27,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onClose,
   assets = [],
   loans = [],
-  tickets = [],
   onSelectAsset,
   onSelectLoan,
-  onSelectTicket,
 }) => {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -94,21 +89,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         .slice(0, 4)
     : [];
 
-  const matchedTickets = cleanQuery
-    ? tickets
-        .filter((t) => {
-          const code = t.ticket_number || t.ticket_code || '';
-          return (
-            code.toLowerCase().includes(cleanQuery) ||
-            t.title.toLowerCase().includes(cleanQuery) ||
-            t.reporter_name.toLowerCase().includes(cleanQuery) ||
-            t.category.toLowerCase().includes(cleanQuery)
-          );
-        })
-        .slice(0, 4)
-    : [];
-
-  const totalResults = matchedAssets.length + matchedLoans.length + matchedTickets.length;
+  const totalResults = matchedAssets.length + matchedLoans.length;
 
   return (
     <div className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-start justify-center p-4 pt-16 sm:pt-24 animate-in fade-in duration-150">
@@ -122,7 +103,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           <input
             ref={inputRef}
             type="text"
-            placeholder="Cari aset (IT-HLT-, FST-), no. tiket (TKT-), peminjaman, atau nama staf..."
+            placeholder="Cari aset (IT-HLT-, FST-), peminjaman, atau nama staf..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="flex-1 bg-transparent border-none text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-0 font-medium"
@@ -165,7 +146,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             <div className="py-12 text-center text-slate-400 space-y-1">
               <p className="text-sm font-bold text-slate-700">Tidak ada hasil ditemukan</p>
               <p className="text-xs text-slate-400">
-                Tidak ada data aset, tiket, atau peminjaman yang cocok dengan &quot;{query}&quot;
+                Tidak ada data aset atau peminjaman yang cocok dengan &quot;{query}&quot;
               </p>
             </div>
           ) : (
@@ -257,47 +238,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 </div>
               )}
 
-              {/* Tickets Section */}
-              {matchedTickets.length > 0 && (
-                <div className="space-y-1 pt-1 border-t border-slate-100">
-                  <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                    <LifeBuoy className="w-3 h-3 text-rose-600" />
-                    <span>Tiket Helpdesk ({matchedTickets.length})</span>
-                  </div>
-                  {matchedTickets.map((ticket) => (
-                    <div
-                      key={ticket.id}
-                      onClick={() => {
-                        onSelectTicket(ticket);
-                        onClose();
-                      }}
-                      className="p-3 rounded-xl hover:bg-slate-100/80 cursor-pointer transition-colors flex items-center justify-between group border border-transparent hover:border-slate-200"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-                          <LifeBuoy className="w-4 h-4" />
-                        </div>
-                        <div className="truncate">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-[11px] font-bold text-rose-900 bg-rose-100/60 px-1.5 py-0.5 rounded">
-                              {ticket.ticket_number || ticket.ticket_code}
-                            </span>
-                            <span className="font-bold text-xs text-slate-900 truncate">
-                              {ticket.title}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                            Pelapor: {ticket.reporter_name} • Kategori: {ticket.category}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 uppercase shrink-0">
-                        {ticket.priority}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </>
           )}
         </div>

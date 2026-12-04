@@ -51,20 +51,21 @@ Jangan mengubah `PGHOST=database` atau `PGPORT=5432` di konfigurasi internal apl
 
 ## 3. Persona dan cakupan akun uji
 
-Dynamic RBAC tidak memiliki daftar role bisnis tertutup. Akun/email seed berikut hanyalah fixture historis untuk lingkungan uji; bukan daftar role kanonis, HR roster, atau dasar assignment produksi. Verifikasi akun dan grant aktual di database sebelum menyatakan lulus. Selain seed fixture, UAT wajib mencakup Karyawan di HO/RPC/PIBC, ME/Perawatan, GA read-only Laptop/PC IT dengan grant khusus, capability Humas/Sekretariat, Auditor, dan setidaknya satu custom role.
+Dynamic RBAC tidak memiliki daftar role bisnis tertutup. Nama akun seed dan label fungsi lama bukan daftar role kanonis, HR roster, atau dasar assignment produksi. UAT harus menguji kombinasi profil pegawai, assignment role yang dibuat administrator, permission, scope, jabatan, unit, dan lokasi secara terpisah. Gunakan ID akun uji yang disiapkan khusus pada database UAT; jangan mengandalkan nama/email fixture sebagai kontrak produk.
 
-| Persona | Akun | Fokus pengujian |
+| Konteks pengujian (bukan katalog role) | Konfigurasi uji | Fokus pengujian |
 |---|---|---|
-| Superadmin | `admin@foodstation.co.id` | seluruh Administration, user/role, master, konfigurasi, audit |
-| IT Support | `it.support@foodstation.co.id` | aset IT lintas lokasi, tiket IT, pemeliharaan IT, tugas IT |
-| GA | `ga@foodstation.co.id` | aset GA, sarpras, peminjaman/approval sesuai kewenangan; hanya baca PC/laptop IT bila grant aktif |
-| Sekretariat Direksi | `sekretariat.direksi@foodstation.co.id` | fungsi pegawai + capability sekretariat dan reservasi VIP sesuai grant |
-| Humas | `humas@foodstation.co.id` | fungsi pegawai + capability dokumentasi/notifikasi Humas |
-| Pegawai RPC (legacy fixture) | `sc.warehouse@foodstation.co.id` | fungsi pegawai; office location RPC/SC bukan role atau owner scope |
-| Pegawai PIBC (legacy fixture) | `pibc.admin@foodstation.co.id` | fungsi pegawai; office location PIBC bukan role atau owner scope |
-| Pegawai umum | `hendra.w@foodstation.co.id` | layanan mandiri, aset milik sendiri, tiket, permohonan |
-| Auditor | `auditor@foodstation.co.id` | baca sesuai scope audit; seluruh mutasi ditolak |
+| Administrasi sistem | Profil Admin GABAH dengan grant Superadmin yang dilindungi | Administration, user, role, permission, scope, master, konfigurasi, audit |
+| Pegawai dengan assignment domain aset IT | Permission operasi aset dan owner scope IT | Aset IT lintas lokasi; backend menolak mutasi di luar grant |
+| Pegawai dengan assignment domain aset GA | Permission operasi aset dan owner scope GA | Aset GA; baca PC/laptop IT hanya jika grant read-only khusus aktif |
+| Pegawai dengan akses read-only workstation IT | Grant `assets.read.it_workstations` tanpa permission mutasi IT | Hanya baca Laptop/PC owner IT; direct API mutation ditolak |
+| Pegawai lokasi HO/RPC/PIBC | Profil Karyawan dan office location dari master | Lokasi tidak otomatis memberi role, owner scope, atau akses aset |
+| Pegawai dengan assignment maintenance | Permission maintenance dan scope owner/unit yang disetujui | Register, jadwal, biaya, PIC/vendor, dan riwayat pemeliharaan |
+| Pegawai dengan capability dokumentasi/sekretariat | Permission spesifik dan scope yang ditugaskan | Hanya agenda/dokumentasi atau fungsi sekretariat yang diizinkan |
+| Pegawai dengan grant audit read-only | Permission baca dan scope audit; tanpa grant mutasi | Baca sesuai scope; seluruh operasi mutasi ditolak |
+| Custom role | Role buatan administrator dengan permission/scope minimal | Granularitas, persistensi, revoke, dan default-deny |
 
+Contoh konteks di atas adalah skenario pengujian. Administrator boleh membuat nama role yang berbeda, menggabungkan capability secara sah, atau menonaktifkan assignment yang tidak lagi diperlukan.
 Password tidak boleh dicantumkan di dokumen, log, screenshot, atau commit. Pada Docker Compose, app berjalan dengan `NODE_ENV=production`; karena itu `GABAH_TEST_PASSWORD` memang diabaikan dan tidak boleh dijadikan cara login UAT. Untuk database UAT baru, isi `GABAH_INITIAL_ADMIN_PASSWORD` dan `GABAH_INITIAL_USER_PASSWORD` sebelum boot pertama. Password awal hanya mengisi akun yang belum punya hash dan tidak mereset akun lama. Untuk database UAT yang sudah berisi akun, login dengan kredensial yang berlaku lalu gunakan fitur reset password resmi dari Superadmin untuk menyiapkan password UAT bagi akun uji. Jangan hapus volume atau menimpa kredensial tanpa backup dan persetujuan. Jangan menyalin akun/password production ke UAT.
 
 ## 4. Model organisasi yang harus dipertahankan saat tes
@@ -96,15 +97,14 @@ Jangan mengasumsikan nama menu dari dokumen lama. Daftar menu aktual yang ditemu
 
 ## 6. Matriks akses minimum per persona
 
-| Area | Superadmin | IT | GA | Pegawai umum | Sekdir | Humas | Auditor |
+| Area | Admin dengan grant Superadmin | Pegawai + assignment aset IT | Pegawai + assignment aset GA | Pegawai baseline | Pegawai + capability sekretariat | Pegawai + capability dokumentasi | Pegawai + grant audit read-only |
 |---|---|---|---|---|---|---|---|
-| Dashboard | penuh | sesuai scope IT | sesuai scope GA | personal | personal + capability | personal + capability | read-only scope audit |
+| Dashboard | penuh | sesuai scope | sesuai scope | personal | personal + capability | personal + capability | read-only scope audit |
 | User, role, organisasi, master admin | kelola | tolak | tolak | tolak | tolak | tolak | baca hanya bila diizinkan |
 | Aset IT | penuh | kelola lintas lokasi | baca PC/laptop IT bila grant; tanpa mutasi | aset yang ditugaskan sendiri | sesuai grant | sesuai grant | baca scope audit |
 | Aset GA | penuh | tolak kecuali grant | kelola | aset sendiri bila ditugaskan | sesuai grant | sesuai grant | baca scope audit |
-| Tiket IT | penuh | tangani sesuai assignment | buat/lihat milik sendiri | buat/lihat milik sendiri | buat/lihat milik sendiri | buat/lihat milik sendiri | baca scope audit |
-| GA/maintenance/peminjaman | penuh | hanya bila grant | kelola sesuai kewenangan | ajukan/lihat milik sendiri | ajukan sesuai capability | sesuai grant | baca scope audit |
-| Ruang rapat/VIP | penuh | fasilitas tugas IT | fasilitas tugas GA | reservasi sesuai policy | capability reservasi VIP | notifikasi/dokumentasi sesuai tugas | baca scope audit |
+| Maintenance/peminjaman | penuh | hanya bila grant | kelola sesuai kewenangan | ajukan/lihat milik sendiri | ajukan sesuai capability | sesuai grant | baca scope audit |
+| Ruang rapat/VIP | penuh | fasilitas tugas IT bila grant | fasilitas tugas GA bila grant | reservasi sesuai policy | capability reservasi VIP | notifikasi/dokumentasi sesuai tugas | baca scope audit |
 | Kontrak/vendor | penuh | scope pemilik/PIC | scope pemilik/PIC | tolak kecuali grant | tolak kecuali grant | tolak kecuali grant | read-only scope audit |
 | Audit trail | kelola | tolak | tolak | tolak | tolak | tolak | baca sesuai scope |
 
@@ -116,10 +116,9 @@ Untuk setiap modul yang aktif pada role terkait, jalankan alur berikut bila fitu
 
 - **Aset:** buat → baca detail → edit → assign → tampil di Aset Saya → unassign/relokasi → riwayat movement dan audit.
 - **Peminjaman:** ajukan → validasi ketersediaan → approval/reject → serah terima/BAST → pengembalian → uji tabrakan jadwal.
-- **Helpdesk:** buat tiket → routing ke petugas yang benar → terima/proses → komentar/catatan solusi → resolve/close → SLA dan notifikasi.
 - **Maintenance:** jadwalkan → tugaskan PIC/vendor → proses → isi hasil/biaya → selesai → riwayat.
 - **Ruang rapat:** ajukan reservasi → approval sesuai policy → notifikasi tiap divisi penerima tugas → perubahan/pembatalan → audit.
-- **Kontrak/vendor:** buat → lampirkan dokumen → akses sesuai owner/PIC → reminder → renewal/expired → linked ticket → audit.
+- **Kontrak/vendor:** buat → lampirkan dokumen → akses sesuai owner/PIC → reminder → renewal/expired → audit.
 - **Administration:** buat/nonaktifkan user → assignment role primer/tambahan → perubahan scope → reset password → audit log → verifikasi persistensi setelah restart.
 - **Module lifecycle:** aktif/nonaktifkan modul untuk role/user → menu ikut policy → API ikut menolak akses → data tetap aman dan tidak terhapus.
 

@@ -106,7 +106,8 @@ export function createApp(): express.Express {
   // ── Protected CRUD surface with RBAC enforcement ──────────────────
   app.use('/api/protected', authenticateRequest, async (req: Request, res: Response, next: NextFunction) => {
     // Generic request logging for audit
-    console.log(`[authz] ${req.method} ${req.path} - ${req.user?.id}`);
+    const authenticatedRequest = req as AuthenticatedRequest;
+    console.log(`[authz] ${req.method} ${req.path} - ${authenticatedRequest.user?.id}`);
     next();
   });
 

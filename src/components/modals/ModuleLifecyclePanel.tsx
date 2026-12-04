@@ -23,7 +23,7 @@ export const ModuleLifecyclePanel: React.FC<ModuleLifecyclePanelProps> = ({ show
     setLoading(true);
     setError('');
     try {
-      setModules(await gabahApi.getModules());
+      setModules((await gabahApi.getModules()).filter(module => module.module_key !== 'meeting_rooms'));
     } catch (err: any) {
       setError(err?.message || 'Gagal memuat status modul.');
     } finally {

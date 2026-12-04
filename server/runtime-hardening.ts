@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { db, ServerUser, ServerSession } from './db';
 import { authenticateRequest, checkApiRateLimit } from './auth';
 import { isPostgresPersistenceActive, isPostgresFailureLatched } from './persistence';
-import { isSuperadminActor, isAuditorActor, isReadOnlyActor, hasRbacScope, hasRbacPermission } from './rbac-policy';
+import { isSuperadminActor, isAuditorActor, isReadOnlyActor, hasRbacPermission, hasActorRbacScope } from './rbac-policy';
 import { GabahDomainService } from './services';
 import { extractClientIp } from './requestContext';
 
@@ -22,33 +22,6 @@ function canSeeAsset(actor: ServerUser, assetId: string): boolean {
   return GabahDomainService.getScopedAssets(actor).some(asset => asset.id === assetId);
 }
 
-function canManageTicket(actor: ServerUser, ticketId: string): boolean {
-  const ticket = db.tickets.find(t => t.id === ticketId);
-  if (!ticket) return false;
-  if (isSuperadmin(actor)) return true;
-  // Read-only denies mutation, not scoped visibility. A custom read-only role
-  // must still see tickets allowed by reporter ownership or explicit RBAC scope.
-  if (ticket.reporter_id === actor.id || ticket.assigned_agent_id === actor.id) return true;
-  if (isPostgresPersistenceActive()) {
-    // PostgreSQL RBAC is owner-code agnostic: custom operational functions
-    // (e.g. RPC/SC) need the same explicit Tickets scope as IT/GA.
-    if (ticket.assigned_unit_id
-      && hasRbacScope(String(actor.id), 'unit', ticket.assigned_unit_id, 'tickets')) return true;
-    const owner = String(ticket.category || '').trim();
-    return Boolean(owner) && hasRbacScope(String(actor.id), 'division', owner, 'tickets');
-  }
-  // File-store compatibility only. Canonical employees carry operational
-  // functions in role_keys while their primary profile remains Karyawan.
-  // Production PostgreSQL still requires explicit ticket scopes above.
-  const capabilities = new Set([actor.role, ...(actor.role_keys || [])]
-    .map(value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')));
-  if (capabilities.has('it')) return ticket.category === 'IT';
-  if (capabilities.has('ga')) return ticket.category === 'GA';
-  if (ticket.category === 'ME') {
-    return ticket.assigned_unit_id === 'UNIT-PIBC-ME' && capabilities.has('admin_tiket_me');
-  }
-  return false;
-}
 
 function scopedAttention(actor: ServerUser, items: any[]) {
   if (isGlobalObserver(actor)) return items;
@@ -57,18 +30,14 @@ function scopedAttention(actor: ServerUser, items: any[]) {
     if (item.link_type === 'loan') {
       const loan = db.loans.find(l => l.id === item.link_id);
       if (!loan) return false;
+      const canReadLoans = isPostgresPersistenceActive()
+        ? hasRbacPermission(String(actor.id), 'loans.read')
+        : actor.permission_keys?.includes('loans.read') === true;
+      if (!canReadLoans) return false;
       if (loan.borrower_id === actor.id) return true;
-      if (isPostgresPersistenceActive()) {
-        const owner = String(loan.owner_division || '').trim();
-        return Boolean(owner) && hasRbacScope(String(actor.id), 'division', owner, 'loans');
-      }
-      // File-store compatibility only. Production PostgreSQL uses explicit
-      // module scope, never a primary-role label, for owner-division visibility.
-      const capabilities = new Set([actor.role, ...(actor.role_keys || [])]
-        .map(value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').toUpperCase()));
-      return capabilities.has(String(loan.owner_division || '').trim().toUpperCase());
+      const owner = String(loan.owner_division || '').trim();
+      return Boolean(owner) && hasActorRbacScope(actor, 'division', owner, 'loans');
     }
-    if (item.link_type === 'ticket') return canManageTicket(actor, item.link_id);
     return false;
   });
 }
@@ -176,8 +145,8 @@ export async function gabahSecurityMiddleware(req: Request, res: Response, next:
   }
 
   // Read-only policy blocks every mutation, regardless of the role name that carries it.
-  // The legacy Auditor role remains a compatible source of this policy, while
-  // custom roles can receive it through the security.read_only permission.
+  // Any administrator-defined role may receive security.read_only; audit.read is a
+  // separate permission for global observer visibility and does not itself imply write denial.
   if (isReadOnlyActor(actor) && req.method !== 'GET') {
     const allowedReadOnlyActions = ['/api/auth/logout', '/api/notifications/read-all'];
     const isNotificationRead = normalizedPath.match(/^\/api\/notifications\/[^/]+\/read$/);
@@ -209,11 +178,6 @@ export async function gabahSecurityMiddleware(req: Request, res: Response, next:
   const assetAction = assetMatch?.[1].toLowerCase();
   if (assetMatch && !assetCollectionActions.has(assetAction || '') && !canSeeAsset(actor, assetMatch[1])) {
     return void res.status(403).json({ success: false, message: 'Aset berada di luar scope pengguna.' });
-  }
-
-  const ticketMatch = req.path.match(/^\/api\/tickets\/([^/]+)\/status\/?$/i);
-  if (ticketMatch && !canManageTicket(actor, ticketMatch[1])) {
-    return void res.status(403).json({ success: false, message: 'Pengguna tidak berwenang mengubah tiket ini.' });
   }
 
   if (normalizedPath === '/api/dashboard/attention') {

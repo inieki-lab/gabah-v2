@@ -9,8 +9,13 @@ export interface ServerUser {
   role: string;
   /** Additional Dynamic RBAC role keys; never encoded into the primary profile label. */
   role_keys?: string[];
+  /** Explicit permission snapshot used only by file-store/test fixtures; production resolves permissions from PostgreSQL RBAC. */
+  permission_keys?: string[];
+  /** Explicit owner/data-scope snapshot for isolated file-store tests only; PostgreSQL RBAC remains authoritative in production. */
+  permission_scopes?: Array<{ module: string | null; type: 'all' | 'own' | 'division' | 'division_except' | 'unit' | 'location'; value: string | null }>;
   role_label?: string;
-  division: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
+  /** Dynamic organizational/owner domain attribute; office locations are stored separately. */
+  division: string;
   department: string;
   /** ORG-MODEL: Jabatan/Level organisasi — atribut independen, BUKAN permission.
    *  Merujuk kode pada db.jobLevels (master configurable; direksi/kadiv/kadep/kasi/staf = seed default). */
@@ -47,8 +52,8 @@ export interface OrgJobLevel {
 export interface OrgUnit {
   id: string;
   name: string;
-  /** Divisi pemilik unit (IT/GA/SC/PIBC/Audit/Umum) — unit milik divisi, jabatan tidak. */
-  division_code: 'IT' | 'GA' | 'SC' | 'PIBC' | 'Audit' | 'Umum';
+  /** Dynamic division/owner-domain master code; office location codes are not valid division codes. */
+  division_code: string;
   is_active: boolean;
 }
 
@@ -189,14 +194,15 @@ export interface ServerLoan {
   updated_at: string;
 }
 
-export interface ServerTicket {
+/** Read-only compatibility shape for historical records; not a V2 product domain. */
+export interface LegacyTicketRecord {
   id: string;
   ticket_number: string;
   ticket_code: string;
   title: string;
   description: string;
   category: 'IT' | 'GA' | 'ME' | 'SC' | 'PIBC';
-  contract_id?: string | null; // Linked Contract (optional action linkage, Contract ≠ Ticket)
+  contract_id?: string | null; // Historical legacy relation only; no V2 ticket workflow.
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'open' | 'assigned' | 'in_progress' | 'pending_user' | 'resolved' | 'closed';
   reporter_id: string;
@@ -216,10 +222,7 @@ export interface ServerTicket {
   updated_at: string;
 }
 
-/**
- * CONTRACT MANAGEMENT — separate business domain (NOT a helpdesk category).
- * Contract = business record; Notification = reminder; Ticket = linked work/action.
- */
+/** CONTRACT MANAGEMENT — separate business domain for vendor obligations and renewals. */
 export type ContractStatus = 'draft' | 'active' | 'expiring' | 'renewal_in_progress' | 'renewed' | 'terminated' | 'expired';
 export type RenewalOutcome = 'pending_decision' | 'renewed' | 'not_renewed' | 'terminated' | 'replaced_by_new_contract';
 export type ContractDocumentKind = 'original_contract' | 'amendment' | 'renewal' | 'supporting_document';
@@ -308,7 +311,7 @@ export interface ServerNotification {
   message: string;
   severity: 'critical' | 'action_required' | 'warning' | 'info' | 'success';
   category: 'sla' | 'warranty' | 'loan' | 'movement' | 'disposal' | 'contract' | 'reconciliation' | 'system';
-  link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation';
+  link_type?: 'asset' | 'loan' | 'ticket' | 'reconciliation'; // ticket is legacy-history compatibility only
   link_id?: string;
   is_read: boolean;
   created_at: string;
@@ -521,10 +524,10 @@ export const db = {
     { id: 'UNIT-IT-MIS', name: 'IT & MIS', division_code: 'IT', is_active: true },
     { id: 'UNIT-GA-SARPRAS', name: 'GA / Sarpras', division_code: 'GA', is_active: true },
     { id: 'UNIT-GA-UMUM', name: 'GA / Urus Rumah Tangga', division_code: 'GA', is_active: true },
-    { id: 'UNIT-SC', name: 'RPC', division_code: 'SC', is_active: true },
-    { id: 'UNIT-PIBC', name: 'PIBC', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME)', division_code: 'PIBC', is_active: true },
-    { id: 'UNIT-PANGSUB', name: 'Pangsub', division_code: 'SC', is_active: true },
+    { id: 'UNIT-SC', name: 'RPC (legacy location reference)', division_code: 'SC', is_active: false },
+    { id: 'UNIT-PIBC', name: 'PIBC (legacy location reference)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PIBC-ME', name: 'Tim Perawatan (ME) (legacy mapping required)', division_code: 'PIBC', is_active: false },
+    { id: 'UNIT-PANGSUB', name: 'Pangsub (legacy location reference)', division_code: 'SC', is_active: false },
     { id: 'UNIT-AUDIT', name: 'Satuan Pengawas Internal', division_code: 'Audit', is_active: true },
   ] as OrgUnit[],
 
@@ -548,16 +551,16 @@ export const db = {
   assetLocations: DEFAULT_ASSET_LOCATIONS,
 
   divisions: [
-    { code: 'SC', name: 'RPC (legacy references)', leader: 'Direktur Operasional', depts: ['Pergudangan Beras Induk', 'Armada Truk & Distribusi', 'Kualitas & Pengemasan'] },
-    { code: 'PIBC', name: 'PIBC (legacy references)', leader: 'Kepala Pasar Induk', depts: ['Pengelolaan Kios & Los', 'Ketertiban & Retribusi', 'Informasi Pasokan Beras'] },
-    { code: 'IT', name: 'Teknologi Informasi & Sistem', leader: 'Manajer IT & Transformasi Digital', depts: ['Infrastruktur & Jaringan', 'Sistem ERP SAP & GABAH', 'Technical Support & Helpdesk'] },
+    { code: 'SC', name: 'RPC/SC (legacy location reference)', is_active: false, leader: 'Direktur Operasional', depts: ['Pergudangan Beras Induk', 'Armada Truk & Distribusi', 'Kualitas & Pengemasan'] },
+    { code: 'PIBC', name: 'PIBC (legacy location reference)', is_active: false, leader: 'Kepala Pasar Induk', depts: ['Pengelolaan Kios & Los', 'Ketertiban & Retribusi', 'Informasi Pasokan Beras'] },
+    { code: 'IT', name: 'Teknologi Informasi & Sistem', leader: 'Manajer IT & Transformasi Digital', depts: ['Infrastruktur & Jaringan', 'Sistem ERP SAP & GABAH', 'Technical Support'] },
     { code: 'GA', name: 'General Affairs & Fasilitas', leader: 'Manajer Umum', depts: ['Pemeliharaan Gedung & ME', 'Kendaraan Operasional Kantor', 'Keamanan & Kebersihan'] },
     { code: 'Audit', name: 'Satuan Pengawas Internal (SPI)', leader: 'Kepala SPI', depts: ['Audit Kepatuhan & PSAK 16', 'Tinjauan Tata Kelola Aset'] },
     { code: 'Umum', name: 'Sekretariat & Umum', leader: 'Kepala Sekretariat', depts: ['Administrasi & Personalia', 'Dokumentasi & Kearsipan'] },
   ] as any[],
   movements: [] as ServerAssetMovement[],
   loans: [] as ServerLoan[],
-  tickets: [] as ServerTicket[],
+  tickets: [] as LegacyTicketRecord[],
   notifications: [] as ServerNotification[],
   auditLogs: [] as ServerAuditLog[],
   maintenances: [] as ServerMaintenance[],
@@ -594,6 +597,8 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'ga@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['ga'],
+    permission_keys: ['notifications.read', 'assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.create', 'loans.approve', 'loans.reject', 'loans.handover', 'loans.return', 'maintenances.read', 'maintenances.create', 'maintenances.update'],
+    permission_scopes: [{ module: 'loans', type: 'division', value: 'GA' }],
     role_label: 'Staff Divisi General Affairs',
     division: 'GA',
     department: 'General Affairs & Rumah Tangga',
@@ -602,37 +607,13 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     is_active: true,
   },
   {
-    id: 'USR-SEKDIR',
-    name: 'Dewi Anggraini, S.Sos',
-    email: 'sekretariat.direksi@foodstation.co.id',
-    role: 'Karyawan',
-    role_keys: ['sekretaris_direksi'],
-    role_label: 'Staf Sekretariat Direksi',
-    division: 'GA',
-    department: 'Sekretariat Direksi & Dewan Komisaris',
-    phone: '081288997766',
-    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-    is_active: true,
-  },
-  {
-    id: 'USR-HUMAS',
-    name: 'Rina Kartika, M.I.Kom',
-    email: 'humas@foodstation.co.id',
-    role: 'Karyawan',
-    role_keys: ['humas'],
-    role_label: 'Staf Humas & Protokoler',
-    division: 'GA',
-    department: 'Humas & Protokoler Perusahaan',
-    phone: '081377889900',
-    avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=150&auto=format&fit=crop&q=80',
-    is_active: true,
-  },
-  {
     id: 'USR-03',
     name: 'Dani Setiawan',
     email: 'it.support@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['it'],
+    permission_keys: ['notifications.read', 'assets.read', 'assets.read.it_workstations', 'loans.read', 'loans.create', 'loans.approve', 'loans.reject', 'loans.handover', 'loans.return', 'maintenances.read', 'maintenances.create', 'maintenances.update'],
+    permission_scopes: [{ module: 'loans', type: 'division', value: 'IT' }],
     role_label: 'Staff Divisi IT Support',
     division: 'IT',
     department: 'Management Information System & TI',
@@ -642,12 +623,13 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
   {
     id: 'USR-SC',
-    name: 'Agus Pratama',
-    email: 'sc.warehouse@foodstation.co.id',
+    name: 'Karyawan UAT',
+    email: 'karyawan@foodstation.co.id',
     role: 'Karyawan',
-    role_label: 'Karyawan — Lokasi RPC',
-    division: 'SC',
-    department: 'Pergudangan Beras Induk & Distribusi',
+    permission_keys: ['notifications.read', 'assets.read', 'loans.read', 'loans.create', 'loans.return', 'maintenances.read'],
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     job_level_code: 'STAF',
     office_location_id: 'OFF-RPC',
     phone: '081288776655',
@@ -655,13 +637,29 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     is_active: true,
   },
   {
+    id: 'USR-RPC-READONLY',
+    name: 'Karyawan RPC Uji',
+    email: 'rpc.readonly@foodstation.co.id',
+    role: 'Karyawan',
+    permission_keys: ['notifications.read'],
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
+    job_level_code: 'STAF',
+    office_location_id: 'OFF-RPC',
+    phone: '081200000001',
+    avatar: '',
+    is_active: true,
+  },
+  {
     id: 'USR-PIBC',
     name: 'Bambang Hermawan',
     email: 'pibc.admin@foodstation.co.id',
     role: 'Karyawan',
-    role_label: 'Karyawan — Lokasi PIBC',
-    division: 'PIBC',
-    department: 'Pengelolaan Kios & Los Pasar Induk',
+    permission_keys: ['notifications.read'],
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     job_level_code: 'STAF',
     office_location_id: 'OFF-PIBC',
     phone: '081211223344',
@@ -673,9 +671,10 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     name: 'Hendra Wijaya',
     email: 'hendra.w@foodstation.co.id',
     role: 'Karyawan',
-    role_label: 'Karyawan / Staf Komersial',
-    division: 'SC',
-    department: 'Divisi Perdagangan & Komersial',
+    permission_keys: ['notifications.read', 'assets.read', 'loans.read', 'loans.create', 'loans.return', 'maintenances.read'],
+    role_label: 'Karyawan',
+    division: 'Umum',
+    department: 'Pegawai Operasional',
     phone: '081299887766',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     is_active: true,
@@ -686,6 +685,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     email: 'auditor@foodstation.co.id',
     role: 'Karyawan',
     role_keys: ['auditor'],
+    permission_keys: ['notifications.read', 'audit.read', 'security.read_only', 'assets.read', 'loans.read', 'contracts.read', 'vendors.read', 'maintenances.read'],
     role_label: 'Auditor Satuan Pengawas Internal',
     division: 'Audit',
     department: 'Satuan Pengawas Internal (SPI)',
@@ -698,6 +698,7 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
     name: 'Anisa Putri, S.Ak',
     email: 'anisa.putri@foodstation.co.id',
     role: 'Karyawan',
+    permission_keys: ['notifications.read'],
     role_label: 'Staf Keuangan & Perpajakan',
     division: 'Umum',
     department: 'Divisi Keuangan & Akuntansi',
@@ -707,8 +708,61 @@ export const CANONICAL_USERS: Array<Omit<ServerUser, 'password_hash' | 'password
   },
 ];
 
+const CORE_UAT_USER_IDS = new Set(['USR-01', 'USR-02', 'USR-03', 'USR-SC']);
+
+/**
+ * Development/UAT seed catalogue is intentionally minimal: one administrator,
+ * IT, GA, and one ordinary employee with an assigned PC. Full persona fixtures
+ * are available only in explicit test mode for automated integration tests.
+ * Production seeds only the bootstrap administrator.
+ */
+export function getCanonicalUsersForCurrentMode() {
+  const fallbackMode = process.env.NODE_ENV === 'production' ? 'production' : 'development';
+  const appMode = String(process.env.GABAH_APP_MODE || fallbackMode).trim().toLowerCase();
+  if (appMode === 'test') return CANONICAL_USERS;
+  if (appMode === 'production') return CANONICAL_USERS.filter(user => user.role === 'Admin GABAH');
+  return CANONICAL_USERS.filter(user => CORE_UAT_USER_IDS.has(user.id));
+}
+
+export function reconcileSeedReferencesWithCurrentUsers(): void {
+  const seededUsers = new Map(db.users.map(user => [user.id, user]));
+  for (const asset of db.assets) {
+    if (!asset.assigned_to) continue;
+    const assignedUser = seededUsers.get(asset.assigned_to.id);
+    if (!assignedUser) {
+      asset.assigned_to = null;
+      if (asset.status === 'assigned') asset.status = 'available';
+      continue;
+    }
+    asset.assigned_to = {
+      ...asset.assigned_to,
+      name: assignedUser.name,
+      email: assignedUser.email,
+      department: assignedUser.department,
+    };
+  }
+  for (const loan of db.loans) {
+    if (!seededUsers.has(loan.borrower_id) && loan.status === 'pending_approval') {
+      loan.status = 'rejected';
+      loan.rejection_reason = 'Pemohon fixture dinonaktifkan pada seed UAT minimal.';
+    }
+  }
+  for (const contract of db.contracts) {
+    if (seededUsers.has(contract.pic_user_id)) continue;
+    const fallback = contract.owner_division === 'GA'
+      ? seededUsers.get('USR-02')
+      : contract.owner_division === 'IT'
+        ? seededUsers.get('USR-03')
+        : seededUsers.get('USR-01');
+    if (fallback) {
+      contract.pic_user_id = fallback.id;
+      contract.pic_name = fallback.name;
+    }
+  }
+}
+
 export function seedInitialData() {
-  const defaultUsers = CANONICAL_USERS;
+  const defaultUsers = getCanonicalUsersForCurrentMode();
   // SECURITY (CR-02): seed users are created WITHOUT password material.
   // Passwords are provisioned from environment secrets in
   // persistence.provisionCanonicalUserPasswords() before authentication is served.
@@ -793,17 +847,10 @@ export function seedInitialData() {
       purchase_date: '2024-02-10',
       purchase_price: 33999000,
       warranty_until: '2027-02-10',
-      status: 'assigned',
+      status: 'available',
       condition: 'excellent',
       location: 'Head Office - Sekretariat Direksi Lt. 3',
       is_loanable: false,
-      assigned_to: {
-        id: 'USR-SEKDIR',
-        name: 'Dewi Anggraini, S.Sos',
-        email: 'sekretariat.direksi@foodstation.co.id',
-        department: 'Sekretariat Direksi & Dewan Komisaris',
-        assigned_date: '2026-01-10',
-      },
       created_at: '2024-02-10T09:00:00Z',
       updated_at: '2026-09-01T09:00:00Z',
     },
@@ -822,17 +869,10 @@ export function seedInitialData() {
       purchase_date: '2024-03-05',
       purchase_price: 54999000,
       warranty_until: '2027-03-05',
-      status: 'assigned',
+      status: 'available',
       condition: 'excellent',
       location: 'Head Office - Ruang Humas & Protokoler Lt. 2',
       is_loanable: false,
-      assigned_to: {
-        id: 'USR-HUMAS',
-        name: 'Rina Kartika, M.I.Kom',
-        email: 'humas@foodstation.co.id',
-        department: 'Humas & Protokoler Perusahaan',
-        assigned_date: '2026-02-01',
-      },
       created_at: '2024-03-05T08:00:00Z',
       updated_at: '2026-09-01T08:00:00Z',
     },
@@ -859,9 +899,9 @@ export function seedInitialData() {
       is_loanable: false,
       assigned_to: {
         id: 'USR-SC',
-        name: 'Agus Pratama',
-        email: 'sc.warehouse@foodstation.co.id',
-        department: 'Pergudangan Beras Induk & Distribusi',
+        name: 'Karyawan UAT',
+        email: 'karyawan@foodstation.co.id',
+        department: 'Pegawai Operasional',
         assigned_date: '2026-01-25',
       },
       created_at: '2024-04-18T08:00:00Z',
@@ -1232,89 +1272,10 @@ export function seedInitialData() {
     },
   ];
 
-  // Seed Tickets
-  db.tickets = [
-    {
-      id: 'TKT-001',
-      ticket_number: 'TKT-2026-0001',
-      ticket_code: 'TKT-2026-0001',
-      title: 'Koneksi ERP Accurate Terputus di Ruang Keuangan',
-      description: 'Aplikasi Accurate Desktop tidak dapat terhubung ke server database. Error: Network timeout.',
-      category: 'IT',
-      priority: 'urgent', // 4 hours SLA -> Triggers SLA Attention!
-      status: 'in_progress',
-      reporter_id: 'USR-01',
-      reporter_name: 'Budi Santoso',
-      reporter_department: 'Management Information System & TI',
-      assigned_agent_id: 'USR-01',
-      assigned_agent_name: 'Budi Santoso',
-      related_asset_id: 'AST-HPC-001',
-      related_asset_name: 'Dell OptiPlex 7000 Tower Akuntansi',
-      related_asset_number: 'IT-HPC-2026-0001',
-      sla_hours: 4,
-      sla_resolution_deadline: new Date(Date.now() + 1.5 * 3600 * 1000).toISOString(), // Approaching SLA breach!
-      created_at: new Date(Date.now() - 2.5 * 3600 * 1000).toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: 'TKT-002',
-      ticket_number: 'TKT-2026-0002',
-      ticket_code: 'TKT-2026-0002',
-      title: 'AC Ruang Server Lt. 2 Suhu Meningkat ke 26°C',
-      description: 'Sensor suhu datacenter mendeteksi peningkatan suhu. Butuh inspeksi maintenance chiller GA segera.',
-      category: 'GA',
-      priority: 'high',
-      status: 'open',
-      reporter_id: 'USR-01',
-      reporter_name: 'Budi Santoso',
-      reporter_department: 'Management Information System & TI',
-      assigned_agent_id: 'USR-01',
-      assigned_agent_name: 'Budi Santoso',
-      related_asset_id: 'AST-HSV-001',
-      related_asset_name: 'Dell PowerEdge R750 Enterprise Server',
-      related_asset_number: 'IT-HSV-2026-0001',
-      sla_hours: 8,
-      sla_resolution_deadline: new Date(Date.now() + 5 * 3600 * 1000).toISOString(),
-      created_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: 'TKT-003',
-      ticket_number: 'TKT-2026-0003',
-      ticket_code: 'TKT-2026-0003',
-      title: 'Meja Kerja Modular Direksi Lepas Kunci Laci Cabinet',
-      description: 'Kunci laci cabinet meja kerja modular 4-pax ruang direksi macet dan handle lepas. Diperlukan tukang perbaikan dari GA.',
-      category: 'GA',
-      priority: 'medium',
-      status: 'open',
-      reporter_id: 'USR-02',
-      reporter_name: 'Siti Rahmawati',
-      reporter_department: 'General Affairs & Rumah Tangga',
-      related_asset_id: 'AST-INVF-001',
-      related_asset_name: 'Meja Kerja Modular 4-Pax Direksi',
-      related_asset_number: 'GA-INV-F-2026-0001',
-      sla_hours: 24,
-      sla_resolution_deadline: new Date(Date.now() + 20 * 3600 * 1000).toISOString(),
-      created_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-      updated_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-    },
-  ];
+  // No ticketing seed data in GABAH V2. Legacy database records remain preserved by persistence.
 
   // Seed Notifications
   db.notifications = [
-    {
-      id: 'NOTIF-001',
-      recipient_role: 'IT',
-      recipient_division: 'IT',
-      title: 'SLA Mendekati Batas: TKT-2026-0001',
-      message: 'Tiket prioritas Urgent "Koneksi ERP Accurate Terputus" tersisa 1.5 jam sebelum SLA breach.',
-      severity: 'critical',
-      category: 'sla',
-      link_type: 'ticket',
-      link_id: 'TKT-001',
-      is_read: false,
-      created_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    },
     {
       id: 'NOTIF-002',
       recipient_role: 'GA',
@@ -1342,24 +1303,14 @@ export function seedInitialData() {
       created_at: new Date().toISOString(),
     },
     {
-      id: 'NOTIF-HUMAS-001',
-      recipient_role: 'Humas',
-      title: 'Permintaan Liputan & Dokumentasi Foto: Ruang Setra Wangi',
-      message: 'Permintaan peliputan foto resmi untuk agenda Rapat Pleno Direksi & Dewan Komisaris pada Ruang Setra Wangi oleh Dewi Anggraini (Sekretariat Direksi).',
-      severity: 'action_required',
+      id: 'NOTIF-IT-DIVISION-001',
+      recipient_division: 'IT',
+      title: 'Pemeriksaan Inventaris Perangkat IT',
+      message: 'Pengingat pemeriksaan berkala inventaris perangkat IT pada seluruh lokasi.',
+      severity: 'info',
       category: 'system',
       link_type: 'asset',
-      is_read: false,
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'NOTIF-HUMAS-002',
-      recipient_role: 'Humas',
-      title: 'Permintaan Foto Dokumentasi: Ruang Rapat Kantor Pasar',
-      message: 'Permintaan foto dokumentasi kegiatan koordinasi pasokan masuk truk beras PIBC oleh Hendra Wijaya (Divisi Komersial).',
-      severity: 'action_required',
-      category: 'system',
-      link_type: 'asset',
+      link_id: 'AST-SLIC-001',
       is_read: false,
       created_at: new Date().toISOString(),
     },
@@ -1460,341 +1411,10 @@ export function seedInitialData() {
 
   // Seed Knowledge Base (SOP & panduan operasional)
   db.knowledgeArticles = [
-    { id: 'kb-001', title: 'SOP Peminjaman Perangkat IT & Kendaraan Dinas Operasional', category: 'Policy', content: '## 1. Ketentuan Umum Peminjaman Aset\n1. Permohonan peminjaman diajukan minimal H-1 sebelum jadwal penggunaan melalui portal GABAH.\n2. Sistem GABAH secara otomatis memverifikasi ketersediaan jadwal untuk mencegah bentrok waktu.\n3. Persetujuan peminjaman dilakukan oleh Divisi Pemilik aset:\n   - Aset IT (Laptop, Proyektor IT): Disetujui Tim IT.\n   - Aset GA (Kendaraan, Ruang Meeting, AC): Disetujui Tim GA.\n4. Serah terima fisik wajib disertai pemeriksaan kondisi barang dan penerbitan dokumen BAST digital ber-QR Code.', tags: ['SOP', 'Peminjaman', 'BAST', 'Kebijakan'], view_count: 320, helpful_votes: 45, author: 'Admin GABAH', updated_at: '2026-01-10T10:00:00Z' },
-    { id: 'kb-002', title: 'Panduan Koneksi Wi-Fi Secure & VPN Food Station Cipinang', category: 'IT', content: '## Konfigurasi Jaringan Kantor Food Station\n- **SSID Kantor Pusat**: `FST-Corp-Secure` (WPA3 Enterprise)\n- **SSID Tamu / Eksternal**: `FST-Guest` (Voucher Helpdesk)\n- **VPN Remote Work**: Gunakan FortiClient VPN dengan alamat gateway `vpn.foodstation.co.id`.', tags: ['Jaringan', 'Wi-Fi', 'VPN', 'Panduan'], view_count: 512, helpful_votes: 88, author: 'Ahmad Faisal', updated_at: '2026-02-01T14:00:00Z' },
+    { id: 'kb-001', title: 'SOP Peminjaman Perangkat IT & Kendaraan Dinas Operasional', category: 'Policy', content: '## 1. Ketentuan Umum Peminjaman Aset\n1. Permohonan peminjaman diajukan minimal H-1 sebelum jadwal penggunaan melalui portal GABAH.\n2. Sistem GABAH secara otomatis memverifikasi ketersediaan jadwal untuk mencegah bentrok waktu.\n3. Persetujuan peminjaman dilakukan oleh Divisi Pemilik aset:\n   - Aset IT (Laptop, Proyektor IT): Disetujui Tim IT.\n   - Aset GA (perangkat dan fasilitas operasional GA): Disetujui Tim GA.\n4. Serah terima fisik wajib disertai pemeriksaan kondisi barang dan penerbitan dokumen BAST digital ber-QR Code.', tags: ['SOP', 'Peminjaman', 'BAST', 'Kebijakan'], view_count: 320, helpful_votes: 45, author: 'Admin GABAH', updated_at: '2026-01-10T10:00:00Z' },
+    { id: 'kb-002', title: 'Panduan Koneksi Wi-Fi Secure & VPN Food Station Cipinang', category: 'IT', content: '## Konfigurasi Jaringan Kantor Food Station\n- **SSID Kantor Pusat**: `FST-Corp-Secure` (WPA3 Enterprise)\n- **SSID Tamu / Eksternal**: `FST-Guest` (voucher akses tamu dari pengelola jaringan)\n- **VPN Remote Work**: Gunakan FortiClient VPN dengan alamat gateway `vpn.foodstation.co.id`.', tags: ['Jaringan', 'Wi-Fi', 'VPN', 'Panduan'], view_count: 512, helpful_votes: 88, author: 'Ahmad Faisal', updated_at: '2026-02-01T14:00:00Z' },
     { id: 'kb-003', title: 'Pedoman Penomoran Aset dan Aturan Owner yang Dikelola Superadmin', category: 'Policy', content: '## 1. Status Standar Penomoran\nStandar nomor aset korporat belum disahkan. GABAH menggunakan aturan penerbitan teknis yang dapat dikelola Superadmin melalui Administrasi > Aturan Penomoran. Contoh nomor dan prefix historis bukan standar resmi perusahaan.\n\n## 2. Aturan Penerbitan\n1. Nomor aset baru diterbitkan backend berdasarkan aturan aktif saat aset dibuat.\n2. Perubahan aturan hanya berlaku untuk nomor baru; nomor historis tidak ditulis ulang.\n3. Nomor ERP Accurate disimpan terpisah dari nomor aset GABAH.\n\n## 3. Owner dan Lokasi\n1. Owner aset dipilih dari master owner domain yang disahkan, bukan disimpulkan dari lokasi kantor, lokasi fisik, jabatan, atau custodian.\n2. IT mengelola aset owner IT lintas lokasi; GA mengelola aset owner GA sesuai scope yang diberikan.\n3. RPC dan PIBC adalah konteks lokasi/operasional, bukan role aplikasi atau owner aset otomatis.\n4. GA hanya dapat membaca Laptop/PC owner IT jika permission baca khusus diberikan; hak baca tidak memberikan hak mutasi.\n5. Kode owner historis dipertahankan untuk audit dan tidak boleh menjadi dasar klasifikasi aset baru tanpa persetujuan.', tags: ['Standar', 'Penomoran', 'Taksonomi', 'Kaidah', 'Inventaris'], view_count: 640, helpful_votes: 112, author: 'Tim Regulasi Aset Food Station', updated_at: '2026-09-15T08:00:00Z' },
     { id: 'kb-004', title: 'Tata Cara Penerbitan & Validasi Dokumen BAST (Berita Acara Serah Terima)', category: 'Policy', content: '## Alur Resmi Penerbitan BAST Digital\n1. Setiap perpindahan atau peminjaman aset wajib dibuatkan dokumen BAST.\n2. Tombol **"Cetak BAST"** tersedia langsung pada detail aset dan modul peminjaman.\n3. Dokumen BAST GABAH mencantumkan:\n   - Nomor aset yang tercatat pada sistem saat dokumen diterbitkan (mengikuti aturan penomoran aktif).\n   - Identitas Pihak Pertama (Pengelola Divisi) dan Pihak Kedua (Penerima Manfaat).\n   - Kondisi fisik saat diserahkan dan masa berlaku penggunaan.\n   - Kolom tanda tangan basah / digital untuk arsip audit BPK/Inspektorat DKI Jakarta.', tags: ['BAST', 'Dokumen', 'Audit', 'SOP'], view_count: 418, helpful_votes: 76, author: 'Admin GABAH', updated_at: '2026-09-15T09:30:00Z' },
-  ];
-
-  // Seed Corporate Meeting Rooms (7 Official Meeting Rooms as requested)
-  db.rooms = [
-    {
-      id: 'ROOM-01',
-      name: 'Setrawangi',
-      code: 'RR-SW',
-      building: 'HO',
-      floor: 'Lantai 2',
-      capacity: 50,
-      facilities: ['Sound', 'Zoom', 'Projector'],
-      status: 'available',
-      color: 'emerald',
-      description: 'Ruang rapat Setrawangi HO Lantai 2 kapasitas 50 orang dengan Sound, Zoom, dan Projector.',
-      pic_ga: 'Siti Rahmawati (GA)',
-      image_url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'ROOM-02',
-      name: 'Jasmine',
-      code: 'RR-JAS',
-      building: 'HO',
-      floor: 'Lantai 2',
-      capacity: 10,
-      facilities: ['Projector', 'Bisa pinjam TV'],
-      status: 'available',
-      color: 'teal',
-      description: 'Ruang rapat Jasmine HO Lantai 2 kapasitas 10 orang dengan Projector dan opsi pinjam TV.',
-      pic_ga: 'Budi Hartono (GA)',
-      image_url: 'https://images.unsplash.com/photo-1497215842964-222b430dc094?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'ROOM-03',
-      name: 'Setra Ramos',
-      code: 'RR-SR',
-      building: 'HO',
-      floor: 'Lantai 2',
-      capacity: 7,
-      facilities: ['Bisa pinjam TV', 'Projector'],
-      status: 'available',
-      color: 'blue',
-      description: 'Ruang rapat Setra Ramos HO Lantai 2 kapasitas 7 orang dilengkapi opsi pinjam TV dan Projector.',
-      pic_ga: 'Siti Rahmawati (GA)',
-      image_url: 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'ROOM-04',
-      name: 'Setra Pulen',
-      code: 'RR-SP',
-      building: 'HO',
-      floor: 'Lantai 2',
-      capacity: 7,
-      facilities: ['Bisa pinjam TV', 'Projector'],
-      status: 'available',
-      color: 'amber',
-      description: 'Ruang rapat Setra Pulen HO Lantai 2 kapasitas 7 orang dilengkapi opsi pinjam TV dan Projector.',
-      pic_ga: 'Budi Hartono (GA)',
-      image_url: 'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'ROOM-05',
-      name: 'Ruang Rapat Kantor Pasar',
-      code: 'RR-KP',
-      building: 'Kantor Pasar',
-      floor: 'Lantai 2',
-      capacity: 10,
-      facilities: ['Bisa pinjam TV', 'Projector'],
-      status: 'available',
-      color: 'rose',
-      description: 'Ruang Rapat Kantor Pasar Lantai 2 kapasitas 10 orang dilengkapi opsi pinjam TV dan Projector.',
-      pic_ga: 'Agus Setiawan (PIBC)',
-      image_url: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'ROOM-06',
-      name: 'Ruang Rapat RPC',
-      code: 'RR-RPC',
-      building: 'RPC',
-      floor: 'Lantai 2',
-      capacity: 15,
-      facilities: ['Bisa pinjam TV', 'Projector'],
-      status: 'available',
-      color: 'orange',
-      description: 'Ruang Rapat RPC Lantai 2 kapasitas 15 orang dilengkapi opsi pinjam TV dan Projector.',
-      pic_ga: 'Budi Hartono (GA)',
-      image_url: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?w=600&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'ROOM-07',
-      name: 'Aula Serbaguna Pangsub',
-      code: 'RR-PANGSUB',
-      building: 'Gerai Pangsub',
-      floor: 'Lantai 2',
-      capacity: 100,
-      facilities: ['Bisa pinjam TV', 'Projector', 'Sound', 'Alat Zoom'],
-      status: 'available',
-      color: 'indigo',
-      description: 'Aula Serbaguna Pangsub lokasi Gerai Pangsub Lantai 2 kapasitas 100 orang dilengkapi TV, Projector, Sound, dan alat Zoom.',
-      pic_ga: 'Siti Rahmawati (GA)',
-      image_url: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=600&auto=format&fit=crop&q=80',
-    },
-  ];
-
-  // Seed Dynamic Meeting Types (CRUD by Admin)
-  db.meetingTypes = [
-    {
-      id: 'MT-01',
-      name: 'Rapat Direksi & Dewan Komisaris',
-      code: 'direksi',
-      description: 'Rapat pimpinan puncak, evaluasi strategis korporat BUMD DKI Jakarta, RUPS, dan arahan Dewan Komisaris.',
-      priority_level: 'high',
-      color: 'purple',
-      is_system: true,
-    },
-    {
-      id: 'MT-02',
-      name: 'Rapat Koordinasi Antar-Divisi',
-      code: 'koordinasi',
-      description: 'Sinergi operasional antar unit kerja (IT, GA, Keuangan, Komersial, Pergudangan PIBC).',
-      priority_level: 'medium',
-      color: 'blue',
-      is_system: true,
-    },
-    {
-      id: 'MT-03',
-      name: 'Rapat Hybrid (Online & On-Site)',
-      code: 'hybrid',
-      description: 'Pertemuan tatap muka terintegrasi Zoom Room / Google Meet dengan peserta eksternal atau instansi DKI.',
-      priority_level: 'medium',
-      color: 'teal',
-      is_system: true,
-    },
-    {
-      id: 'MT-04',
-      name: 'Rapat Evaluasi Rekanan / Vendor Eksternal',
-      code: 'external',
-      description: 'Negosiasi kontrak vendor, presentasi supplier mesin pangan, dan klarifikasi audit pihak ketiga.',
-      priority_level: 'medium',
-      color: 'amber',
-      is_system: true,
-    },
-    {
-      id: 'MT-05',
-      name: 'Rapat Internal Tim / Divisi',
-      code: 'internal',
-      description: 'Weekly meeting unit kerja, briefing teknis staf, dan koordinasi rutin harian.',
-      priority_level: 'low',
-      color: 'slate',
-      is_system: true,
-    },
-    {
-      id: 'MT-06',
-      name: 'Sosialisasi, Pelatihan & Townhall',
-      code: 'sosialisasi',
-      description: 'Sosialisasi regulasi BUMD pangan, upskilling karyawan, dan townhall direksi.',
-      priority_level: 'high',
-      color: 'indigo',
-      is_system: true,
-    },
-  ];
-
-  // Seed Dynamic Meeting Facilities (CRUD by Admin/GA/IT)
-  db.meetingFacilities = [
-    { id: 'FAC-GA-01', name: 'Sound System & 4x Wireless Mic', category: 'GA', description: 'Mixer audio, speaker surround & 4 unit mic wireless UHF', is_active: true, is_system: true },
-    { id: 'FAC-GA-02', name: 'Laser Projector & Motorized Screen', category: 'GA', description: 'Proyektor laser 4500 Lumens & layar elektrik otomatis', is_active: true, is_system: true },
-    { id: 'FAC-GA-03', name: 'Whiteboard Kaca Magnetik & Spidol', category: 'GA', description: 'Papan tulis kaca tempered magnetik lengkap spidol & penghapus', is_active: true, is_system: true },
-    { id: 'FAC-GA-04', name: 'Podium & Flipchart Presentasi', category: 'GA', description: 'Podium kayu resmi Food Station & kertas flipchart plano', is_active: true, is_system: true },
-    { id: 'FAC-GA-05', name: 'Tata Meja U-Shape / Boardroom VIP', category: 'GA', description: 'Konfigurasi meja U-shape atau oval eksekutif oleh tim GA', is_active: true, is_system: true },
-    { id: 'FAC-GA-06', name: 'Air Conditioner Standby H-30 Menit', category: 'GA', description: 'Pendingin ruangan dinyalakan 30 menit sebelum rapat dimulai', is_active: true, is_system: true },
-    { id: 'FAC-IT-01', name: 'Alat Zoom Room (Kamera PTZ 360 & Speakerphone)', category: 'IT', description: 'Perangkat konferensi video Zoom Room PTZ auto-framing & speakerphone', is_active: true, is_system: true },
-    { id: 'FAC-IT-02', name: 'Smart TV 85" 4K HDR Display', category: 'IT', description: 'Layar monitor besar Ultra HD 4K HDMI/Wireless Cast', is_active: true, is_system: true },
-    { id: 'FAC-IT-03', name: 'Kabel HDMI & Multi-Converter Type-C', category: 'IT', description: 'Kabel display 4K & adaptor MacBook/USB-C lengkap', is_active: true, is_system: true },
-    { id: 'FAC-IT-04', name: 'Laser Pointer & Presenter Clicker', category: 'IT', description: 'Remote presenter wireless penggeser slide PPT', is_active: true, is_system: true },
-    { id: 'FAC-IT-05', name: 'Koneksi LAN Dedicated High-Speed', category: 'IT', description: 'Port LAN RJ45 gigabit dedicated untuk streaming rapat lancar', is_active: true, is_system: true },
-    { id: 'FAC-IT-06', name: 'Technical Support IT Standby On-Site', category: 'IT', description: 'Teknisi IT standby di ruangan mengawasi jalannya koneksi & perangkat', is_active: true, is_system: true },
-  ];
-
-  // Seed Authoritative Room Reservations
-  const todayStr = new Date().toISOString().split('T')[0];
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-
-  db.roomReservations = [
-    {
-      id: 'rsv-001',
-      reservation_number: 'RSV-2026-0001',
-      room_id: 'ROOM-01',
-      room_name: 'Setrawangi',
-      room_code: 'RR-SW',
-      room_location: 'HO - Lantai 2',
-      title: 'Rapat Koordinasi Distribusi Beras SPHP & Stabilisasi Harga Pangan',
-      description: 'Evaluasi mingguan alokasi beras medium SPHP ke pasar tradisional dan retail modern DKI Jakarta bersama Direksi.',
-      organizer_id: 'USR-SEKDIR',
-      organizer_name: 'Dewi Anggraini, S.Sos',
-      organizer_department: 'Sekretariat Direksi & Dewan Komisaris',
-      organizer_phone: '081288997766',
-      organizer_role: 'Sekretaris Direksi',
-      attendees_count: 22,
-      attendees_list: '1. Direktur Utama (Bpk. Pamrihadi Wiraryo)\n2. Direktur Operasional & Bisnis\n3. Kadiv MIS & TI (Budi Santoso)\n4. Kadiv Pengadaan & Perdagangan\n5. Tim Satgas Pangan DKI Jakarta',
-      meeting_type: 'direksi',
-      priority: 'high',
-      date: todayStr,
-      start_time: '09:00',
-      end_time: '11:30',
-      start_datetime: `${todayStr}T09:00:00+07:00`,
-      end_datetime: `${todayStr}T11:30:00+07:00`,
-      facilities_requested: ['Sound', 'Zoom', 'Projector'],
-      consumption_requested: true,
-      consumption_type: 'snack_box',
-      consumption_pax: 25,
-      consumption_serving_time: '09:15 WIB',
-      consumption_notes: 'Snack box 25 pax & Kopi/Teh hangat dari pantry GA.',
-      documentation_requested: true,
-      documentation_type: 'lengkap',
-      documentation_notes: 'Liputan dokumentasi foto resmi & rilis portal internal Food Station.',
-      status: 'approved',
-      approver_id: 'USR-02',
-      approver_name: 'Siti Rahmawati (GA)',
-      approved_at: `${todayStr}T07:30:00Z`,
-      notes: 'Disetujui. Fasilitas Sound, Zoom, dan Projector siap digunakan.',
-      created_at: `${todayStr}T07:00:00Z`,
-      updated_at: `${todayStr}T07:30:00Z`,
-    },
-    {
-      id: 'rsv-002',
-      reservation_number: 'RSV-2026-0002',
-      room_id: 'ROOM-02',
-      room_name: 'Jasmine',
-      room_code: 'RR-JAS',
-      room_location: 'HO - Lantai 2',
-      title: 'Review Kesiapan Audit Sistem IT & Migrasi Database Cloud',
-      description: 'Pembahasan arsitektur high-availability PostgreSQL dan hardening PBKDF2 modul enterprise GABAH bersama tim IT & Auditor.',
-      organizer_id: 'USR-01',
-      organizer_name: 'Budi Santoso',
-      organizer_department: 'Management Information System & TI',
-      organizer_phone: '081234567890',
-      organizer_role: 'Admin GABAH',
-      attendees_count: 8,
-      attendees_list: '1. Budi Santoso (Kadiv IT)\n2. Dani Setiawan (IT Support)\n3. Tim Auditor Eksternal (3 orang)\n4. Tim Database Engineer',
-      meeting_type: 'hybrid',
-      priority: 'medium',
-      date: todayStr,
-      start_time: '13:30',
-      end_time: '15:30',
-      start_datetime: `${todayStr}T13:30:00+07:00`,
-      end_datetime: `${todayStr}T15:30:00+07:00`,
-      facilities_requested: ['Projector', 'Bisa pinjam TV'],
-      consumption_requested: true,
-      consumption_type: 'snack_box',
-      consumption_pax: 10,
-      consumption_serving_time: '14:00 WIB',
-      consumption_notes: 'Snack sore & Air mineral 10 botol.',
-      documentation_requested: false,
-      status: 'approved',
-      approver_id: 'USR-02',
-      approver_name: 'Siti Rahmawati (GA)',
-      approved_at: `${todayStr}T08:00:00Z`,
-      notes: 'Rapat hybrid bersama auditor eksternal.',
-      created_at: `${todayStr}T07:45:00Z`,
-      updated_at: `${todayStr}T08:00:00Z`,
-    },
-    {
-      id: 'rsv-003',
-      reservation_number: 'RSV-2026-0003',
-      room_id: 'ROOM-05',
-      room_name: 'Ruang Rapat Kantor Pasar',
-      room_code: 'RR-KP',
-      room_location: 'Kantor Pasar - Lantai 2',
-      title: 'Koordinasi Pasokan Masuk Truk Beras Antar-Provinsi Jawa Barat & Jawa Timur',
-      description: 'Rapat teknis dengan perwakilan paguyuban pedagang beras PIBC terkait optimalisasi antrean timbangan 60 ton.',
-      organizer_id: 'USR-04',
-      organizer_name: 'Hendra Wijaya',
-      organizer_department: 'Divisi Perdagangan & Komersial',
-      organizer_phone: '081299887766',
-      organizer_role: 'Karyawan',
-      attendees_count: 10,
-      attendees_list: '1. Hendra Wijaya (Komersial)\n2. Agus Setiawan (PIBC)\n3. Pengurus Paguyuban Pedagang Beras (4 orang)\n4. Petugas Timbangan PIBC',
-      meeting_type: 'external',
-      priority: 'medium',
-      date: tomorrow,
-      start_time: '10:00',
-      end_time: '12:00',
-      start_datetime: `${tomorrow}T10:00:00+07:00`,
-      end_datetime: `${tomorrow}T12:00:00+07:00`,
-      facilities_requested: ['Bisa pinjam TV', 'Projector'],
-      consumption_requested: true,
-      consumption_type: 'snack_box',
-      consumption_pax: 10,
-      consumption_serving_time: '10:15 WIB',
-      consumption_notes: 'Snack box tradisional & Kopi 10 pax.',
-      documentation_requested: true,
-      documentation_type: 'foto',
-      documentation_notes: 'Foto kegiatan bersama perwakilan paguyuban pedagang PIBC.',
-      status: 'approved',
-      approver_id: 'USR-02',
-      approver_name: 'Siti Rahmawati (GA)',
-      approved_at: `${todayStr}T08:30:00Z`,
-      created_at: `${todayStr}T08:15:00Z`,
-      updated_at: `${todayStr}T08:30:00Z`,
-    },
-    {
-      id: 'rsv-004',
-      reservation_number: 'RSV-2026-0004',
-      room_id: 'ROOM-04',
-      room_name: 'Setra Pulen',
-      room_code: 'RR-SP',
-      room_location: 'HO - Lantai 2',
-      title: 'Klarifikasi Evaluasi Vendor Servis Truk & Armada Operasional',
-      description: 'Negosiasi penyesuaian tarif kontrak servis berkala armada logistik dengan Auto2000.',
-      organizer_id: 'USR-02',
-      organizer_name: 'Siti Rahmawati',
-      organizer_department: 'General Affairs & Rumah Tangga',
-      organizer_phone: '081398765432',
-      organizer_role: 'GA',
-      attendees_count: 6,
-      attendees_list: '1. Siti Rahmawati (GA)\n2. Budi Hartono (GA Fleet)\n3. Hendra Gunawan (Auto2000)\n4. Service Advisor Auto2000',
-      meeting_type: 'external',
-      priority: 'low',
-      date: tomorrow,
-      start_time: '14:00',
-      end_time: '15:30',
-      start_datetime: `${tomorrow}T14:00:00+07:00`,
-      end_datetime: `${tomorrow}T15:30:00+07:00`,
-      facilities_requested: ['Bisa pinjam TV', 'Projector'],
-      consumption_requested: false,
-      documentation_requested: false,
-      status: 'pending_approval',
-      notes: 'Menunggu review dari tim GA untuk ketersediaan ruang.',
-      created_at: `${todayStr}T09:00:00Z`,
-      updated_at: `${todayStr}T09:00:00Z`,
-    },
   ];
 
   // Seed Sample Contracts (UAT data — ≥3 records as requested; relative dates so
@@ -1844,7 +1464,7 @@ export function seedInitialData() {
       owner_division: 'SC',
       owner_division_label: 'RPC (legacy owner reference)',
       pic_user_id: 'USR-SC',
-      pic_name: 'Agus Pratama',
+      pic_name: 'Karyawan UAT',
       start_date: isoInDays(-200),
       end_date: isoInDays(28),
       notice_period_days: 30,
@@ -1964,6 +1584,8 @@ export function seedInitialData() {
       updated_at: contractCreated,
     },
   ];
+
+  reconcileSeedReferencesWithCurrentUsers();
 
   // Synchronize Numbering Engine with existing assets
   AssetNumberingEngine.syncFromExistingAssets(db.assets);

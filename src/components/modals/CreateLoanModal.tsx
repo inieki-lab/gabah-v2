@@ -74,7 +74,7 @@ export const CreateLoanModal: React.FC<CreateLoanModalProps> = ({
     || (!hasPermissionMetadata && currentUser.role === 'Admin GABAH');
   const canCreateLoan = !isReadOnly && (isSuperAdmin || (hasPermissionMetadata
     ? currentUser.permission_keys!.includes('*') || currentUser.permission_keys!.includes('loans.create')
-    : ['Admin GABAH', 'IT', 'GA', 'Karyawan', 'Humas', 'Sekretaris Direksi'].includes(currentUser.role)));
+    : false));
 
   // Selected asset IDs (supports multiple selections, e.g. 1 Laptop IT + 1 Mobil GA)
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>(() => {

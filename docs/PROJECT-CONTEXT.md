@@ -16,13 +16,14 @@ This document records decisions and constraints explicitly supplied by the proje
 ## 2. Organization, role, and location
 
 - Supply Chain is referred to as **RPC** in current organizational terminology. Do not reintroduce “Supply Chain/SC” as an application role merely because legacy records or account aliases use it.
-- **RPC/SC and PIBC are locations/operational contexts, not application roles and not automatic divisions or asset-owner domains.**
+- **RPC/SC and PIBC are office/operational locations, not application roles, divisions, organizational units, or automatic asset-owner domains.** Legacy SC/PIBC division rows and location-placeholder unit IDs remain only as inactive historical references; the active office-location master carries the real locations.
 - Active office/operational locations recorded for the current model: HO, PIBC, RPC/SC, Pangsub, and Kantor Perawatan. Subang is closed/inactive; preserve historical references.
 - A person at any location may hold a job level such as Kadiv, Kadep, Kasi, or Staf. Location does not determine job level or permission.
 - Keep these dimensions separate: employee identity, application role/capability, permission, data scope, job level, organizational unit, office location, asset owner domain, physical asset location, and custodian/PIC.
-- Profil utama aplikasi hanya `Admin GABAH` (administrator sistem) dan `Karyawan` (seluruh pegawai). IT, GA, Auditor, Sekretariat Direksi, Humas, ME Admin, dan fungsi kerja lain adalah role/capability tambahan yang dibuat serta ditetapkan melalui Dynamic RBAC; tidak boleh dijadikan union role primer yang di-hardcode.
-- RPC/SC dan PIBC tidak boleh muncul sebagai role aplikasi. Akun lama dinormalisasi menjadi profil Karyawan, dengan role fungsi yang sah tetap dipertahankan sebagai assignment terpisah; assignment Supply Chain/PIBC dinonaktifkan karena keduanya hanya lokasi/unit.
-- Role dan capability harus fleksibel dan dapat dikelola. Jangan hard-code katalog role fungsi atau menganggap jabatan/lokasi memberi permission.
+- Profil utama akun hanya `Admin GABAH` dan `Karyawan`. Tidak ada katalog role operasional tetap atau role bawaan berdasarkan nama fungsi. Role operasional, permission, dan data scope dibuat serta dikelola secara dinamis oleh administrator.
+- Humas dan Sekretariat Direksi (Sekdir) adalah identitas pegawai biasa, bukan role, template role, atau jalur otorisasi khusus. Jika ada kebutuhan fungsi khusus (misalnya dokumentasi foto), berikan permission/capability spesifik kepada user atau role dinamis yang ditunjuk. Jangan membuat akses berdasarkan nama Humas/Sekdir, jabatan, atau unit.
+- RPC/SC dan PIBC tidak boleh muncul sebagai role aplikasi, divisi aktif, atau unit organisasi placeholder. Akun lama tetap dipertahankan sebagai profil Karyawan; assignment fungsi yang sah tetap terpisah melalui Dynamic RBAC. Nilai divisi/unit lama dipertahankan sebagai referensi historis nonaktif sampai ada pemetaan HR yang disetujui.
+- Role operasional, permission, dan scope harus fleksibel dan dapat dikelola. Jangan hard-code katalog role fungsi atau menganggap nama fungsi, jabatan, unit, maupun lokasi memberi permission.
 
 ## 3. Asset ownership and access
 
@@ -34,17 +35,17 @@ This document records decisions and constraints explicitly supplied by the proje
 
 ## 4. Service routing and special capabilities
 
-- IT tickets should route directly to the designated IT Support person for the current workflow; do not add an IT Admin intermediary without an owner-approved decision.
-- PIBC maintenance includes ME (Mechanical/Electrical/Perawatan). An Admin ME routing/triage identity may be used for maintenance-ticket routing; it is not a general application role unless explicitly approved.
-- Sekretariat Direksi and Humas are ordinary employee identities with additional, narrowly scoped capabilities. For example, a meeting-room request for photography/documentation should notify the relevant Humas staff.
+- PIBC has ME (Mechanical/Electrical/Perawatan) operational maintenance capability. This is a maintenance function, not a ticket queue or application role.
+- Humas and Sekretariat Direksi are ordinary employee identities, not application roles. Any special workflow (for example, photography/documentation) must target explicit user/role permission assignments and must not infer access from Humas/Sekdir labels.
 - GA asset administration must be separated from GA supervisory/reporting responsibilities. Kasi GA is not automatically an asset data-entry/operator identity.
-- GA may have separate operational functions such as asset staff and an Admin GA marker for cakes/contracts; assignment must reflect approved duties, not inferred job title alone.
+- GA staff may receive separate permissions for asset operations, cakes, contracts, supervision, or reporting. Do not create or infer an `Admin GA` role marker; grant each required capability explicitly through Dynamic RBAC.
 
 ## 5. Module lifecycle
 
 - Module availability and permissions should be configurable by role/user and operational need. A module may be enabled for some users and inactive for others.
-- IT ticketing is a core, generally available service. GA and ME workflows may be enabled where the relevant team/location needs them.
-- Future room booking, vehicle loans, and integrations with existing web applications should coexist without forcing a destructive replacement of existing workflows.
+- GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, or ticket workflows. Do not implement them as part of this product.
+- Maintenance is an asset maintenance register/workflow, not a ticketing system.
+- Meeting-room booking is outside GABAH V2. Keep the existing meeting-room application separate; do not add meeting-room menus, modules, APIs, permissions, notifications, dashboard metrics, or reservation workflows to GABAH. Vehicle booking requires separate future approval.
 
 ## 6. Future roadmap (not current implementation commitments)
 

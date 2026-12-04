@@ -1,14 +1,21 @@
 # GABAH-V2 — Product Foundation
 
-**Status:** Foundation specification / pre-implementation  
+**Status:** Active V2 product specification; repository established, implementation verification in progress  
 **Date:** 30 November 2026  
-**Source baseline:** inieki-lab/gabah-gas, branch main  
-**Successor repository target:** inieki-lab/gabah-v2 (not yet created)
+**Source baseline:** inieki-lab/gabah-gas (legacy reference)  
+**Successor repository:** inieki-lab/gabah-v2. Current core integration is tracked by PR #3 (`fix/core-foundation-no-ticketing`), with the V2 documentation-authority cleanup from PR #40 incorporated into that branch. PR #3 is still open and has a base-history reconciliation blocker; it is not a production release. Verify CI against the exact current head before claiming the integration is green.
 
 ## Purpose
 GABAH-V2 is the successor product for asset governance and business administration at PT Food Station Tjipinang Jaya (Perseroda). It is based on the existing GABAH-GAS source, but its product scope, documentation, menus, permissions, data model and deployment boundaries must be deliberately cleaned up.
 
-This directory is the V2 product source of truth while the successor repository is being prepared. It does not claim that the V2 codebase or repository has already been created.
+This directory is the V2 product source of truth inside the established successor repository. Product decisions are authoritative here; implementation claims must still be backed by source inspection, CI and UAT evidence.
+
+## Runtime implementation truth
+
+- The active production build entrypoint is the restored root `server.ts`, bundled by `scripts/build-server.cjs` to `dist/server.cjs`.
+- The newer modular scaffold under `server/server.ts`, `server/app/routes.ts`, `server/auth/` and `server/authorization/` is not yet wired into the production runtime. Its login route currently returns HTTP 501.
+- Do not switch Docker/runtime to the modular scaffold until authentication, session lifecycle, cookie handling, RBAC policy, route registration, frontend API contracts and integration tests are complete.
+- The immediate stabilization path preserves approved GABAH V2 workflows and legacy data. IT Helpdesk/ticketing is explicitly outside V2 scope; historical records are retained only for compatibility/retention review. Modularization is incremental and must not silently change approved business workflows.
 
 ## Product boundary
 GABAH-V2 is intended to own:
@@ -21,13 +28,12 @@ GABAH-V2 is intended to own:
 - Asset, financial and operational reports subject to data scope.
 - Dynamic administration: users, roles, permissions, menus, modules, locations, organizational references, numbering rules, notifications, audit and system health.
 
-Out of scope for V2 unless formally re-approved:
-- Helpdesk ticket intake/queue/SLA workflow.
-- Meeting-room booking and meeting documentation workflow.
-- Vehicle booking workflow.
-- Rebuilding external applications inside GABAH or pretending that integrations exist before they are verified.
+Optional modules governed by the Dynamic Module Lifecycle:
+- Meeting-room reservation and meeting documentation may be enabled as an optional module. The existing meeting-room application remains separate and may coexist; do not claim or create an integration until its owner, API, security and system-of-record boundary are approved.
+- Vehicle borrowing/booking may be introduced as a separately approved optional module, with its own permission, approval and asset-availability rules.
+- Optional modules must be independently activatable/deactivatable and must not create duplicate records in an external system without an approved integration.
 
-All employees remain eligible GABAH users. Ordinary employees are not removed merely because ticketing or meeting workflows move elsewhere.
+GABAH V2 does not include IT Helpdesk, ticketing, ticket queues, or ticket workflows. Maintenance is an asset lifecycle capability and remains separate from unrelated service systems. All employees remain eligible GABAH users.
 
 ## Non-negotiable product principles
 1. Preserve and improve the existing product; do not rewrite from zero without evidence that a subsystem must be replaced.
@@ -53,7 +59,7 @@ Do not migrate the application to Rust as part of the V2 foundation. Rust would 
 ## Repository and environment boundary
 The intended successor repository is inieki-lab/gabah-v2. The legacy repository must remain intact as a reference until V2 has passed acceptance. V2 must use a separate database, secrets, volumes, deployment project name and environment configuration. Never point V2 at the legacy production database during development.
 
-Repository creation is pending because the connected GitHub operations currently available in this session do not expose a repository-create or fork action. These documents are being prepared on a dedicated branch in the source repository and must be copied into the successor repository when it is created.
+The successor repository has been created. GitHub is the source of truth; development changes must be committed on task branches and synchronized to `/home/ekky/projapps/gabah-v2`. The legacy repository remains intact as a reference. Do not merge to `main` or treat a branch as production-ready without CI and persona UAT evidence.
 
 ## Delivery gates
 - G0: product scope and repository boundary approved.

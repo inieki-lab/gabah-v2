@@ -1,4 +1,4 @@
-import { Asset, Loan, Ticket, TicketComment, UserProfile, AssetMovement, AttentionItem, AuditLog, OwnerDivision, MeetingRoom, RoomReservation, MeetingTypeItem, MeetingFacilityItem, Contract, MaintenanceSchedule, Vendor, KnowledgeArticle } from '../types';
+import { Asset, Loan, UserProfile, AssetMovement, AttentionItem, AuditLog, OwnerDivision, Contract, MaintenanceSchedule, Vendor, KnowledgeArticle } from '../types';
 
 export interface AssetNumberingRule {
   id: string;
@@ -212,19 +212,6 @@ class GabahApiClient {
     return this.request<any>('/api/auth/me');
   }
 
-  async switchRole(target: string | { userId?: string; role?: string }): Promise<any> {
-    const payload = typeof target === 'string' ? { userId: target } : target;
-    const data = await this.request<any>('/api/auth/switch-role', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-
-    const user = data?.user || data?.data?.user;
-    if (user?.id) {
-      this.setActor(user.id);
-    }
-    return data;
-  }
 
   // Taxonomy
   async getCategories(): Promise<any[]> {
@@ -516,289 +503,66 @@ class GabahApiClient {
     });
   }
 
-  // Tickets
-  async getTickets(): Promise<Ticket[]> {
-    return this.request<Ticket[]>('/api/tickets');
-  }
-
-  async createTicket(payload: {
-    title: string;
-    description: string;
-    category: string;
-    priority: string;
-    related_asset_id?: string;
-    contract_id?: string;
-  }): Promise<Ticket> {
-    return this.request<Ticket>('/api/tickets', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async getTicketAssignees(ticketId: string): Promise<Array<{ id: string; name: string; department: string }>> {
-    return this.request<Array<{ id: string; name: string; department: string }>>(`/api/tickets/${encodeURIComponent(ticketId)}/assignees`);
-  }
-
-  async updateTicketAssignment(ticketId: string, assignedAgentId: string | null): Promise<Ticket> {
-    return this.request<Ticket>(`/api/tickets/${encodeURIComponent(ticketId)}/assignment`, {
-      method: 'PATCH',
-      body: JSON.stringify({ assigned_agent_id: assignedAgentId }),
-    });
-  }
-
-  async getTicketComments(ticketId: string): Promise<TicketComment[]> {
-    return this.request<TicketComment[]>(`/api/tickets/${encodeURIComponent(ticketId)}/comments`);
-  }
-
-  async addTicketComment(ticketId: string, body: string): Promise<TicketComment> {
-    return this.request<TicketComment>(`/api/tickets/${encodeURIComponent(ticketId)}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({ body }),
-    });
-  }
-
-  async updateTicketStatus(id: string, status: string, resolutionNotes?: string): Promise<Ticket> {
-    return this.request<Ticket>(`/api/tickets/${id}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, resolutionNotes }),
-    });
-  }
-
-  // Notifications
-  async getNotifications(): Promise<any[]> {
-    return this.request<any[]>('/api/notifications');
-  }
-
-  async markNotificationRead(id: string): Promise<any> {
-    return this.request<any>(`/api/notifications/${id}/read`, {
-      method: 'PATCH',
-    });
-  }
-
-  async markAllNotificationsRead(): Promise<any> {
-    return this.request<any>('/api/notifications/read-all', {
-      method: 'POST',
-    });
-  }
-
-  // Dashboard & Attention Center
-  async getDashboardStats(): Promise<any> {
-    return this.request<any>('/api/dashboard/stats');
-  }
-
-  async getAttentionItems(): Promise<AttentionItem[]> {
-    return this.request<AttentionItem[]>('/api/dashboard/attention');
-  }
-
-  // Accurate Reconciliation
-  async getReconciliation(): Promise<{ stats: any; items: any[] }> {
-    return this.request<{ stats: any; items: any[] }>('/api/reconciliation');
-  }
-
-  async linkCorporateAssetNumber(assetId: string, corporateAssetNumber: string): Promise<Asset> {
-    return this.request<Asset>('/api/reconciliation/link', {
-      method: 'POST',
-      body: JSON.stringify({ assetId, corporateAssetNumber }),
-    });
-  }
-
-  // Audit Logs
-  async getAuditLogs(): Promise<AuditLog[]> {
-    return this.request<AuditLog[]>('/api/audit-logs');
-  }
-
-  /** Live asset numbering sequence snapshot (P2#10). */
-  async getNumberingSequences(): Promise<Array<{ key: string; division: string; code: string; year: number; current: number }>> {
-    return this.request<Array<{ key: string; division: string; code: string; year: number; current: number }>>('/api/numbering/sequences');
-  }
-
-  /** Server-persisted numbering rule catalog (Superadmin only). */
+  // Asset numbering administration
   async getNumberingRules(): Promise<AssetNumberingRule[]> {
     return this.request<AssetNumberingRule[]>('/api/numbering/rules');
   }
 
-  async createNumberingRule(payload: Pick<AssetNumberingRule, 'owner_division' | 'asset_code' | 'separator' | 'sequence_digits' | 'notes'>): Promise<AssetNumberingRule> {
+  async getNumberingSequences(): Promise<Array<{ key: string; division: string; code: string; year: number; current: number }>> {
+    return this.request<Array<{ key: string; division: string; code: string; year: number; current: number }>>('/api/numbering/sequences');
+  }
+
+  async createNumberingRule(payload: {
+    owner_division: string;
+    asset_code: string;
+    separator: string;
+    sequence_digits: number;
+    notes?: string;
+  }): Promise<AssetNumberingRule> {
     return this.request<AssetNumberingRule>('/api/numbering/rules', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async updateNumberingRule(id: string, payload: Partial<Pick<AssetNumberingRule, 'separator' | 'sequence_digits' | 'is_active' | 'notes'>>): Promise<AssetNumberingRule> {
+  async updateNumberingRule(id: string, updates: {
+    separator?: string;
+    sequence_digits?: number;
+    is_active?: boolean;
+    notes?: string;
+  }): Promise<AssetNumberingRule> {
     return this.request<AssetNumberingRule>(`/api/numbering/rules/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(updates),
     });
   }
 
-  async deleteNumberingRule(id: string, payload: { confirmation_code: string; reason: string }): Promise<{ id: string; deleted: boolean }> {
-    return this.request<{ id: string; deleted: boolean }>(`/api/numbering/rules/${encodeURIComponent(id)}`, {
+  async deleteNumberingRule(id: string, confirmation: {
+    confirmation_code: string;
+    reason: string;
+  }): Promise<{ success: boolean }> {
+    return this.request<{ success: boolean }>(`/api/numbering/rules/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(confirmation),
     });
   }
 
-  /** CR-05 reminder subsystem overview for the admin Notification Center (P2#11). */
   async getReminderOverview(): Promise<any> {
     return this.request<any>('/api/contracts/reminders/overview');
   }
 
-  // Meeting Rooms & Reservations
-  async getMeetingRooms(): Promise<MeetingRoom[]> {
-    return this.request<MeetingRoom[]>('/api/meeting-rooms');
-  }
-
-  async getRoomReservations(query?: { room_id?: string; date?: string; status?: string; organizer_id?: string }): Promise<RoomReservation[]> {
-    const params = new URLSearchParams();
-    if (query?.room_id) params.append('room_id', query.room_id);
-    if (query?.date) params.append('date', query.date);
-    if (query?.status) params.append('status', query.status);
-    if (query?.organizer_id) params.append('organizer_id', query.organizer_id);
-    const qs = params.toString();
-    const url = qs ? `/api/room-reservations?${qs}` : '/api/room-reservations';
-    return this.request<RoomReservation[]>(url);
-  }
-
-  async createRoomReservation(payload: {
-    room_id: string;
-    title: string;
-    description?: string;
-    attendees_count: number;
-    attendees_list?: string;
-    meeting_type?: string;
-    priority?: 'high' | 'medium' | 'low';
-    date: string;
-    start_time: string;
-    end_time: string;
-    facilities_requested?: string[];
-    consumption_requested?: boolean;
-    consumption_type?: string;
-    consumption_pax?: number;
-    consumption_serving_time?: string;
-    consumption_notes?: string;
-    documentation_requested?: boolean;
-    documentation_type?: string;
-    documentation_notes?: string;
-    notes?: string;
-    override_conflict?: boolean;
-    interruption_reason?: string;
-  }): Promise<RoomReservation> {
-    return this.request<RoomReservation>('/api/room-reservations', {
+  async viewKnowledgeArticle(id: string): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>(`/api/knowledge/${encodeURIComponent(id)}/view`, {
       method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async approveRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${id}/approve`, {
-      method: 'POST',
-    });
-  }
-
-  async rejectRoomReservation(id: string, reason: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${id}/reject`, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    });
-  }
-
-  async checkinRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${id}/checkin`, {
-      method: 'POST',
-    });
-  }
-
-  async checkoutRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${id}/checkout`, {
-      method: 'POST',
-    });
-  }
-
-  async cancelRoomReservation(id: string): Promise<RoomReservation> {
-    return this.request<RoomReservation>(`/api/room-reservations/${id}/cancel`, {
-      method: 'POST',
-    });
-  }
-
-  async updateMeetingRoom(id: string, updates: Partial<MeetingRoom>): Promise<MeetingRoom> {
-    return this.request<MeetingRoom>(`/api/meeting-rooms/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  // =========================
-  // Preventive Maintenance (server-authoritative schedules)
-  // =========================
-  async getMaintenances(): Promise<MaintenanceSchedule[]> {
-    return this.request<MaintenanceSchedule[]>('/api/maintenances');
-  }
-
-  async createMaintenance(payload: Partial<MaintenanceSchedule> & { asset_id: string }): Promise<MaintenanceSchedule> {
-    return this.request<MaintenanceSchedule>('/api/maintenances', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async updateMaintenance(id: string, updates: Partial<MaintenanceSchedule>): Promise<MaintenanceSchedule> {
-    return this.request<MaintenanceSchedule>(`/api/maintenances/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  // =========================
-  // Vendor Directory (server-authoritative)
-  // =========================
-  async getVendors(): Promise<Vendor[]> {
-    return this.request<Vendor[]>('/api/vendors');
-  }
-
-  async createVendor(payload: Partial<Vendor> & { name: string }): Promise<Vendor> {
-    return this.request<Vendor>('/api/vendors', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async updateVendor(id: string, updates: Partial<Vendor>): Promise<Vendor> {
-    return this.request<Vendor>(`/api/vendors/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  // =========================
-  // Knowledge Base (SOP & panduan)
-  // =========================
-  async getKnowledgeArticles(): Promise<KnowledgeArticle[]> {
-    return this.request<KnowledgeArticle[]>('/api/knowledge');
-  }
-
-  async createKnowledgeArticle(payload: Partial<KnowledgeArticle> & { title: string; content: string }): Promise<KnowledgeArticle> {
-    return this.request<KnowledgeArticle>('/api/knowledge', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async updateKnowledgeArticle(id: string, updates: Partial<KnowledgeArticle>): Promise<KnowledgeArticle> {
-    return this.request<KnowledgeArticle>(`/api/knowledge/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
     });
   }
 
   async voteKnowledgeArticle(id: string): Promise<KnowledgeArticle> {
-    return this.request<KnowledgeArticle>(`/api/knowledge/${id}/vote`, { method: 'POST' });
+    return this.request<KnowledgeArticle>(`/api/knowledge/${encodeURIComponent(id)}/vote`, {
+      method: 'POST',
+    });
   }
 
-  async viewKnowledgeArticle(id: string): Promise<KnowledgeArticle> {
-    return this.request<KnowledgeArticle>(`/api/knowledge/${id}/view`, { method: 'POST' });
-  }
-
-  // =========================
   // Contract Management (separate domain — NOT helpdesk)
   // =========================
   async getContracts(): Promise<Contract[]> {
@@ -900,54 +664,68 @@ class GabahApiClient {
     return this.request<any[]>(`/api/contracts/${id}/notification-logs`);
   }
 
-  // Meeting Types CRUD API
-  async getMeetingTypes(): Promise<MeetingTypeItem[]> {
-    return this.request<MeetingTypeItem[]>('/api/meeting-types');
+  // Maintenance, vendors, knowledge base and audit
+  async getMaintenances(): Promise<MaintenanceSchedule[]> {
+    return this.request<MaintenanceSchedule[]>('/api/maintenances');
   }
 
-  async createMeetingType(payload: Partial<MeetingTypeItem>): Promise<MeetingTypeItem> {
-    return this.request<MeetingTypeItem>('/api/meeting-types', {
+  async createMaintenance(payload: Partial<MaintenanceSchedule>): Promise<MaintenanceSchedule> {
+    return this.request<MaintenanceSchedule>('/api/maintenances', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async updateMeetingType(id: string, payload: Partial<MeetingTypeItem>): Promise<MeetingTypeItem> {
-    return this.request<MeetingTypeItem>(`/api/meeting-types/${id}`, {
+  async updateMaintenance(id: string, updates: Partial<MaintenanceSchedule>): Promise<MaintenanceSchedule> {
+    return this.request<MaintenanceSchedule>(`/api/maintenances/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(updates),
     });
   }
 
-  async deleteMeetingType(id: string): Promise<{ success: boolean }> {
-    return this.request<{ success: boolean }>(`/api/meeting-types/${id}`, {
-      method: 'DELETE',
-    });
+  async getVendors(): Promise<Vendor[]> {
+    return this.request<Vendor[]>('/api/vendors');
   }
 
-  // Meeting Facilities CRUD API
-  async getMeetingFacilities(): Promise<MeetingFacilityItem[]> {
-    return this.request<MeetingFacilityItem[]>('/api/meeting-facilities');
-  }
-
-  async createMeetingFacility(payload: Partial<MeetingFacilityItem>): Promise<MeetingFacilityItem> {
-    return this.request<MeetingFacilityItem>('/api/meeting-facilities', {
+  async createVendor(payload: Partial<Vendor> & { name: string }): Promise<Vendor> {
+    return this.request<Vendor>('/api/vendors', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async updateMeetingFacility(id: string, payload: Partial<MeetingFacilityItem>): Promise<MeetingFacilityItem> {
-    return this.request<MeetingFacilityItem>(`/api/meeting-facilities/${id}`, {
+  async updateVendor(id: string, updates: Partial<Vendor>): Promise<Vendor> {
+    return this.request<Vendor>(`/api/vendors/${encodeURIComponent(id)}`, {
       method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async getKnowledgeArticles(): Promise<KnowledgeArticle[]> {
+    return this.request<KnowledgeArticle[]>('/api/knowledge');
+  }
+
+  async createKnowledgeArticle(payload: {
+    title: string;
+    category: KnowledgeArticle['category'];
+    content: string;
+    tags: string[];
+  }): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>('/api/knowledge', {
+      method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async deleteMeetingFacility(id: string): Promise<{ success: boolean }> {
-    return this.request<{ success: boolean }>(`/api/meeting-facilities/${id}`, {
-      method: 'DELETE',
+  async updateKnowledgeArticle(id: string, updates: Partial<KnowledgeArticle>): Promise<KnowledgeArticle> {
+    return this.request<KnowledgeArticle>(`/api/knowledge/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
     });
+  }
+
+  async getAuditLogs(): Promise<AuditLog[]> {
+    return this.request<AuditLog[]>('/api/audit-logs');
   }
 
   // Dynamic RBAC administration — all writes are enforced by the server.
