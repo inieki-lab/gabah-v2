@@ -2,7 +2,9 @@
 
 **Date:** 2026-12-02
 **Author:** Hermes Agent
-**Branch:** `fix/hermes-core-recovery-20261202` (HEAD: `f67b6e6`)
+**Branch:** `fix/hermes-core-recovery-20261202` (final code/audit HEAD: `a88cd335830f745a5bd04ca05779cc161cdf0132`; initial audit HEAD: `f67b6e67eaa5719edbea3fc584926893a7caee55`)
+
+> Sections 1–12 are the historical worklog. §13 is the final exact-HEAD status. The initial audit HEAD `f67b6e6` remains the subject of the T2B-2 blocker; the final code/audit HEAD is `a88cd33` (CI run `47253006435`, SUCCESS).
 
 ---
 
@@ -38,11 +40,13 @@ origin/fix/remove-meeting-room-module-20261202 (9d3d2b9)  ← PR #41
 origin/fix/uat-minimal-seed-accounts-20261202 (b077543)   ← PR #42
         │
         ▼
-fix/hermes-core-recovery-20261202 (f67b6e6)  ← NEW HERMES INTEGRATION BRANCH
+fix/hermes-core-recovery-20261202 (a88cd335830f745a5bd04ca05779cc161cdf0132)  ← FINAL HERMES INTEGRATION HEAD (initial audit HEAD: f67b6e6)
         │
         ▼
 phase1/foundation-sync (bb6deef)  ← target of integration PR
 ```
+
+> The branch advanced after `f67b6e6` with the T2B isolation, persistence, CI-boundary, and UI scope fix batch. Final code/audit HEAD: `a88cd33` (CI run `47253006435`, SUCCESS). `f67b6e6` remains the initial audit HEAD and the subject of the historical §12.
 
 ### Relationship Summary
 - PR #41 and PR #42 share merge-base `f486078` — they are separate lines of development
@@ -127,7 +131,7 @@ phase1/foundation-sync (bb6deef)  ← target of integration PR
 | Item | Value |
 |------|-------|
 | Branch | `fix/hermes-core-recovery-20261202` |
-| HEAD SHA | `f67b6e6` |
+| HEAD SHA | `a88cd335830f745a5bd04ca05779cc161cdf0132` (initial audit SHA: `f67b6e67eaa5719edbea3fc584926893a7caee55`) |
 | Remote | `origin/fix/hermes-core-recovery-20261202` (pushed) |
 | Integration PR | **PR #43** → `phase1/foundation-sync` |
 
@@ -138,13 +142,15 @@ phase1/foundation-sync (bb6deef)  ← target of integration PR
 | Item | Value |
 |------|-------|
 | PR #43 | https://github.com/inieki-lab/gabah-v2/pull/43 |
-| Current HEAD | `f67b6e6` |
+| Current HEAD | `a88cd335830f745a5bd04ca05779cc161cdf0132` (initial audit HEAD: `f67b6e67eaa5719edbea3fc584926893a7caee55`) |
 | Base branch | `phase1/foundation-sync` (HEAD `bb6deef`) |
 | Related PRs | #41 (meeting-room removal), #42 (minimal UAT accounts) |
 
 ---
 
-## 10. Remaining Blockers
+## 10. Remaining Blockers (historical at f67b6e6; superseded by §13)
+
+> This section records the blockers present at the initial audit HEAD. The current final status is in §13 and in `docs/progress/HERMES-FINAL-INTEGRATION-REPORT.md`.
 
 1. **PR #43 review** — Awaiting merge approval
 2. **Loan authz test fix** — 10/69 failures in `test:loan-authz` are pre-existing test fixture issues in `scripts/loan-authz-verify.mjs` (test script, not code). The failing tests are about temporary borrower creation and deletion fixture loans, which are pre-existing test script issues unrelated to the current scope.
@@ -219,9 +225,8 @@ the shared password and `cr04`'s per-user `GABAH_INITIAL_ADMIN_PASSWORD` /
   `meeting_rooms` tab, and the retired Humas/Sekdir fallback in
   `CreateLoanModal`.
 
-**PR #43 integration audit (691 commits ahead):**
-- 7 merge commits, 3 first-parent commits; the 691 is a consolidation of merged
-  side branches, not 691 unreviewed independent changes.
+**PR #43 integration audit (691 at initial `f67b6e6` / 697 at final `a88cd33`):**
+- At the initial `f67b6e6` audit: 691 commits ahead, 7 merge commits / 3 first-parent. At the final `a88cd33`: 697 commits ahead, 7 merge commits / 9 first-parent (the 6-commit final work batch adds 6 normal commits, no new merges). The 691/3 figure is historical, not the current head count. The 697 are a consolidation of merged side branches plus the final work batch, not 697 unreviewed independent changes.
 - PR #41 head `9d3d2b9` and PR #42 head `b077543` are ancestors of `f67b6e6`;
   both diffs are present in the integrated tree. PR #41 (meeting-room removal)
   and PR #42 (minimal UAT accounts) are covered by ancestry and by
@@ -261,5 +266,33 @@ t2b3 30/30, p0 47/47, cr04 202/202, the new persona-roster suite, and the
 full CI job. PR #43 is ready for the owner's merge decision. It has **not**
 been merged.
 
-**Gate:** the exact green HEAD is `6e5168c` (run 47252203972). Any further
-commit requires a new exact-HEAD CI run before merge.
+**Gate:** the final code/audit HEAD is `a88cd33` (CI run `47253006435`, SUCCESS; 110/110 job steps success, 106/106 test steps). The final documentation commit (this worklog, the tracker, and `docs/progress/HERMES-FINAL-INTEGRATION-REPORT.md`) is a docs-only commit on top of `a88cd33`; its exact-HEAD CI run is the final gate after push. Any further code commit requires a new exact-HEAD CI run before merge.
+
+---
+
+## 13. Final exact-HEAD status and PR #43 integration — 2026-12-04
+
+**Final code/audit HEAD:** `a88cd335830f745a5bd04ca05779cc161cdf0132` (`docs: mark PR #43 CI green on 6e5168c and record run 47252203972`).
+**Final work batch:** `2193ca5` (T2B persona isolation), `3f6c4ef` (retired meeting-room/helpdesk UI exposure), `abf2f7b` (cold file-store seeding and fail-closed maintenance writes), `5d770ae` (docs record of the T2B blocker/audit), `6e5168c` (third guarded seed path in the production-boundary test), `a88cd33` (final CI/status docs).
+**Initial audit HEAD:** `f67b6e67eaa5719edbea3fc584926893a7caee55` (the T2B-2 blocker and the first 260-file audit).
+
+**CI:** run `47253006435` (workflow `CI`, head `a88cd33`, branch `fix/hermes-core-recovery-20261202`) is **SUCCESS**, updated `2026-12-04T02:40:17Z`. The GitHub API reports **110/110 job steps success, 0 failure, 0 skipped**; the run's test-step summary is **106/106**. The earlier runs are retained in §12: `46835330075` (FAIL, f67b6e6, T2B-2 login), `47251501632` (FAIL, 5d770ae, seed-boundary `3 !== 2`), `47252203972` (SUCCESS, 6e5168c), and `47253006435` (SUCCESS, a88cd33).
+
+**Final validation run on a88cd33 (clean PostgreSQL / file-store fallback):**
+- `npm run lint` — PASS (`tsc --noEmit`, exit 0).
+- `npm run build` — PASS (Vite + bundled server; only the existing chunk-size warning).
+- `npm run test:t2b1` — **19/19 PASS**.
+- `npm run test:t2b2` — **22/22 PASS** (the reported CI failure is fixed).
+- `npm run test:t2b3` — **30/30 PASS**.
+- `npm run test:dynamic-rbac-foundation` — **150/150 PASS**.
+- `npm run test:persona-roster` — **PASS** (4 checks; UAT roster is four accounts, Auditor is test-mode only).
+- `node scripts/p0-security-verify.mjs` — **47/47 PASS**.
+- `node scripts/cr04-cr05-verify.mjs` — **202/202 PASS** (including UAT 4/4, production PG fail-fast, restart durability, and the RBAC rename/restore).
+- `node scripts/no-ticketing-scope-verify.mjs` — **PASS**.
+- `npm run test:no-meeting-room-scope` — **PASS**.
+
+**PR #41/#42 integration:** `9d3d2b9` (PR #41) and `b077543` (PR #42) are both ancestors of `a88cd33`; they were merged as `8f78106` and `0ce4e1b` respectively. Their changes are present in the final tree: the meeting-room/ticketing UI and retired role/permission surfaces are removed or disabled, and the UAT seed is the four-account `CORE_UAT_USER_IDS` set (`USR-01`, `USR-02`, `USR-03`, `USR-SC`) with `USR-AUDITOR` excluded. PR #41 and PR #42 remain open/draft and are superseded; they must not be merged separately. PR #42's own base is `fix/remove-meeting-room-module-20261202` and its standalone `mergeStateStatus` is `UNSTABLE`; its integrated work is green in PR #43.
+
+**Final PR #43 diff:** 265 files, **+18,015 / -12,109** (127 added, 72 modified, 66 deleted). The 66 deletions are: 51 duplicate nested `server/migrations/migrations/*.sql` copies, 7 superseded root migration files, and 8 app-source files (7 retired meeting-room/ticketing UI modules and 1 refactored `server/role-capabilities.ts`). The final migration inventory is 57 active top-level migrations, 0 nested files, and 0 duplicate basenames. The migration-affecting scope changes are explicit: `106` disables ticketing module/permissions and preserves ticket records/history; `108` removes only `humas`/`sekretaris_direksi` role assignments/role templates (not users, departments, assets, or loans); `110` disables the meeting-room module and permissions but preserves historical room records/tables/migrations. The final report is `docs/progress/HERMES-FINAL-INTEGRATION-REPORT.md`.
+
+**Status:** PR #43 is ready for the owner's merge decision and has **not** been merged. No code changes are made after `a88cd33` except the final documentation commit (docs-only). The exact-HEAD CI run on that documentation commit is the final gate; the code/audit result is unchanged. No merge to `main`; no force-push/rebase/reset.
