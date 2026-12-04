@@ -147,6 +147,7 @@ function spawnServer({ port, databaseUrl, nodeEnv, appMode = 'test' }) {
       GABAH_REMINDER_RUN_ON_BOOT: 'false',
       GABAH_INITIAL_ADMIN_PASSWORD: ADMIN_PASS,
       GABAH_INITIAL_USER_PASSWORD: USER_PASS,
+      GABAH_TEST_PASSWORD: '',
       GABAH_UPLOAD_DIR: path.resolve(process.cwd(), 'server/data/cr-verify-uploads'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -1654,6 +1655,10 @@ async function main() {
       await rbacFaultClient.connect();
       let scopesTableRenamed = false;
       try {
+        const scopeTable = await rbacFaultClient.query("SELECT to_regclass('public.gabah_role_division_scopes') AS table_name");
+        if (!scopeTable.rows[0].table_name) {
+          throw new Error('gabah_role_division_scopes is missing before RBAC fault injection; migration 010 was not applied or the table was renamed without restoration.');
+        }
         await rbacFaultClient.query('ALTER TABLE gabah_role_division_scopes RENAME TO gabah_role_division_scopes_ci_hold');
         scopesTableRenamed = true;
         let peerAfterFailure = null;
@@ -1676,6 +1681,10 @@ async function main() {
         if (scopesTableRenamed) {
           await rbacFaultClient.query('ALTER TABLE gabah_role_division_scopes_ci_hold RENAME TO gabah_role_division_scopes');
           scopesTableRenamed = false;
+        }
+        const restoredTable = await rbacFaultClient.query("SELECT to_regclass('public.gabah_role_division_scopes') AS table_name");
+        if (!restoredTable.rows[0].table_name) {
+          throw new Error('gabah_role_division_scopes was not restored after the RBAC fault injection.');
         }
         await rbacFaultClient.end();
       }

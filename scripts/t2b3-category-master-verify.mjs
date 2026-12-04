@@ -43,7 +43,9 @@ const req = async (b, m, p, o = {}) => {
 
 async function boot(sp, port, env) {
   const c = spawn(process.execPath, [sp], {
-    env: { ...process.env, PORT: String(port), NODE_ENV: 'development', GABAH_INITIAL_ADMIN_PASSWORD: env.ap, GABAH_INITIAL_USER_PASSWORD: env.up, GABAH_TEST_PASSWORD: '' },
+    // T2B-3 needs the Auditor read-only persona, which is provisioned only in the
+    // isolated test mode; the approved minimal development/UAT roster has four accounts.
+    env: { ...process.env, PORT: String(port), NODE_ENV: 'development', GABAH_APP_MODE: 'test', GABAH_INITIAL_ADMIN_PASSWORD: env.ap, GABAH_INITIAL_USER_PASSWORD: env.up, GABAH_TEST_PASSWORD: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -131,7 +133,7 @@ async function main() {
     const admin = await login(s1.base, 'admin@foodstation.co.id', env.ap);
     const it = await login(s1.base, 'it.support@foodstation.co.id', env.up);
     const aud = await login(s1.base, 'auditor@foodstation.co.id', env.up);
-    if (!admin || !it || !aud) throw Error('login gagal');
+    if (!admin || !it || !aud) throw Error(`login gagal admin=${Boolean(admin)} it=${Boolean(it)} auditor=${Boolean(aud)} base=${s1.base}`);
 
     // ================= 2. Master seed tervalidasi =================
     const cats = (await req(s1.base, 'GET', '/api/taxonomy/categories', { token: admin })).json?.data || [];
